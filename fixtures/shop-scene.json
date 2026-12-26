@@ -1,0 +1,1177 @@
+{
+ "links": [
+  {
+   "from": "aws_db_instance.main",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "aws_db_subnet_group.main"
+  },
+  {
+   "from": "aws_db_instance.main",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "aws_security_group.db"
+  },
+  {
+   "from": "aws_db_instance.main",
+   "kind": "attached_to",
+   "provenance": "declared",
+   "to": "module.network.aws_subnet.data[\"eu-west-3a\"]"
+  },
+  {
+   "from": "aws_db_instance.main",
+   "kind": "attached_to",
+   "provenance": "declared",
+   "to": "module.network.aws_subnet.data[\"eu-west-3b\"]"
+  },
+  {
+   "from": "aws_db_subnet_group.main",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_subnet.data[\"eu-west-3a\"]"
+  },
+  {
+   "from": "aws_db_subnet_group.main",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_subnet.data[\"eu-west-3b\"]"
+  },
+  {
+   "from": "aws_instance.web[0]",
+   "kind": "allows",
+   "label": "5432",
+   "provenance": "declared",
+   "to": "aws_db_instance.main"
+  },
+  {
+   "from": "aws_instance.web[0]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "aws_security_group.web"
+  },
+  {
+   "from": "aws_instance.web[0]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_subnet.private[0]"
+  },
+  {
+   "from": "aws_instance.web[1]",
+   "kind": "allows",
+   "label": "5432",
+   "provenance": "declared",
+   "to": "aws_db_instance.main"
+  },
+  {
+   "from": "aws_instance.web[1]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "aws_security_group.web"
+  },
+  {
+   "from": "aws_instance.web[1]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_subnet.private[1]"
+  },
+  {
+   "from": "aws_lb.main",
+   "kind": "allows",
+   "label": "3000",
+   "provenance": "declared",
+   "to": "aws_instance.web[0]"
+  },
+  {
+   "from": "aws_lb.main",
+   "kind": "routes_to",
+   "label": "3000",
+   "provenance": "declared",
+   "to": "aws_instance.web[0]"
+  },
+  {
+   "from": "aws_lb.main",
+   "kind": "allows",
+   "label": "3000",
+   "provenance": "declared",
+   "to": "aws_instance.web[1]"
+  },
+  {
+   "from": "aws_lb.main",
+   "kind": "routes_to",
+   "label": "3000",
+   "provenance": "declared",
+   "to": "aws_instance.web[1]"
+  },
+  {
+   "from": "aws_lb.main",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "aws_security_group.lb"
+  },
+  {
+   "from": "aws_lb.main",
+   "kind": "attached_to",
+   "provenance": "declared",
+   "to": "module.network.aws_subnet.public[0]"
+  },
+  {
+   "from": "aws_lb.main",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_subnet.public[0]"
+  },
+  {
+   "from": "aws_lb.main",
+   "kind": "attached_to",
+   "provenance": "declared",
+   "to": "module.network.aws_subnet.public[1]"
+  },
+  {
+   "from": "aws_lb.main",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_subnet.public[1]"
+  },
+  {
+   "from": "aws_lb_listener.http",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "aws_lb.main"
+  },
+  {
+   "from": "aws_lb_listener.http",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "aws_lb_target_group.web"
+  },
+  {
+   "from": "aws_lb_target_group.web",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_vpc.main"
+  },
+  {
+   "from": "aws_lb_target_group_attachment.web[0]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "aws_instance.web[0]"
+  },
+  {
+   "from": "aws_lb_target_group_attachment.web[0]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "aws_lb_target_group.web"
+  },
+  {
+   "from": "aws_lb_target_group_attachment.web[1]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "aws_instance.web[1]"
+  },
+  {
+   "from": "aws_lb_target_group_attachment.web[1]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "aws_lb_target_group.web"
+  },
+  {
+   "from": "aws_route53_record.www",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "aws_lb.main"
+  },
+  {
+   "from": "aws_route53_record.www",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "aws_route53_zone.main"
+  },
+  {
+   "from": "aws_security_group.db",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "aws_security_group.web"
+  },
+  {
+   "from": "aws_security_group.db",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_vpc.main"
+  },
+  {
+   "from": "aws_security_group.lb",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_vpc.main"
+  },
+  {
+   "from": "aws_security_group.web",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_vpc.main"
+  },
+  {
+   "from": "aws_vpc_security_group_ingress_rule.web_from_lb",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "aws_security_group.lb"
+  },
+  {
+   "from": "aws_vpc_security_group_ingress_rule.web_from_lb",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "aws_security_group.web"
+  },
+  {
+   "from": "internet",
+   "kind": "allows",
+   "label": "80",
+   "provenance": "declared",
+   "to": "aws_lb.main"
+  },
+  {
+   "from": "internet",
+   "kind": "routes_to",
+   "provenance": "declared",
+   "to": "aws_lb.main"
+  },
+  {
+   "from": "module.network.aws_internet_gateway.main",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_vpc.main"
+  },
+  {
+   "from": "module.network.aws_nat_gateway.main",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_eip.nat"
+  },
+  {
+   "from": "module.network.aws_nat_gateway.main",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_subnet.public[0]"
+  },
+  {
+   "from": "module.network.aws_route.private_out",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_nat_gateway.main"
+  },
+  {
+   "from": "module.network.aws_route.private_out",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_route_table.private"
+  },
+  {
+   "from": "module.network.aws_route_table.private",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_vpc.main"
+  },
+  {
+   "from": "module.network.aws_route_table.public",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_internet_gateway.main"
+  },
+  {
+   "from": "module.network.aws_route_table.public",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_vpc.main"
+  },
+  {
+   "from": "module.network.aws_route_table_association.private[0]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_route_table.private"
+  },
+  {
+   "from": "module.network.aws_route_table_association.private[0]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_subnet.private[0]"
+  },
+  {
+   "from": "module.network.aws_route_table_association.private[1]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_route_table.private"
+  },
+  {
+   "from": "module.network.aws_route_table_association.private[1]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_subnet.private[1]"
+  },
+  {
+   "from": "module.network.aws_route_table_association.public[0]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_route_table.public"
+  },
+  {
+   "from": "module.network.aws_route_table_association.public[0]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_subnet.public[0]"
+  },
+  {
+   "from": "module.network.aws_route_table_association.public[1]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_route_table.public"
+  },
+  {
+   "from": "module.network.aws_route_table_association.public[1]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_subnet.public[1]"
+  },
+  {
+   "from": "module.network.aws_subnet.data[\"eu-west-3a\"]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_vpc.main"
+  },
+  {
+   "from": "module.network.aws_subnet.data[\"eu-west-3b\"]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_vpc.main"
+  },
+  {
+   "from": "module.network.aws_subnet.private[0]",
+   "kind": "contains",
+   "provenance": "declared",
+   "to": "aws_instance.web[0]"
+  },
+  {
+   "from": "module.network.aws_subnet.private[0]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_vpc.main"
+  },
+  {
+   "from": "module.network.aws_subnet.private[1]",
+   "kind": "contains",
+   "provenance": "declared",
+   "to": "aws_instance.web[1]"
+  },
+  {
+   "from": "module.network.aws_subnet.private[1]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_vpc.main"
+  },
+  {
+   "from": "module.network.aws_subnet.public[0]",
+   "kind": "contains",
+   "provenance": "declared",
+   "to": "module.network.aws_nat_gateway.main"
+  },
+  {
+   "from": "module.network.aws_subnet.public[0]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_vpc.main"
+  },
+  {
+   "from": "module.network.aws_subnet.public[1]",
+   "kind": "depends_on",
+   "provenance": "declared",
+   "to": "module.network.aws_vpc.main"
+  },
+  {
+   "from": "module.network.aws_vpc.main",
+   "kind": "contains",
+   "provenance": "declared",
+   "to": "aws_db_instance.main"
+  },
+  {
+   "from": "module.network.aws_vpc.main",
+   "kind": "contains",
+   "provenance": "declared",
+   "to": "aws_lb.main"
+  }
+ ],
+ "notes": [],
+ "project": {
+  "directory": ".",
+  "environment": "production",
+  "id": "prj_b895bef89409e71d",
+  "importedAt": "2026-12-26T12:00:00Z",
+  "name": "shop-website",
+  "path": "/example/shop-website",
+  "tool": "unknown",
+  "trusted": false,
+  "varFile": "env/production.tfvars"
+ },
+ "readAt": "2026-12-26T12:00:00Z",
+ "resources": 33,
+ "things": [
+  {
+   "address": "",
+   "dataClass": "stateless",
+   "facts": [],
+   "id": "internet",
+   "kind": "network",
+   "label": "Everyone outside",
+   "lifecycle": "declared",
+   "name": "Internet",
+   "prominence": "block",
+   "provenance": "declared",
+   "provider": "",
+   "type": ""
+  },
+  {
+   "address": "aws_db_instance.main",
+   "dataClass": "stateful",
+   "facts": [
+    {
+     "name": "Engine",
+     "provenance": "declared",
+     "value": "postgres"
+    },
+    {
+     "name": "Version",
+     "provenance": "declared",
+     "value": "17"
+    },
+    {
+     "name": "Size",
+     "provenance": "declared",
+     "value": "db.t4g.small"
+    },
+    {
+     "name": "Storage (GB)",
+     "provenance": "declared",
+     "value": "20"
+    },
+    {
+     "name": "Standby copy",
+     "provenance": "declared",
+     "value": "Yes"
+    },
+    {
+     "name": "Encrypted",
+     "provenance": "declared",
+     "value": "Yes"
+    },
+    {
+     "name": "Skips final backup",
+     "provenance": "declared",
+     "value": "No"
+    }
+   ],
+   "file": "main.tf",
+   "id": "aws_db_instance.main",
+   "kind": "database",
+   "label": "Database",
+   "lifecycle": "declared",
+   "line": 94,
+   "name": "shop-production",
+   "parent": "module.network.aws_vpc.main",
+   "prominence": "block",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_db_instance"
+  },
+  {
+   "address": "aws_db_subnet_group.main",
+   "dataClass": "stateless",
+   "facts": [],
+   "file": "main.tf",
+   "id": "aws_db_subnet_group.main",
+   "kind": "network",
+   "label": "Database subnets",
+   "lifecycle": "declared",
+   "line": 89,
+   "name": "shop-production",
+   "owner": "aws_db_instance.main",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_db_subnet_group"
+  },
+  {
+   "address": "aws_instance.web[0]",
+   "dataClass": "stateless",
+   "facts": [
+    {
+     "name": "Size",
+     "provenance": "declared",
+     "value": "t3.small"
+    }
+   ],
+   "file": "main.tf",
+   "id": "aws_instance.web[0]",
+   "kind": "compute",
+   "label": "Server",
+   "lifecycle": "declared",
+   "line": 73,
+   "name": "Web server 1",
+   "parent": "module.network.aws_subnet.private[0]",
+   "prominence": "block",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_instance"
+  },
+  {
+   "address": "aws_instance.web[1]",
+   "dataClass": "stateless",
+   "facts": [
+    {
+     "name": "Size",
+     "provenance": "declared",
+     "value": "t3.small"
+    }
+   ],
+   "file": "main.tf",
+   "id": "aws_instance.web[1]",
+   "kind": "compute",
+   "label": "Server",
+   "lifecycle": "declared",
+   "line": 73,
+   "name": "Web server 2",
+   "parent": "module.network.aws_subnet.private[1]",
+   "prominence": "block",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_instance"
+  },
+  {
+   "address": "aws_lb.main",
+   "dataClass": "stateless",
+   "facts": [
+    {
+     "name": "Type",
+     "provenance": "declared",
+     "value": "application"
+    }
+   ],
+   "file": "main.tf",
+   "id": "aws_lb.main",
+   "kind": "balancer",
+   "label": "Load balancer",
+   "lifecycle": "declared",
+   "line": 48,
+   "name": "shop-production",
+   "parent": "module.network.aws_vpc.main",
+   "prominence": "block",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_lb"
+  },
+  {
+   "address": "aws_lb_listener.http",
+   "dataClass": "stateless",
+   "facts": [
+    {
+     "name": "Protocol",
+     "provenance": "declared",
+     "value": "HTTP"
+    },
+    {
+     "name": "Port",
+     "provenance": "declared",
+     "value": "80"
+    }
+   ],
+   "file": "main.tf",
+   "id": "aws_lb_listener.http",
+   "kind": "network",
+   "label": "Listener",
+   "lifecycle": "declared",
+   "line": 62,
+   "name": "Http",
+   "owner": "aws_lb.main",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_lb_listener"
+  },
+  {
+   "address": "aws_lb_target_group.web",
+   "dataClass": "stateless",
+   "facts": [
+    {
+     "name": "Protocol",
+     "provenance": "declared",
+     "value": "HTTP"
+    },
+    {
+     "name": "Port",
+     "provenance": "declared",
+     "value": "3000"
+    }
+   ],
+   "file": "main.tf",
+   "id": "aws_lb_target_group.web",
+   "kind": "network",
+   "label": "Target group",
+   "lifecycle": "declared",
+   "line": 55,
+   "name": "shop-production-web",
+   "owner": "module.network.aws_vpc.main",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_lb_target_group"
+  },
+  {
+   "address": "aws_lb_target_group_attachment.web[0]",
+   "dataClass": "stateless",
+   "facts": [],
+   "file": "main.tf",
+   "id": "aws_lb_target_group_attachment.web[0]",
+   "kind": "network",
+   "label": "Target",
+   "lifecycle": "declared",
+   "line": 83,
+   "name": "Web 1",
+   "owner": "module.network.aws_vpc.main",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_lb_target_group_attachment"
+  },
+  {
+   "address": "aws_lb_target_group_attachment.web[1]",
+   "dataClass": "stateless",
+   "facts": [],
+   "file": "main.tf",
+   "id": "aws_lb_target_group_attachment.web[1]",
+   "kind": "network",
+   "label": "Target",
+   "lifecycle": "declared",
+   "line": 83,
+   "name": "Web 2",
+   "owner": "module.network.aws_vpc.main",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_lb_target_group_attachment"
+  },
+  {
+   "address": "aws_route53_record.www",
+   "dataClass": "stateless",
+   "facts": [
+    {
+     "name": "Type",
+     "provenance": "declared",
+     "value": "A"
+    }
+   ],
+   "file": "main.tf",
+   "id": "aws_route53_record.www",
+   "kind": "network",
+   "label": "Name",
+   "lifecycle": "declared",
+   "line": 117,
+   "name": "www",
+   "owner": "aws_route53_zone.main",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_route53_record"
+  },
+  {
+   "address": "aws_route53_zone.main",
+   "dataClass": "stateless",
+   "facts": [],
+   "file": "main.tf",
+   "id": "aws_route53_zone.main",
+   "kind": "network",
+   "label": "Domain name",
+   "lifecycle": "declared",
+   "line": 113,
+   "name": "shop-production.example",
+   "prominence": "block",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_route53_zone"
+  },
+  {
+   "address": "aws_s3_bucket.images",
+   "dataClass": "stateful",
+   "facts": [],
+   "file": "main.tf",
+   "id": "aws_s3_bucket.images",
+   "kind": "storage",
+   "label": "Bucket",
+   "lifecycle": "declared",
+   "line": 109,
+   "name": "shop-production-images",
+   "prominence": "block",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_s3_bucket"
+  },
+  {
+   "address": "aws_security_group.db",
+   "dataClass": "stateless",
+   "facts": [],
+   "file": "main.tf",
+   "id": "aws_security_group.db",
+   "kind": "policy",
+   "label": "Security group",
+   "lifecycle": "declared",
+   "line": 33,
+   "name": "shop-production-db",
+   "owner": "module.network.aws_vpc.main",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_security_group"
+  },
+  {
+   "address": "aws_security_group.lb",
+   "dataClass": "stateless",
+   "facts": [],
+   "file": "main.tf",
+   "id": "aws_security_group.lb",
+   "kind": "policy",
+   "label": "Security group",
+   "lifecycle": "declared",
+   "line": 8,
+   "name": "shop-production-lb",
+   "owner": "module.network.aws_vpc.main",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_security_group"
+  },
+  {
+   "address": "aws_security_group.web",
+   "dataClass": "stateless",
+   "facts": [],
+   "file": "main.tf",
+   "id": "aws_security_group.web",
+   "kind": "policy",
+   "label": "Security group",
+   "lifecycle": "declared",
+   "line": 20,
+   "name": "shop-production-web",
+   "owner": "module.network.aws_vpc.main",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_security_group"
+  },
+  {
+   "address": "aws_vpc_security_group_ingress_rule.web_from_lb",
+   "dataClass": "stateless",
+   "facts": [
+    {
+     "name": "Protocol",
+     "provenance": "declared",
+     "value": "tcp"
+    },
+    {
+     "name": "From port",
+     "provenance": "declared",
+     "value": "3000"
+    },
+    {
+     "name": "To port",
+     "provenance": "declared",
+     "value": "3000"
+    }
+   ],
+   "file": "main.tf",
+   "id": "aws_vpc_security_group_ingress_rule.web_from_lb",
+   "kind": "policy",
+   "label": "Security rule (in)",
+   "lifecycle": "declared",
+   "line": 25,
+   "name": "Web from lb",
+   "owner": "module.network.aws_vpc.main",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_vpc_security_group_ingress_rule"
+  },
+  {
+   "address": "module.network.aws_eip.nat",
+   "dataClass": "stateless",
+   "facts": [],
+   "file": "modules/network/main.tf",
+   "id": "module.network.aws_eip.nat",
+   "kind": "network",
+   "label": "Public address",
+   "lifecycle": "declared",
+   "line": 35,
+   "name": "Nat",
+   "owner": "module.network.aws_nat_gateway.main",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_eip"
+  },
+  {
+   "address": "module.network.aws_internet_gateway.main",
+   "dataClass": "stateless",
+   "facts": [],
+   "file": "modules/network/main.tf",
+   "id": "module.network.aws_internet_gateway.main",
+   "kind": "gateway",
+   "label": "Internet gateway",
+   "lifecycle": "declared",
+   "line": 10,
+   "name": "Internet gateway",
+   "owner": "module.network.aws_vpc.main",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_internet_gateway"
+  },
+  {
+   "address": "module.network.aws_nat_gateway.main",
+   "dataClass": "stateless",
+   "facts": [],
+   "file": "modules/network/main.tf",
+   "id": "module.network.aws_nat_gateway.main",
+   "kind": "gateway",
+   "label": "NAT gateway",
+   "lifecycle": "declared",
+   "line": 39,
+   "name": "NAT gateway",
+   "parent": "module.network.aws_subnet.public[0]",
+   "prominence": "block",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_nat_gateway"
+  },
+  {
+   "address": "module.network.aws_route.private_out",
+   "dataClass": "stateless",
+   "facts": [
+    {
+     "name": "Destination",
+     "provenance": "declared",
+     "value": "0.0.0.0/0"
+    }
+   ],
+   "file": "modules/network/main.tf",
+   "id": "module.network.aws_route.private_out",
+   "kind": "network",
+   "label": "Route",
+   "lifecycle": "declared",
+   "line": 57,
+   "name": "Private out",
+   "owner": "module.network.aws_vpc.main",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_route"
+  },
+  {
+   "address": "module.network.aws_route_table.private",
+   "dataClass": "stateless",
+   "facts": [],
+   "file": "modules/network/main.tf",
+   "id": "module.network.aws_route_table.private",
+   "kind": "network",
+   "label": "Route table",
+   "lifecycle": "declared",
+   "line": 53,
+   "name": "Private",
+   "owner": "module.network.aws_vpc.main",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_route_table"
+  },
+  {
+   "address": "module.network.aws_route_table.public",
+   "dataClass": "stateless",
+   "facts": [],
+   "file": "modules/network/main.tf",
+   "id": "module.network.aws_route_table.public",
+   "kind": "network",
+   "label": "Route table",
+   "lifecycle": "declared",
+   "line": 45,
+   "name": "Public",
+   "owner": "module.network.aws_vpc.main",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_route_table"
+  },
+  {
+   "address": "module.network.aws_route_table_association.private[0]",
+   "dataClass": "stateless",
+   "facts": [],
+   "file": "modules/network/main.tf",
+   "id": "module.network.aws_route_table_association.private[0]",
+   "kind": "network",
+   "label": "Route table link",
+   "lifecycle": "declared",
+   "line": 69,
+   "name": "Private 1",
+   "owner": "module.network.aws_subnet.private[0]",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_route_table_association"
+  },
+  {
+   "address": "module.network.aws_route_table_association.private[1]",
+   "dataClass": "stateless",
+   "facts": [],
+   "file": "modules/network/main.tf",
+   "id": "module.network.aws_route_table_association.private[1]",
+   "kind": "network",
+   "label": "Route table link",
+   "lifecycle": "declared",
+   "line": 69,
+   "name": "Private 2",
+   "owner": "module.network.aws_subnet.private[1]",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_route_table_association"
+  },
+  {
+   "address": "module.network.aws_route_table_association.public[0]",
+   "dataClass": "stateless",
+   "facts": [],
+   "file": "modules/network/main.tf",
+   "id": "module.network.aws_route_table_association.public[0]",
+   "kind": "network",
+   "label": "Route table link",
+   "lifecycle": "declared",
+   "line": 63,
+   "name": "Public 1",
+   "owner": "module.network.aws_subnet.public[0]",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_route_table_association"
+  },
+  {
+   "address": "module.network.aws_route_table_association.public[1]",
+   "dataClass": "stateless",
+   "facts": [],
+   "file": "modules/network/main.tf",
+   "id": "module.network.aws_route_table_association.public[1]",
+   "kind": "network",
+   "label": "Route table link",
+   "lifecycle": "declared",
+   "line": 63,
+   "name": "Public 2",
+   "owner": "module.network.aws_subnet.public[1]",
+   "prominence": "detail",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_route_table_association"
+  },
+  {
+   "address": "module.network.aws_subnet.data[\"eu-west-3a\"]",
+   "dataClass": "stateless",
+   "facts": [
+    {
+     "name": "Addresses",
+     "provenance": "declared",
+     "value": "10.0.20.0/24"
+    },
+    {
+     "name": "Zone",
+     "provenance": "declared",
+     "value": "eu-west-3a"
+    }
+   ],
+   "file": "modules/network/main.tf",
+   "id": "module.network.aws_subnet.data[\"eu-west-3a\"]",
+   "kind": "zone",
+   "label": "Subnet",
+   "lifecycle": "declared",
+   "line": 28,
+   "name": "Data eu-west-3a",
+   "parent": "module.network.aws_vpc.main",
+   "prominence": "zone",
+   "provenance": "declared",
+   "provider": "aws",
+   "tier": "unknown",
+   "type": "aws_subnet",
+   "zone": "eu-west-3a"
+  },
+  {
+   "address": "module.network.aws_subnet.data[\"eu-west-3b\"]",
+   "dataClass": "stateless",
+   "facts": [
+    {
+     "name": "Addresses",
+     "provenance": "declared",
+     "value": "10.0.21.0/24"
+    },
+    {
+     "name": "Zone",
+     "provenance": "declared",
+     "value": "eu-west-3b"
+    }
+   ],
+   "file": "modules/network/main.tf",
+   "id": "module.network.aws_subnet.data[\"eu-west-3b\"]",
+   "kind": "zone",
+   "label": "Subnet",
+   "lifecycle": "declared",
+   "line": 28,
+   "name": "Data eu-west-3b",
+   "parent": "module.network.aws_vpc.main",
+   "prominence": "zone",
+   "provenance": "declared",
+   "provider": "aws",
+   "tier": "unknown",
+   "type": "aws_subnet",
+   "zone": "eu-west-3b"
+  },
+  {
+   "address": "module.network.aws_subnet.private[0]",
+   "dataClass": "stateless",
+   "facts": [
+    {
+     "name": "Addresses",
+     "provenance": "declared",
+     "value": "10.0.10.0/24"
+    },
+    {
+     "name": "Zone",
+     "provenance": "declared",
+     "value": "eu-west-3a"
+    }
+   ],
+   "file": "modules/network/main.tf",
+   "id": "module.network.aws_subnet.private[0]",
+   "kind": "zone",
+   "label": "Private subnet",
+   "lifecycle": "declared",
+   "line": 21,
+   "name": "Private 1",
+   "parent": "module.network.aws_vpc.main",
+   "prominence": "zone",
+   "provenance": "declared",
+   "provider": "aws",
+   "tier": "private",
+   "type": "aws_subnet",
+   "zone": "eu-west-3a"
+  },
+  {
+   "address": "module.network.aws_subnet.private[1]",
+   "dataClass": "stateless",
+   "facts": [
+    {
+     "name": "Addresses",
+     "provenance": "declared",
+     "value": "10.0.11.0/24"
+    },
+    {
+     "name": "Zone",
+     "provenance": "declared",
+     "value": "eu-west-3b"
+    }
+   ],
+   "file": "modules/network/main.tf",
+   "id": "module.network.aws_subnet.private[1]",
+   "kind": "zone",
+   "label": "Private subnet",
+   "lifecycle": "declared",
+   "line": 21,
+   "name": "Private 2",
+   "parent": "module.network.aws_vpc.main",
+   "prominence": "zone",
+   "provenance": "declared",
+   "provider": "aws",
+   "tier": "private",
+   "type": "aws_subnet",
+   "zone": "eu-west-3b"
+  },
+  {
+   "address": "module.network.aws_subnet.public[0]",
+   "dataClass": "stateless",
+   "facts": [
+    {
+     "name": "Addresses",
+     "provenance": "declared",
+     "value": "10.0.0.0/24"
+    },
+    {
+     "name": "Zone",
+     "provenance": "declared",
+     "value": "eu-west-3a"
+    }
+   ],
+   "file": "modules/network/main.tf",
+   "id": "module.network.aws_subnet.public[0]",
+   "kind": "zone",
+   "label": "Public subnet",
+   "lifecycle": "declared",
+   "line": 14,
+   "name": "Public 1",
+   "parent": "module.network.aws_vpc.main",
+   "prominence": "zone",
+   "provenance": "declared",
+   "provider": "aws",
+   "tier": "public",
+   "type": "aws_subnet",
+   "zone": "eu-west-3a"
+  },
+  {
+   "address": "module.network.aws_subnet.public[1]",
+   "dataClass": "stateless",
+   "facts": [
+    {
+     "name": "Addresses",
+     "provenance": "declared",
+     "value": "10.0.1.0/24"
+    },
+    {
+     "name": "Zone",
+     "provenance": "declared",
+     "value": "eu-west-3b"
+    }
+   ],
+   "file": "modules/network/main.tf",
+   "id": "module.network.aws_subnet.public[1]",
+   "kind": "zone",
+   "label": "Public subnet",
+   "lifecycle": "declared",
+   "line": 14,
+   "name": "Public 2",
+   "parent": "module.network.aws_vpc.main",
+   "prominence": "zone",
+   "provenance": "declared",
+   "provider": "aws",
+   "tier": "public",
+   "type": "aws_subnet",
+   "zone": "eu-west-3b"
+  },
+  {
+   "address": "module.network.aws_vpc.main",
+   "dataClass": "stateless",
+   "facts": [
+    {
+     "name": "Addresses",
+     "provenance": "declared",
+     "value": "10.0.0.0/16"
+    }
+   ],
+   "file": "modules/network/main.tf",
+   "id": "module.network.aws_vpc.main",
+   "kind": "zone",
+   "label": "Private network (VPC)",
+   "lifecycle": "declared",
+   "line": 5,
+   "name": "shop-production",
+   "prominence": "zone",
+   "provenance": "declared",
+   "provider": "aws",
+   "type": "aws_vpc"
+  }
+ ]
+}
