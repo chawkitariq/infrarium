@@ -1,0 +1,438 @@
+package api
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/http"
+	"path/filepath"
+	"runtime/debug"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
+
+	"github.com/chawkitariq/infrarium/engine/adapters/aws"
+	"github.com/chawkitariq/infrarium/engine/adapters/opentofu"
+	"github.com/chawkitariq/infrarium/engine/adapters/ssh"
+	"github.com/chawkitariq/infrarium/engine/internal/model"
+	"github.com/chawkitariq/infrarium/engine/internal/policy"
+	"github.com/chawkitariq/infrarium/engine/internal/store"
+)
+
+const Version = "0.1.0-dev"
+
+// AppOrigin is the only browser origin allowed to talk to the engine.
+const AppOrigin = "app://infrarium"
+
+type Server struct {
+	Store   *store.Store
+	WorkDir string
+	callers map[[32]byte]policy.Caller
+
+	mu   sync.Mutex
+	busy map[string]bool // projects being compared
+}
+
+func NewServer(s *store.Store, workDir string) *Server {
+	return &Server{Store: s, WorkDir: workDir, callers: map[[32]byte]policy.Caller{}, busy: map[string]bool{}}
+}
+
+// Issue creates a token for a caller. Only its hash is kept.
+func (s *Server) Issue(c policy.Caller) string {
+	t := rand.Text()
+	s.callers[sha256.Sum256([]byte(t))] = c
+	return t
+}
+
+func (s *Server) caller(token string) (policy.Caller, bool) {
+	h := sha256.Sum256([]byte(token))
+	for k, c := range s.callers {
+		if subtle.ConstantTimeCompare(k[:], h[:]) == 1 {
+			return c, true
+		}
+	}
+	return policy.Caller{}, false
+}
+
+type callerKey struct{}
+
+func who(ctx context.Context) policy.Caller {
+	c, _ := ctx.Value(callerKey{}).(policy.Caller)
+	return c
+}
+
+type problem struct {
+	status        int
+	code, message string
+}
+
+func (p problem) Error() string { return p.message }
+
+func writeProblem(w http.ResponseWriter, p problem) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(p.status)
+	_ = json.NewEncoder(w).Encode(Problem{Code: p.code, Message: p.message})
+}
+
+func handleError(w http.ResponseWriter, _ *http.Request, err error) {
+	var p problem
+	switch {
+	case errors.As(err, &p):
+	case errors.Is(err, store.ErrNotFound):
+		p = problem{404, "not_found", "That project was not found."}
+	default:
+		p = problem{500, "internal", "Something went wrong in the engine."}
+	}
+	writeProblem(w, p)
+}
+
+func badRequest(w http.ResponseWriter, _ *http.Request, _ error) {
+	writeProblem(w, problem{400, "invalid", "The request could not be read."})
+}
+
+// Handler answers only requests addressed to addr, which stops web pages that
+// point their own domain at this computer.
+func (s *Server) Handler(addr string) http.Handler {
+	allow := func(next StrictHandlerFunc, operation string) StrictHandlerFunc {
+		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, req any) (any, error) {
+			// Generated names start with a capital; the contract's do not.
+			op := strings.ToLower(operation[:1]) + operation[1:]
+			if reason := policy.Allow(who(ctx), op); reason != "" {
+				c := who(ctx)
+				_ = s.Store.Record(store.Event{Type: "refused." + op, Actor: c.Actor, Person: c.Person})
+				return nil, problem{403, "refused", reason}
+			}
+			return next(ctx, w, r, req)
+		}
+	}
+	strict := NewStrictHandlerWithOptions(s, []StrictMiddlewareFunc{allow},
+		StrictHTTPServerOptions{RequestErrorHandlerFunc: badRequest, ResponseErrorHandlerFunc: handleError})
+	mux := http.NewServeMux()
+	HandlerWithOptions(strict, StdHTTPServerOptions{BaseRouter: mux, ErrorHandlerFunc: badRequest})
+	outer := http.NewServeMux()
+	outer.Handle("/", mux)
+	outer.HandleFunc("GET /v1/events", s.events)
+
+	_, port, _ := net.SplitHostPort(addr)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if x := recover(); x != nil {
+				if x == http.ErrAbortHandler {
+					panic(x)
+				}
+				println("engine error:\n" + string(debug.Stack())) // the stack holds no request data
+				handleError(w, r, errors.New("panic"))
+			}
+		}()
+		if r.Host != "127.0.0.1:"+port && r.Host != "localhost:"+port {
+			writeProblem(w, problem{403, "wrong_host", "Unexpected address."})
+			return
+		}
+		if o := r.Header.Get("Origin"); o != "" && o != AppOrigin {
+			writeProblem(w, problem{403, "wrong_origin", "Web pages cannot use the engine."})
+			return
+		}
+		token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		c, ok := s.caller(token)
+		if !ok {
+			writeProblem(w, problem{401, "no_token", "A valid token is required."})
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		w.Header().Set("Cache-Control", "no-store")
+		outer.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), callerKey{}, c)))
+	})
+}
+
+func (s *Server) record(ctx context.Context, typ, project string) error {
+	c := who(ctx)
+	return s.Store.Record(store.Event{Type: typ, ProjectID: project, Actor: c.Actor, Person: c.Person})
+}
+
+func (s *Server) GetStatus(ctx context.Context, _ GetStatusRequestObject) (GetStatusResponseObject, error) {
+	ctx2, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	c := who(ctx)
+	out := Status{Version: Version, Protected: false, Person: c.Person, Actor: StatusActor(c.Actor), Tools: []Tool{}}
+	for _, n := range []string{"tofu", "terraform"} {
+		t := Tool{Name: n}
+		if v := opentofu.Version(ctx2, n); v != "" {
+			t.Found, t.Version = true, &v
+		}
+		out.Tools = append(out.Tools, t)
+	}
+	return GetStatus200JSONResponse(out), nil
+}
+
+func (s *Server) Discover(context.Context, DiscoverRequestObject) (DiscoverResponseObject, error) {
+	return Discover200JSONResponse{AwsProfiles: aws.Profiles(), SSHHosts: ssh.Hosts()}, nil
+}
+
+func detect(path string) (opentofu.Detection, error) {
+	if !filepath.IsAbs(path) {
+		return opentofu.Detection{}, problem{400, "invalid_path", "Give the full path of a folder."}
+	}
+	d, err := opentofu.Detect(filepath.Clean(path))
+	if err != nil {
+		return d, problem{400, "unreadable", "That folder cannot be read."}
+	}
+	return d, nil
+}
+
+func (s *Server) Detect(_ context.Context, r DetectRequestObject) (DetectResponseObject, error) {
+	d, err := detect(r.Body.Path)
+	if err != nil {
+		return nil, err
+	}
+	out := Detection{Path: d.Path, Tool: DetectionTool(d.Tool), Environments: []Environment{}}
+	for _, e := range d.Environments {
+		x := Environment{Name: e.Name, Directory: e.Directory, Resources: e.Resources}
+		if e.VarFile != "" {
+			x.VarFile = &e.VarFile
+		}
+		out.Environments = append(out.Environments, x)
+	}
+	return Detect200JSONResponse(out), nil
+}
+
+func project(p store.Project) Project {
+	out := Project{ID: p.ID, Name: p.Name, Environment: p.Environment, Path: p.Path, Directory: p.Directory,
+		Tool: ProjectTool(p.Tool), Trusted: p.TrustedBy != "", ImportedAt: p.ImportedAt}
+	if p.VarFile != "" {
+		out.VarFile = &p.VarFile
+	}
+	return out
+}
+
+func (s *Server) ListProjects(context.Context, ListProjectsRequestObject) (ListProjectsResponseObject, error) {
+	ps, err := s.Store.Projects()
+	if err != nil {
+		return nil, err
+	}
+	out := ListProjects200JSONResponse{}
+	for _, p := range ps {
+		out = append(out, project(p))
+	}
+	return out, nil
+}
+
+func read(p store.Project) (opentofu.StaticResult, model.Graph, error) {
+	res, err := opentofu.ReadStatic(p.Path, filepath.Join(p.Path, filepath.FromSlash(p.Directory)), filepath.FromSlash(p.VarFile))
+	if err != nil {
+		return res, model.Graph{}, problem{422, "unreadable_code", "The project could not be read: " + err.Error()}
+	}
+	return res, opentofu.BuildGraph(res.Resources, res.Notes), nil
+}
+
+func (s *Server) ImportProject(ctx context.Context, r ImportProjectRequestObject) (ImportProjectResponseObject, error) {
+	d, err := detect(r.Body.Path)
+	if err != nil {
+		return nil, err
+	}
+	vars := ""
+	if r.Body.VarFile != nil {
+		vars = *r.Body.VarFile
+	}
+	var env *opentofu.Environment
+	for i, e := range d.Environments {
+		if e.Directory == r.Body.Directory && e.VarFile == vars {
+			env = &d.Environments[i]
+		}
+	}
+	if env == nil {
+		return nil, problem{400, "unknown_environment", "That environment was not found in the folder."}
+	}
+	id := sha256.Sum256([]byte(d.Path + "\x00" + env.Directory + "\x00" + env.VarFile))
+	p := store.Project{ID: "prj_" + hex.EncodeToString(id[:8]), Name: filepath.Base(d.Path), Environment: env.Name,
+		Path: d.Path, Directory: env.Directory, VarFile: env.VarFile, Tool: d.Tool}
+	_, g, err := read(p)
+	if err != nil {
+		return nil, err
+	}
+	p, created, err := s.Store.AddProject(p)
+	if err != nil {
+		return nil, err
+	}
+	if created {
+		if err := s.Store.SaveGraph(p.ID, g); err != nil {
+			return nil, err
+		}
+		if err := s.record(ctx, "project.imported", p.ID); err != nil {
+			return nil, err
+		}
+	}
+	return ImportProject200JSONResponse(project(p)), nil
+}
+
+func (s *Server) scene(id string) (Scene, error) {
+	p, err := s.Store.Project(id)
+	if err != nil {
+		return Scene{}, err
+	}
+	g, err := s.Store.Graph(id)
+	if err != nil {
+		return Scene{}, err
+	}
+	// Same field names on both sides, so JSON is the conversion. A test covers it.
+	b, err := json.Marshal(g)
+	if err != nil {
+		return Scene{}, err
+	}
+	var out Scene
+	if err := json.Unmarshal(b, &out); err != nil {
+		return Scene{}, err
+	}
+	out.Project = project(p)
+	return out, nil
+}
+
+func (s *Server) GetScene(_ context.Context, r GetSceneRequestObject) (GetSceneResponseObject, error) {
+	out, err := s.scene(r.ProjectID)
+	return GetScene200JSONResponse(out), err
+}
+
+func (s *Server) RefreshProject(ctx context.Context, r RefreshProjectRequestObject) (RefreshProjectResponseObject, error) {
+	p, err := s.Store.Project(r.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	_, g, err := read(p)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.Store.SaveGraph(p.ID, g); err != nil {
+		return nil, err
+	}
+	if err := s.record(ctx, "project.read", p.ID); err != nil {
+		return nil, err
+	}
+	out, err := s.scene(p.ID)
+	return RefreshProject200JSONResponse(out), err
+}
+
+func (s *Server) TrustProject(ctx context.Context, r TrustProjectRequestObject) (TrustProjectResponseObject, error) {
+	p, err := s.Store.Project(r.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	if p.TrustedBy == "" {
+		if err := s.Store.Trust(p.ID, who(ctx).Person); err != nil {
+			return nil, err
+		}
+		if err := s.record(ctx, "project.trusted", p.ID); err != nil {
+			return nil, err
+		}
+		if p, err = s.Store.Project(p.ID); err != nil {
+			return nil, err
+		}
+	}
+	return TrustProject200JSONResponse(project(p)), nil
+}
+
+func (s *Server) CompareProject(ctx context.Context, r CompareProjectRequestObject) (CompareProjectResponseObject, error) {
+	p, err := s.Store.Project(r.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	if p.TrustedBy == "" {
+		return nil, problem{403, "not_trusted", "Comparing runs the project's own code. A human must trust the project first."}
+	}
+	s.mu.Lock()
+	if s.busy[p.ID] {
+		s.mu.Unlock()
+		return nil, problem{409, "busy", "This project is already being compared."}
+	}
+	s.busy[p.ID] = true
+	s.mu.Unlock()
+	defer func() { s.mu.Lock(); delete(s.busy, p.ID); s.mu.Unlock() }()
+
+	static, _, err := read(p)
+	if err != nil {
+		return nil, err
+	}
+	opts := opentofu.CompareOptions{Root: p.Path, Directory: p.Directory, VarFile: p.VarFile, Tool: p.Tool, WorkDir: s.WorkDir}
+	if r.Body != nil && r.Body.AwsProfile != nil {
+		opts.AWSProfile = *r.Body.AwsProfile
+	}
+	if err := s.record(ctx, "compare.started", p.ID); err != nil {
+		return nil, err
+	}
+	run, cancel := context.WithTimeout(ctx, 15*time.Minute)
+	defer cancel()
+	merged, notes, err := opentofu.Compare(run, opts, static.Resources)
+	if err != nil {
+		_ = s.record(context.WithoutCancel(ctx), "compare.failed", p.ID)
+		return nil, problem{422, "compare_failed", err.Error()}
+	}
+	g := opentofu.BuildGraph(merged, notes)
+	now := time.Now().UTC()
+	g.ComparedAt = &now
+	if err := s.Store.SaveGraph(p.ID, g); err != nil {
+		return nil, err
+	}
+	if err := s.record(ctx, "compare.finished", p.ID); err != nil {
+		return nil, err
+	}
+	out, err := s.scene(p.ID)
+	return CompareProject200JSONResponse(out), err
+}
+
+// StreamEvents is served by events, since a WebSocket needs the raw request.
+func (s *Server) StreamEvents(context.Context, StreamEventsRequestObject) (StreamEventsResponseObject, error) {
+	return nil, problem{426, "websocket", "Use a WebSocket."}
+}
+
+func (s *Server) events(w http.ResponseWriter, r *http.Request) {
+	if reason := policy.Allow(who(r.Context()), "streamEvents"); reason != "" {
+		writeProblem(w, problem{403, "refused", reason})
+		return
+	}
+	var after int64
+	if q := r.URL.Query().Get("after"); q != "" {
+		if json.Unmarshal([]byte(q), &after) != nil {
+			badRequest(w, r, nil)
+			return
+		}
+	}
+	// The origin was already checked for every request, more strictly than here.
+	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: []string{AppOrigin}})
+	if err != nil {
+		return
+	}
+	defer c.CloseNow()
+	ctx := c.CloseRead(r.Context())
+	signal, stop := s.Store.Watch()
+	defer stop()
+	for {
+		list, err := s.Store.Events(ctx, after)
+		if err != nil {
+			return
+		}
+		for _, e := range list {
+			m := Event{Seq: e.Seq, Time: e.Time, Type: e.Type, Actor: EventActor(e.Actor), Person: &e.Person}
+			if e.ProjectID != "" {
+				m.ProjectID = &e.ProjectID
+			}
+			if wsjson.Write(ctx, c, m) != nil {
+				return
+			}
+			after = e.Seq
+		}
+		if len(list) > 0 {
+			continue
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-signal:
+		}
+	}
+}
