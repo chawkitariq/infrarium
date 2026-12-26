@@ -1,6 +1,6 @@
 // The engine's own words, in French. words.test.ts keeps this list complete.
 import type { Schemas } from "./client";
-import { language } from "./text";
+import { language, T } from "./text";
 
 export const WORDS: Record<string, string> = {
   "Private network (VPC)": "Réseau privé (VPC)", "Private network": "Réseau privé", Subnet: "Sous-réseau", Server: "Serveur", "Spot server": "Serveur temporaire", "Server group": "Groupe de serveurs",
@@ -26,6 +26,12 @@ export const WORDS: Record<string, string> = {
 const range = (w: string) => w.replace(/ on every port$/, " sur tous les ports").replace(/ on a port that is not known$/, " sur un port inconnu").replace(/ on port (\S+)$/, " sur le port $1").replace(/^its own network/, "son propre réseau")
   .replace(/^the health checks of load balancers/, "les contrôles de santé des répartiteurs de charge").replace(/^every service in Azure, including those of other customers/, "tous les services d’Azure, y compris ceux d’autres clients").replace(/^(\S+) to (\S+)/, "$1 à $2");
 export const word = (w: string) => (language() === "fr" ? WORDS[w] ?? range(w) : w);
+
+/** The ports a rule opens, in one short text. */
+export const openPorts = (ports: Iterable<string>) => {
+  const all = [...ports], known = all.filter((p) => p !== "port not known").map(word);
+  return all.includes("every port") ? T.openPorts("every port") : known.length ? T.openPorts(known.join(", ")) : T.openUnknown;
+};
 
 const PROBLEMS: Record<string, string> = {
   not_found: "Introuvable.", internal: "Le moteur a rencontré un problème.", invalid: "La demande n’a pas pu être lue.", refused: "Seul un humain peut faire cela.",

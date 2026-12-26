@@ -7,7 +7,7 @@ import { T } from "./text";
 import { word } from "./words";
 
 export type Lens = "simple" | "access" | "state";
-export interface Spot extends WPlace { icon: LucideIcon; what: string; /** Things inside, at any depth */ count: number; open: number; alert?: string }
+export interface Spot extends WPlace { icon: LucideIcon; what: string; /** Things inside, at any depth */ count: number; open: number; alert?: string; /** In the code only: it does not exist yet */ planned?: boolean }
 
 const ICON: Record<Place["kind"], LucideIcon> = { cloud: Cloud, account: Briefcase, region: MapPin, site: Building2, host: Server, network: Network, group: Folder, service: Boxes, code: FileCode2 };
 const SHAPE: Partial<Record<WorldThing["kind"], ShapeKind>> = { compute: "server", database: "database", storage: "storage", network: "gateway", gateway: "gateway", balancer: "balancer", policy: "firewall" };
@@ -25,6 +25,8 @@ export class Atlas {
   readonly called: Map<string, string>;
   /** Ports that anyone outside can reach, for each thing. */
   readonly open = new Map<string, Set<string>>();
+  /** Why a drawn thing needs a look: its own state, or that of a detail that belongs to it. */
+  readonly why = new Map<string, string>();
   private readonly as = new Map<string, string>();
   private readonly at = new Map<string, string>();
 
@@ -32,7 +34,7 @@ export class Atlas {
     const tree = (this.tree = new Tree(world));
     this.called = titles(world.things.filter((t) => t.prominence !== "detail"));
     this.blocks = world.things.filter((t) => t.prominence === "block");
-    for (const l of world.links) if (l.kind === "allows" && l.from === INTERNET) this.open.set(l.to, (this.open.get(l.to) ?? new Set()).add(l.label ?? T.portUnknown));
+    for (const l of world.links) if (l.kind === "allows" && l.from === INTERNET) this.open.set(l.to, (this.open.get(l.to) ?? new Set()).add(l.label ?? "port not known"));
     // A network inside a network is a detail: its things stand in the outer one.
     const outer = (id: string) => tree.places.has(id) || (tree.things.get(id)?.prominence === "zone" && !tree.chain(id).slice(1).some((x) => tree.things.get(x)?.prominence === "zone"));
     const holder = (chain: string[]) => chain.find(outer) ?? "";
@@ -67,14 +69,20 @@ export class Atlas {
       this.as.set(id, only);
       inside.set(s.parent, inside.get(s.parent)!.map((x) => (x === id ? only : x)));
     }
-    for (const t of this.blocks) {
-      const why = trouble(t);
-      for (const up of this.path(this.place(t.id))) {
-        const s = this.spots.get(up)!;
-        if (t.id !== INTERNET) s.count++;
-        if (this.open.has(t.id)) s.open++;
-        if (why) s.alert ??= T.named(this.name(t.id), why.toLowerCase());
-      }
+    for (const t of this.blocks) for (const up of this.path(this.place(t.id))) {
+      const s = this.spots.get(up)!;
+      if (t.id !== INTERNET) s.count++;
+      if (this.open.has(t.id)) s.open++;
+    }
+    // A rule or a network that differs is not drawn by itself, so what it belongs to says it.
+    for (const t of [...this.blocks, ...world.things.filter((x) => x.prominence !== "block")]) {
+      const why = trouble(t), on = this.drawn(t.id);
+      const net = this.spots.get(t.id);
+      if (net) net.planned = t.lifecycle === "create";
+      if (!why || !on) continue;
+      const said = T.named(this.name(t.id), why.toLowerCase()), isSpot = this.spots.has(on);
+      if (!isSpot && !this.why.has(on)) this.why.set(on, on === t.id ? why : said);
+      for (const up of this.path(isSpot ? on : this.place(on))) this.spots.get(up)!.alert ??= said;
     }
   }
 
@@ -84,6 +92,8 @@ export class Atlas {
     while (this.as.has(x)) x = this.as.get(x)!;
     return this.spots.get(x);
   }
+  /** Every id that this place stands for. */
+  joined = (id: string) => [id, ...[...this.as.keys()].filter((x) => this.spot(x)?.id === id)];
   /** The place to go to, to see x. */
   place(x: string): string {
     const t = this.tree.things.get(x);
@@ -124,7 +134,7 @@ export function picture(atlas: Atlas, lens: Lens, draft?: WThing): { places: WPl
   const things: WThing[] = atlas.blocks.map((t) => ({
     id: t.id, name: atlas.name(t.id), kind: shapeOfThing(t), place: atlas.place(t.id),
     change: t.suggested || t.lifecycle === "create" ? "add" : undefined,
-    tone: lens === "access" ? (atlas.open.has(t.id) ? "warn" : undefined) : trouble(t) ? "warn" : undefined,
+    tone: lens === "access" ? (atlas.open.has(t.id) ? "warn" : undefined) : atlas.why.has(t.id) ? "warn" : undefined,
   }));
   const links = new Map<string, WLink>();
   for (const l of atlas.tree.world.links) {

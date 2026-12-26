@@ -34,6 +34,14 @@ describe("the places to go into", () => {
     expect([a.place("z"), a.place("sub"), a.drawn("sub")]).toEqual(["net", "net", "net"]);
   });
 
+  it("says it on what is drawn when a rule or a network differs", () => {
+    const b = new Atlas(world([place("a")], [thing("net", "a", { prominence: "zone", kind: "zone", lifecycle: "create" }), thing("other", "a", { prominence: "zone", kind: "zone", lifecycle: "update" }), thing("z", "net"), thing("ok", "net"), thing("rule", "net", { prominence: "detail", owner: "z", lifecycle: "update" })]));
+    expect([b.why.get("z"), b.why.has("ok")]).toEqual([expect.stringContaining("rule"), false]);
+    expect([b.spots.get("net")!.planned, b.spots.get("other")!.planned]).toEqual([true, false]);
+    expect(b.spots.get("other")!.alert).toContain("other");
+    expect(b.spots.get("a")!.alert).toBeTruthy();
+  });
+
   it("does not stop at places of the code that only lead to one other", () => {
     const code = (id: string, parent = "") => ({ ...place(id, parent), origin: "code" }) as World["places"][number];
     const w = world([code("p"), code("r", "p"), code("s", "r"), code("q"), code("q1", "q"), code("q2", "q"), place("o"), place("o1", "o")], [thing("x", "s"), thing("y", "q1")]);

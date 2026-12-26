@@ -129,6 +129,8 @@ After trying Milestone 1b, the owner found its interface raw, overloaded and unc
 | Places, projects and environments stay apart, and every count is right | `desktop/src/atlas.test.ts` |
 | No error, and nothing refused by the page's security policy, during all of it | "nothing went wrong" in `desktop/e2e/app.test.ts` |
 
+Accounts, regions, networks, services and identities can no longer be drawn by hand in the app, to keep one short list. The command line and the API still accept them.
+
 Not tested: the new interface on Windows or macOS, and on a real graphics card.
 
 ## Limits of Milestone 1b
@@ -207,3 +209,4 @@ Not tested: a real Azure account, or a comparison with the real Azure provider. 
 - 2026-12-26: after trying the app, the owner asked for one global view, no provider or AI favoured, infrastructures inside infrastructures, a guided start and a menu (D-29 to D-33), and gave the go-ahead for Milestone 1b.
 - 2026-12-26: Milestone 1b built. Independent review by a fresh subagent: 17 confirmed findings and 4 suspicions, all fixed with tests except where listed here. The main ones: "who can reach what" could promise a way that a rule blocks, or deny one that an address range allows; a Deny for another protocol hid an open port in Azure; an agent limited to some places could read notes about others, or see more after a project moved; and the command to connect an agent lost its `--` in PowerShell, which was reproduced and fixed with a real PowerShell on Linux. The corrected version has not had a second review.
 - 2026-12-26: the owner approved the new design, with Base UI and Lucide (D-37). It replaced the interface of Milestone 1b, and the automatic journeys were rewritten for it. They found a list of choices hidden behind its own window, fixed.
+- 2026-12-26: independent review of the new interface by a fresh subagent: 20 findings, 19 fixed and one kept as a choice (drawing fewer kinds by hand, above). The main ones: "Ask about this" did not tell the agent what "this" was, a planned value looked like the present one, and a rule or a network that differs from the code was not signalled in the world. The corrected version has not had a second review.

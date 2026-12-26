@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { speak, T } from "./text";
-import { word, WORDS } from "./words";
+import { openPorts, word, WORDS } from "./words";
 
 const go = (f: string) => readFileSync(new URL(`../../engine/adapters/opentofu/${f}`, import.meta.url), "utf8");
 
@@ -23,4 +23,10 @@ it("says ports and ranges in French", () => {
   expect(T.accepts("every port")).toBe("Accepte tous les ports depuis");
   speak("en");
   expect(T.accepts("every port")).toBe("Accepts every port from");
+});
+
+it("says open ports in one short text", () => {
+  expect(openPorts(["22", "every port"])).toBe("Open, every port");
+  expect(openPorts(["port not known"])).toBe("Open, port not known");
+  expect(openPorts(["80", "443"])).toBe("Open, port 80, 443");
 });

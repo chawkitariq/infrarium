@@ -238,7 +238,7 @@ const from = (turn: number, tilt: number) => new THREE.Vector3(Math.sin(turn) * 
 
 function Camera({ model, level, onLevel, flat, inset, eye, tall }: { model: Model; level: string; onLevel(id: string): void; flat: boolean; inset: Required<NonNullable<WorldProps["inset"]>>; eye?: Ref<Eye>; tall(b: Box): number }) {
   const controls = useRef<ComponentRef<typeof MapControls>>(null), { camera, size, invalidate } = useThree(), cam = camera as THREE.PerspectiveCamera;
-  const fly = useRef<{ t: number; long: number; a: number[]; b: number[] }>(undefined), now = useRef<number[]>([0, 0, 0, 60, TURN, TILT, 0, 0]), byHand = useRef<string>(undefined), left = useRef(-1e9);
+  const fly = useRef<{ t: number; long: number; a: number[]; b: number[]; then?(): void }>(undefined), now = useRef<number[]>([0, 0, 0, 60, TURN, TILT, 0, 0]), byHand = useRef<string>(undefined), left = useRef(-1e9);
   const free = { w: Math.max(200, size.width - inset.left - inset.right - 90), h: Math.max(160, size.height - inset.top - inset.bottom - 90) };
 
   /** Where to look and how far to stand to see all of b. The whole world is framed by what stands in it, not by the ground between. */
@@ -308,11 +308,12 @@ function Camera({ model, level, onLevel, flat, inset, eye, tall }: { model: Mode
   useFrame((_, dt) => {
     const f = fly.current;
     if (!f) return;
-    f.t = Math.min(1, f.t + Math.min(dt, 0.04) / f.long);
+    // The first frame counts the time spent idle before it.
+    f.t = Math.min(1, f.t + (f.t ? Math.min(dt, 0.1) : 0.016) / f.long);
     const k = ease(f.t);
     now.current = f.a.map((v, i) => (i === 3 ? Math.exp(Math.log(v) + (Math.log(f.b[3]!) - Math.log(v)) * k) : v + (f.b[i]! - v) * k));
     apply();
-    if (f.t === 1) fly.current = undefined;
+    if (f.t === 1) { fly.current = undefined; f.then?.(); }
     invalidate();
   }, -1);
 
@@ -339,7 +340,7 @@ function Camera({ model, level, onLevel, flat, inset, eye, tall }: { model: Mode
   const onStart = useCallback(() => { fly.current = undefined; }, []);
 
   useImperativeHandle(eye, () => ({
-    zoom: (by) => { const r = controls.current ? cam.position.distanceTo(controls.current.target) : 40; go({ r: Math.min(far, Math.max(7, r / by)) }); setTimeout(() => { fly.current = undefined; latest.current(); }, 460); },
+    zoom: (by) => { const r = controls.current ? cam.position.distanceTo(controls.current.target) : 40; go({ r: Math.min(far, Math.max(7, r / by)) }); if (fly.current) fly.current.then = latest.current; else latest.current(); },
     turn: (by) => { const s = new THREE.Spherical().setFromVector3(cam.position.clone().sub(controls.current!.target)); go({ turn: s.theta + by }); },
     reset: () => go({ box, tilt: flat ? 0.001 : TILT, turn: flat ? 0 : TURN }),
     show: (id) => { const b = boundsOf(model.layout, id); go({ box: { ...b, x: b.x - 3, z: b.z - 3, w: b.w + 6, d: b.d + 6 } }); },
@@ -493,7 +494,7 @@ function Scene({ places, things, links, level, onLevel, selected, onSelect, flat
           <button key={t.id} ref={node(t.id)} type="button" className={`tag ${t.change ? change[t.change] : t.tone ? "warn" : ""}`} aria-pressed={selected === t.id} data-hover={hover === t.id || (linked.has(t.id) && near !== t.id) || undefined} onClick={() => onSelect(t.id)} onPointerEnter={() => setHover(t.id)} onPointerLeave={() => setHover(undefined)}>
             {t.tone && <TriangleAlert aria-hidden />}{t.name}{n && <small>{n}</small>}
           </button>); })}
-        {[...exits].map(([k, e]) => <button key={k} ref={node(`exit:${k}`)} type="button" className={`tag exit ${e.warn ? "warn" : ""}`} onClick={() => places.some((p) => p.id === e.id) ? onLevel(e.id) : onLevel(ROOT)}>{W[e.to]} {e.name}<ArrowUpRight aria-hidden /></button>)}
+        {[...exits].map(([k, e]) => <button key={k} ref={node(`exit:${k}`)} type="button" className={`tag exit ${e.warn ? "warn" : ""}`} onClick={() => places.some((p) => p.id === e.id) ? onLevel(e.id) : onLevel(model.parent.get(e.id) ?? ROOT)}>{W[e.to]} {e.name}<ArrowUpRight aria-hidden /></button>)}
         {pins.filter((p) => pinAt(p.at)).map((p) => <button key={p.key} ref={node(`pin:${p.key}`)} type="button" className={`pin ${p.className ?? ""}`} aria-label={p.label} onClick={p.onClick}>{p.body}</button>)}
       </div>
     </div>

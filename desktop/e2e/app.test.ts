@@ -61,6 +61,9 @@ test("imports the shop and shows the world the code describes", async () => {
   await button("Look at an example first").click();
   await expect(page.getByText("This company is made up.")).toBeVisible();
   await expect(spot("Paris office")).toBeVisible();
+  await button("List").click();
+  await expect(page.getByText("This company is made up.")).toBeVisible(); // in every view
+  await button("3D").click();
   await expect(button("Settings")).toHaveCount(0); // it cannot be mistaken for one's own world
   await still();
   await page.screenshot({ path: join(shots, "example.png") });
@@ -257,6 +260,19 @@ test("many places make one world, one level at a time", async () => {
   await page.getByRole("menuitem", { name: "Azure" }).click();
   await expect(page.getByText("Only Azure")).toBeVisible();
   await expect(spot("AWS")).toHaveCount(0);
+  await button("List").click();
+  await expect(page.getByText("Only Azure")).toBeVisible();
+  await button("3D").click();
+  // What the filter hides is still found, and the filter gives way.
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("Paris office");
+  await page.keyboard.press("Enter");
+  await expect(crumbs()).toContainText("Paris office");
+  await expect(page.getByText("Only Azure")).toHaveCount(0);
+  await page.getByRole("banner").getByRole("button", { name: "Details" }).click();
+  await crumbs().getByRole("button", { name: "Everything" }).click();
+  await button("Show", true).click();
+  await page.getByRole("menuitem", { name: "Azure" }).click();
   await expect(spot("Azure")).toBeVisible();
   await button("Show everything").click();
   await expect(spot("AWS")).toBeVisible();
@@ -306,6 +322,11 @@ test("a person adds, files and links things by hand, and a server is only asked 
   await expect(block("Backup box")).toHaveClass(/new/);
   await still();
   await page.screenshot({ path: join(shots, "draw.png") });
+  await block("Backup box").click(); // it is not a thing yet: the form stays
+  await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Backup box");
+  await page.getByRole("textbox", { name: "Name" }).focus();
+  await page.keyboard.press("Escape"); // leaves the box, and keeps what was typed
+  await expect(block("Backup box")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(block("Backup box")).toHaveCount(0);
 });
@@ -422,6 +443,10 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   await expect(panel()).toContainText("db.t4g.small");
   await expect(page.locator(".pin.num")).toHaveText("1");
   await panel().getByRole("button", { name: "Back" }).click();
+  await talk.getByRole("button", { name: "Close" }).click();
+  await block("Database").click();
+  await button("Ask about this").click();
+  await expect(talk).toContainText("About Database");
   await ask("And the backups?");
   await expect(talk).toContainText("4,800 of 4,000");
   await talk.getByRole("button", { name: "New conversation" }).click();
@@ -430,6 +455,7 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   await expect(talk).toContainText("This agent used all it may use this month.");
   ai.close();
   expect(ai.seen.join()).toContain("the place shop-production");
+  expect(ai.seen.join()).toContain("has selected Database");
   // The key is only where the person put it.
   expect(JSON.stringify(contents(join(data, "engine"))) + (await page.content()) + ai.seen.join()).not.toContain(KEY);
 

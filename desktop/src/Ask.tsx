@@ -44,7 +44,7 @@ export const named = (talk?: Talk): string[] => {
 };
 
 /** A question about what is on the screen, and the answer beside it. */
-export function AskPanel({ agent, onAgent, where, onSee, onClose, onConnect }: { agent?: Agent; onAgent(id: string): void; where: string; onSee(id: string): void; onClose(): void; onConnect(): void }) {
+export function AskPanel({ agent, onAgent, where, about, onSee, onClose, onConnect }: { /** What the question is about, when one thing is chosen. */ about?: string; agent?: Agent; onAgent(id: string): void; where: string; onSee(id: string): void; onClose(): void; onConnect(): void }) {
   const { agents, talks, atlas, onAsk, onReset, example } = useAll(), [text, setText] = useState("");
   const talk = (agent && talks[agent.id]) || NONE, end = useRef<HTMLDivElement>(null), helpers = agents.filter((a) => a.ai);
   const cited = useMemo(() => talk.lines.map((l) => (l.from === "agent" ? cite(l.text).parts : [{ text: l.text }])), [talk.lines]);
@@ -59,6 +59,7 @@ export function AskPanel({ agent, onAgent, where, onSee, onClose, onConnect }: {
     <Panel title={T.askTitle(agent.name)} onClose={onClose}
       sub={helpers.length > 1 && <Select quiet label={T.askWho} value={agent.id} onChange={onAgent} options={helpers.map((a) => ({ value: a.id, label: a.name }))} />}
       footer={<form className="stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); void send(text.trim()); }}>
+        {about && <p className="muted small">{T.about} <button type="button" className="link" onClick={() => onSee(about)}><b>{atlas.name(about)}</b></button></p>}
         <textarea className="input" rows={3} maxLength={4000} autoFocus aria-label={T.yourQuestion} placeholder={T.askSomething} value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text.trim()); } }} />
         {talk.busy ? <Button full icon={Square} onClick={() => void window.infrarium.aiStop(agent.id)}>{T.stop}</Button> : <Button type="submit" variant="agent" full disabled={!text.trim()}>{T.send}</Button>}
