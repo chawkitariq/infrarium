@@ -35,7 +35,8 @@
 | The scene has every resource of the shop, in the right place, with the right links | `engine/adapters/opentofu/static_test.go`, `desktop/src/layout.test.ts`, `desktop/e2e/app.test.ts` |
 | With the real AWS provider, the plan has the same 33 resources as the static reading | `TestCompareWithAWSProvider` |
 | Project files, state and `tofu plan` are the same before and after | `TestCompareLeavesProjectStateAndPlanUnchanged` |
-| A planted secret never reaches the interface or the database | `noSecrets` in `engine/internal/api/server_test.go` |
+| A planted secret never reaches the interface or the database | `noSecrets` in `engine/internal/api/server_test.go`, `TestSensitiveValuesStayHidden` |
+| The page cannot trust a project by itself | "no way out" in `desktop/e2e/app.test.ts` |
 
 ## Not built, simulated or untested
 
@@ -45,7 +46,13 @@
 - Plain-language names and placement cover common AWS types. Other resources appear as "other", outside the network.
 - Modules from a registry or Git are not downloaded by the static reading; a note says so, and comparing shows them.
 - A module kept outside the chosen folder cannot be read or compared: choose the parent folder.
-- Values the static reading cannot compute are shown as unknown and noted.
+- Values the static reading cannot compute are shown as unknown. When that affects how many there are, where something is, or who can reach it, a note says so.
+- Trust covers the providers, modules, external programs and provisioners named in the code. If a script they call changes, or a remote module without a fixed version, you are not asked again.
+- Projects that plan in a remote service (`cloud` or `remote` backend) are refused, because comparing could start work there.
+- Code that uses absolute paths, such as `abspath(path.root)`, can look changed, because comparing works in a private copy.
+- State kept outside the chosen folder with a relative path is refused with an explanation.
+- `*.tf.json` and override files are not read before comparing. A note says so.
+- Electron's unused features are not switched off yet ("fuses" in the architecture). That belongs to packaging, Milestone 6.
 - The Windows folder is not signed and is for testing only. Third-party notices must be collected before anything is published.
 
 ## Known limits
@@ -66,3 +73,4 @@
 - 2026-12-26: independent review by a fresh subagent, 15 findings, all addressed in the documents. The main ones: Git and ordinary code could bypass protected mode, repairs without code change were impossible, backups were not enforced. The corrected version has not had a second review.
 - 2026-12-26: owner approved the design and the desktop wireframes; Milestone 1 started.
 - 2026-12-26: Milestone 1 built: engine, command line, desktop app, tests on three systems.
+- 2026-12-26: independent review of Milestone 1 by a fresh subagent: 20 confirmed findings. The main ones: the page could trust a project without the system's question, comparing could miss the real state or create a workspace, some unknown values were shown as facts, and sensitive values could leak through `for_each`. All fixed, each with a test in `review_test.go`, `server_test.go` or `app.test.ts`, except switching off Electron's unused features (Milestone 6) and absolute paths, both listed above. The corrected version has not had a second review.

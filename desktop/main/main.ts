@@ -21,32 +21,48 @@ let window: BrowserWindow | undefined;
 
 const refuse = (status: number, message: string) => Response.json({ code: "app", message }, { status });
 
+const ID = "prj_[0-9a-f]{16}";
+// Everything the page may ask for. Trusting a project is not here: see "trust".
+const ROUTES = ["GET /status", "GET /discover", "POST /detect", "GET /projects", "POST /projects",
+  `GET /projects/${ID}/scene`, `POST /projects/${ID}/refresh`, `POST /projects/${ID}/compare`].map((r) => new RegExp(`^${r}$`));
+
+const ask = (method: string, path: string, body?: string) => fetch(`${engine!.url}/v1${path}`, {
+  method,
+  headers: { Authorization: `Bearer ${engine!.token}`, Origin: ORIGIN, "Content-Type": "application/json" },
+  body: body || undefined,
+  redirect: "error",
+});
+
 async function api(request: Request, url: URL): Promise<Response> {
+  const path = url.pathname.slice("/api/v1".length);
+  if (url.search || !url.pathname.startsWith("/api/v1/") || !ROUTES.some((r) => r.test(`${request.method} ${path}`))) return refuse(404, "Unknown request.");
   if (!engine) return refuse(503, "The engine is not running.");
-  // Asked by the system, not by the page, so the page cannot answer for the person.
-  if (/^\/api\/v1\/projects\/[^/]+\/trust$/.test(url.pathname)) {
-    const { response } = await dialog.showMessageBox(window!, {
-      type: "warning",
-      message: "Trust this project?",
-      detail: "Comparing runs OpenTofu or Terraform with this project's code, on this computer and with your access. Continue only if you know where the code comes from.\n\nNothing will be created, changed or destroyed.",
-      buttons: ["Cancel", "Trust this project"],
-      defaultId: 0,
-      cancelId: 0,
-      noLink: true,
-    });
-    if (response !== 1) return refuse(403, "The project was not trusted.");
-  }
-  const body = request.method === "GET" ? undefined : await request.text();
   try {
-    const answer = await fetch(engine.url + url.pathname.slice("/api".length) + url.search, {
-      method: request.method,
-      headers: { Authorization: `Bearer ${engine.token}`, Origin: ORIGIN, "Content-Type": "application/json" },
-      body: body || undefined,
-    });
+    const answer = await ask(request.method, path, request.method === "GET" ? undefined : await request.text());
     return new Response(answer.body, { status: answer.status, headers: { "Content-Type": "application/json" } });
   } catch {
     return refuse(503, "The engine does not answer.");
   }
+}
+
+/** Asked by the system, not by the page, so the page cannot answer for the person. */
+async function trust(id: unknown, awsProfile: unknown): Promise<string | undefined> {
+  if (!engine || typeof id !== "string" || !new RegExp(`^${ID}$`).test(id) || (awsProfile !== undefined && typeof awsProfile !== "string")) return "Unknown project.";
+  const projects = (await (await ask("GET", "/projects")).json()) as { id: string; name: string; environment: string; path: string }[];
+  const project = projects.find((p) => p.id === id);
+  if (!project) return "Unknown project.";
+  const { response } = await dialog.showMessageBox(window!, {
+    type: "warning",
+    message: `Trust ${project.name} / ${project.environment}?`,
+    detail: `${project.path}\n\nComparing runs OpenTofu or Terraform with this project's code, on this computer, with ${awsProfile ? `the AWS profile "${awsProfile}"` : "the AWS sign-in the project chooses"}. Continue only if you know where the code comes from.\n\nInfrarium only asks for a plan and applies nothing. You are asked again when the providers, modules or programs that the code runs change, but not when a script it calls changes.`,
+    buttons: ["Cancel", "Trust this project"],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  });
+  if (response !== 1) return "The project was not trusted.";
+  const answer = await ask("POST", `/projects/${id}/trust`, JSON.stringify({ awsProfile }));
+  return answer.ok ? undefined : ((await answer.json()) as { message: string }).message;
 }
 
 async function page(url: URL): Promise<Response> {
@@ -118,6 +134,7 @@ else {
       const { filePaths } = await dialog.showOpenDialog(window!, { properties: ["openDirectory"] });
       return filePaths[0];
     });
+    ipcMain.handle("trust", (e, id, profile) => (ours(e) ? trust(id, profile) : "Unknown project."));
     if (process.platform !== "darwin") Menu.setApplicationMenu(null);
     if (perf) await runPerf();
     else {

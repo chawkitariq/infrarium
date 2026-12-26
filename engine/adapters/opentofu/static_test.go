@@ -11,6 +11,11 @@ import (
 	"github.com/chawkitariq/infrarium/engine/internal/model"
 )
 
+func TestMain(m *testing.M) {
+	RunChild()
+	os.Exit(m.Run())
+}
+
 const shop = "../../../fixtures/shop-website"
 
 func read(t *testing.T, root, dir, vars string) (StaticResult, model.Graph) {
@@ -174,7 +179,7 @@ module "far" { source = "terraform-aws-modules/vpc/aws" }
 	if len(res.Resources) != 5 {
 		t.Fatalf("got %d resources", len(res.Resources))
 	}
-	if len(g.Notes) != 2 {
+	if len(g.Notes) != 3 {
 		t.Errorf("notes: %v", g.Notes)
 	}
 	if z := thing(t, g, "aws_subnet.s[1]").Zone; z != "Zone 2" {

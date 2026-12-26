@@ -66,7 +66,12 @@ paths:
     post:
       operationId: trustProject
       x-human-only: true
-      summary: Allow the project's own code to run, which planning requires
+      summary: >
+        Allow the project's own code to run with the chosen AWS profile. Trust ends when the
+        providers, modules, external programs or provisioners in the code change
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/TrustRequest" } } }
       responses:
         "200": { description: Trusted, content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
         default: { $ref: "#/components/responses/Problem" }
@@ -75,9 +80,6 @@ paths:
     post:
       operationId: compareProject
       summary: Plan in a private copy, to compare the code with what exists. Applies nothing
-      requestBody:
-        required: false
-        content: { application/json: { schema: { $ref: "#/components/schemas/CompareRequest" } } }
       responses:
         "200": { description: The updated scene, content: { application/json: { schema: { $ref: "#/components/schemas/Scene" } } } }
         default: { $ref: "#/components/responses/Problem" }
@@ -166,11 +168,12 @@ components:
         varFile: { type: string }
         tool: { type: string, enum: [opentofu, terraform, unknown] }
         trusted: { type: boolean }
+        awsProfile: { type: string, description: The profile a human chose when trusting }
         importedAt: { type: string, format: date-time }
-    CompareRequest:
+    TrustRequest:
       type: object
       properties:
-        awsProfile: { type: string, description: Name of an existing profile }
+        awsProfile: { type: string, description: Name of an existing profile. Without it the project's own setting is used }
     Provenance:
       type: string
       enum: [live, delayed, declared, planned, simulated, estimated]

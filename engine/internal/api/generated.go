@@ -308,12 +308,6 @@ func (e ThingTier) Valid() bool {
 	}
 }
 
-// CompareRequest defines model for CompareRequest.
-type CompareRequest struct {
-	// AwsProfile Name of an existing profile
-	AwsProfile *string `json:"awsProfile,omitempty"`
-}
-
 // DetectRequest defines model for DetectRequest.
 type DetectRequest struct {
 	Path string `json:"path"`
@@ -396,6 +390,8 @@ type Problem struct {
 
 // Project defines model for Project.
 type Project struct {
+	// AwsProfile The profile a human chose when trusting
+	AwsProfile  *string     `json:"awsProfile,omitempty"`
 	Directory   string      `json:"directory"`
 	Environment string      `json:"environment"`
 	ID          string      `json:"id"`
@@ -495,6 +491,12 @@ type Tool struct {
 	Version *string `json:"version,omitempty"`
 }
 
+// TrustRequest defines model for TrustRequest.
+type TrustRequest struct {
+	// AwsProfile Name of an existing profile. Without it the project's own setting is used
+	AwsProfile *string `json:"awsProfile,omitempty"`
+}
+
 // ProjectID defines model for projectId.
 type ProjectID = string
 
@@ -509,8 +511,8 @@ type DetectJSONRequestBody = DetectRequest
 // ImportProjectJSONRequestBody defines body for ImportProject for application/json ContentType.
 type ImportProjectJSONRequestBody = ImportRequest
 
-// CompareProjectJSONRequestBody defines body for CompareProject for application/json ContentType.
-type CompareProjectJSONRequestBody = CompareRequest
+// TrustProjectJSONRequestBody defines body for TrustProject for application/json ContentType.
+type TrustProjectJSONRequestBody = TrustRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -538,7 +540,7 @@ type ServerInterface interface {
 
 	// (GET /v1/projects/{projectId}/scene)
 	GetScene(w http.ResponseWriter, r *http.Request, projectID ProjectID)
-	// TrustProject Allow the project's own code to run, which planning requires
+	// TrustProject Allow the project's own code to run with the chosen AWS profile. Trust ends when the providers, modules, external programs or provisioners in the code change
 	// (POST /v1/projects/{projectId}/trust)
 	TrustProject(w http.ResponseWriter, r *http.Request, projectID ProjectID)
 	// GetStatus Engine version and tools found on this computer
@@ -1087,7 +1089,6 @@ func (response ImportProjectdefaultJSONResponse) VisitImportProjectResponse(w ht
 
 type CompareProjectRequestObject struct {
 	ProjectID ProjectID `json:"projectId"`
-	Body      *CompareProjectJSONRequestBody
 }
 
 type CompareProjectResponseObject interface {
@@ -1205,6 +1206,7 @@ func (response GetScenedefaultJSONResponse) VisitGetSceneResponse(w http.Respons
 
 type TrustProjectRequestObject struct {
 	ProjectID ProjectID `json:"projectId"`
+	Body      *TrustProjectJSONRequestBody
 }
 
 type TrustProjectResponseObject interface {
@@ -1306,7 +1308,7 @@ type StrictServerInterface interface {
 
 	// (GET /v1/projects/{projectId}/scene)
 	GetScene(ctx context.Context, request GetSceneRequestObject) (GetSceneResponseObject, error)
-	// TrustProject Allow the project's own code to run, which planning requires
+	// TrustProject Allow the project's own code to run with the chosen AWS profile. Trust ends when the providers, modules, external programs or provisioners in the code change
 	// (POST /v1/projects/{projectId}/trust)
 	TrustProject(ctx context.Context, request TrustProjectRequestObject) (TrustProjectResponseObject, error)
 	// GetStatus Engine version and tools found on this computer
@@ -1498,16 +1500,6 @@ func (sh *strictHandler) CompareProject(w http.ResponseWriter, r *http.Request, 
 
 	request.ProjectID = projectID
 
-	var body CompareProjectJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		if !errors.Is(err, io.EOF) {
-			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-			return
-		}
-	} else {
-		request.Body = &body
-	}
-
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.CompareProject(ctx, request.(CompareProjectRequestObject))
 	}
@@ -1585,6 +1577,16 @@ func (sh *strictHandler) TrustProject(w http.ResponseWriter, r *http.Request, pr
 	var request TrustProjectRequestObject
 
 	request.ProjectID = projectID
+
+	var body TrustProjectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.TrustProject(ctx, request.(TrustProjectRequestObject))

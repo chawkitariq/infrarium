@@ -21,7 +21,7 @@ export function ProjectView({ project }: { project: Schemas["Project"] }) {
   const [access, setAccess] = useState(false);
   const [list, setList] = useState(false);
   const [selected, setSelected] = useState<string>();
-  const [profile, setProfile] = useState("");
+  const [profile, setProfile] = useState(project.awsProfile ?? "");
   const [profiles, setProfiles] = useState<string[]>([]);
   const [busy, setBusy] = useState<string>();
   const [problem, setProblem] = useState<string>();
@@ -47,9 +47,14 @@ export function ProjectView({ project }: { project: Schemas["Project"] }) {
   }), [path, project.id]);
 
   const layout = useMemo(() => scene && arrange(scene), [scene]);
+  // Another AWS profile is another permission, so it is asked for again.
+  const trusted = project.trusted && (project.awsProfile ?? "") === profile;
   const compare = () => attempt("Comparing. The first time, this downloads your project’s providers.", async () => {
-    if (!project.trusted) await call("POST", `${path}/trust`);
-    return call<Scene>("POST", `${path}/compare`, profile ? { awsProfile: profile } : {});
+    if (!trusted) {
+      const refused = await window.infrarium.trust(project.id, profile || undefined);
+      if (refused) throw new Error(refused);
+    }
+    return call<Scene>("POST", `${path}/compare`);
   });
   const counts = useMemo(() => {
     const n: Record<string, number> = {};
@@ -116,7 +121,7 @@ export function ProjectView({ project }: { project: Schemas["Project"] }) {
               </select>
             </label>
           )}
-          <button className="main" disabled={!!busy} onClick={compare}>{project.trusted ? "Compare with what exists" : "I trust this project, compare"}</button>
+          <button className="main" disabled={!!busy} onClick={compare}>{trusted ? "Compare with what exists" : "I trust this project, compare"}</button>
           <button disabled={!!busy} onClick={() => attempt("Reading", () => call<Scene>("POST", `${path}/refresh`))}>Read the files again</button>
           <p role="status">{busy ? `${busy}…`.replace(".…", ".") : ""}</p>
           <p className="small">Comparing works in a private copy. It creates, changes and destroys nothing.</p>

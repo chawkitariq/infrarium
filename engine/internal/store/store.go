@@ -23,7 +23,7 @@ var ErrNotFound = errors.New("not found")
 
 type Project struct {
 	ID, Name, Environment, Path, Directory, VarFile, Tool string
-	TrustedBy                                             string
+	TrustedBy, TrustedCode, AWSProfile                    string
 	TrustedAt, ImportedAt                                 time.Time
 }
 
@@ -52,7 +52,8 @@ CREATE TABLE person (id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL
 CREATE TABLE project (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, environment TEXT NOT NULL, path TEXT NOT NULL,
   directory TEXT NOT NULL, var_file TEXT NOT NULL, tool TEXT NOT NULL,
-  trusted_by TEXT REFERENCES person(id), trusted_at INTEGER, imported_at INTEGER NOT NULL,
+  trusted_by TEXT REFERENCES person(id), trusted_at INTEGER,
+  trusted_code TEXT NOT NULL DEFAULT '', aws_profile TEXT NOT NULL DEFAULT '', imported_at INTEGER NOT NULL,
   UNIQUE (path, directory, var_file));
 CREATE TABLE scene (project_id TEXT PRIMARY KEY REFERENCES project(id), graph TEXT NOT NULL);
 CREATE TABLE event (
@@ -119,12 +120,12 @@ func (s *Store) Owner(name string) (Person, error) {
 	return p, err
 }
 
-const projectColumns = "id, name, environment, path, directory, var_file, tool, coalesce(trusted_by, ''), coalesce(trusted_at, 0), imported_at"
+const projectColumns = "id, name, environment, path, directory, var_file, tool, coalesce(trusted_by, ''), coalesce(trusted_at, 0), trusted_code, aws_profile, imported_at"
 
 func scanProject(row interface{ Scan(...any) error }) (Project, error) {
 	var p Project
 	var trusted, imported int64
-	err := row.Scan(&p.ID, &p.Name, &p.Environment, &p.Path, &p.Directory, &p.VarFile, &p.Tool, &p.TrustedBy, &trusted, &imported)
+	err := row.Scan(&p.ID, &p.Name, &p.Environment, &p.Path, &p.Directory, &p.VarFile, &p.Tool, &p.TrustedBy, &trusted, &p.TrustedCode, &p.AWSProfile, &imported)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, ErrNotFound
 	}
@@ -166,8 +167,15 @@ func (s *Store) AddProject(p Project) (Project, bool, error) {
 	return out, n == 1, err
 }
 
-func (s *Store) Trust(id, person string) error {
-	_, err := s.db.Exec("UPDATE project SET trusted_by = ?, trusted_at = ? WHERE id = ? AND trusted_by IS NULL", person, time.Now().UnixMilli(), id)
+// Trust allows exactly this code to run, with this profile.
+func (s *Store) Trust(id, person, code, profile string) error {
+	_, err := s.db.Exec("UPDATE project SET trusted_by = ?, trusted_at = ?, trusted_code = ?, aws_profile = ? WHERE id = ?",
+		person, time.Now().UnixMilli(), code, profile, id)
+	return err
+}
+
+func (s *Store) EndTrust(id string) error {
+	_, err := s.db.Exec("UPDATE project SET trusted_by = NULL, trusted_at = NULL, trusted_code = '' WHERE id = ?", id)
 	return err
 }
 

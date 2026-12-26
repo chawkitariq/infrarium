@@ -31,6 +31,7 @@ func Detect(path string) (Detection, error) {
 	}
 	d := Detection{Path: path, Tool: "unknown", Environments: []Environment{}}
 	var dirs []string
+	json := map[string]bool{} // read later, with a note that says what is missing
 	varFiles := map[string][]string{}
 	err = filepath.WalkDir(path, func(p string, e fs.DirEntry, err error) error {
 		if err != nil {
@@ -48,10 +49,11 @@ func Detect(path string) (Detection, error) {
 		}
 		dir := filepath.Dir(p)
 		switch n := e.Name(); {
-		case isCode(n):
+		case isCode(n) || isJSONCode(n):
 			if strings.HasSuffix(n, ".tofu") {
 				d.Tool = "opentofu"
 			}
+			json[dir] = json[dir] || isJSONCode(n)
 			if !slices.Contains(dirs, dir) {
 				dirs = append(dirs, dir)
 			}
@@ -63,7 +65,7 @@ func Detect(path string) (Detection, error) {
 					d.Tool = "terraform"
 				}
 			}
-		case strings.HasSuffix(n, ".tfvars") && n != "terraform.tfvars" && !strings.HasSuffix(n, ".auto.tfvars"):
+		case isVarFile(n):
 			varFiles[dir] = append(varFiles[dir], p)
 		}
 		return nil
@@ -72,9 +74,10 @@ func Detect(path string) (Detection, error) {
 		return d, err
 	}
 
-	r := &reader{root: path, notes: map[string]bool{}, files: map[string][]*file{}}
+	r := newReader(path)
 	used, strong, any := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, dir := range dirs {
+		any[dir] = json[dir]
 		files, err := r.parse(dir)
 		if err != nil {
 			any[dir] = true // still offered: importing it explains the error
@@ -128,11 +131,17 @@ func Detect(path string) (Detection, error) {
 		slices.Sort(vars)
 		for _, v := range vars {
 			vr, _ := filepath.Rel(dir, v)
-			add(strings.TrimSuffix(filepath.Base(v), ".tfvars"), filepath.ToSlash(vr))
+			add(strings.TrimSuffix(strings.TrimSuffix(filepath.Base(v), ".json"), ".tfvars"), filepath.ToSlash(vr))
 		}
 		if len(vars) == 0 {
 			add(name, "")
 		}
 	}
 	return d, nil
+}
+
+// isVarFile finds files that must be named to be used, one for each environment.
+func isVarFile(name string) bool {
+	name = strings.TrimSuffix(name, ".json")
+	return strings.HasSuffix(name, ".tfvars") && name != "terraform.tfvars" && !strings.HasSuffix(name, ".auto.tfvars")
 }

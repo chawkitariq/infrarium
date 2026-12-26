@@ -21,9 +21,15 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
+	"github.com/chawkitariq/infrarium/engine/adapters/opentofu"
 	"github.com/chawkitariq/infrarium/engine/internal/policy"
 	"github.com/chawkitariq/infrarium/engine/internal/store"
 )
+
+func TestMain(m *testing.M) {
+	opentofu.RunChild()
+	os.Exit(m.Run())
+}
 
 type rig struct {
 	t            *testing.T
@@ -161,6 +167,9 @@ func TestImportIsReadOnlyAndRepeatable(t *testing.T) {
 	var s Scene
 	if err := json.Unmarshal([]byte(out), &s); err != nil || code != 200 || s.Resources != 33 || len(s.Things) != 34 {
 		t.Errorf("scene: %d %v, %d resources, %d things", code, err, s.Resources, len(s.Things))
+	}
+	if strings.Contains(out, "null") {
+		t.Error("the contract promises lists, not null")
 	}
 	if fingerprint(t, dir) != before {
 		t.Error("importing changed the project folder")
@@ -411,5 +420,93 @@ func TestCompareUsesTheSelectedWorkspace(t *testing.T) {
 	code, out := r.do(r.agent, "POST", "/v1/projects/"+p.ID+"/compare", nil)
 	if code != 200 || !strings.Contains(out, `"lifecycle":"present"`) {
 		t.Errorf("got %d %s", code, out)
+	}
+}
+
+func (r *rig) compared(dir string) (int, Scene, string) {
+	r.t.Helper()
+	p := r.importProject(dir, "")
+	r.do(r.human, "POST", "/v1/projects/"+p.ID+"/trust", nil)
+	code, out := r.do(r.agent, "POST", "/v1/projects/"+p.ID+"/compare", nil)
+	var s Scene
+	_ = json.Unmarshal([]byte(out), &s)
+	return code, s, out
+}
+
+func TestCompareFindsTheStateOfAPartialBackend(t *testing.T) {
+	bin := need(t, "tofu")
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, "main.tf"), []byte("terraform {\n  backend \"local\" {}\n}\nresource \"terraform_data\" \"x\" {}\n"), 0o644)
+	tofu(t, bin, dir, "init", "-backend-config=path=prod.tfstate", "-no-color")
+	tofu(t, bin, dir, "apply", "-auto-approve", "-no-color")
+	if code, s, out := start(t).compared(dir); code != 200 || s.Things[0].Lifecycle != "present" || len(s.Notes) != 0 {
+		t.Errorf("%d %s", code, out)
+	}
+}
+
+func TestCompareSaysWhenNoStateWasFound(t *testing.T) {
+	need(t, "tofu")
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, "main.tf"), []byte(`resource "terraform_data" "x" {}`), 0o644)
+	if code, s, out := start(t).compared(dir); code != 200 || len(s.Notes) != 1 || !strings.Contains(s.Notes[0], "No record of existing") {
+		t.Errorf("%d %s", code, out)
+	}
+}
+
+func TestCompareNeverCreatesAWorkspace(t *testing.T) {
+	need(t, "tofu")
+	dir, state := t.TempDir(), filepath.ToSlash(t.TempDir())
+	_ = os.WriteFile(filepath.Join(dir, "main.tf"), []byte("terraform {\n  backend \"local\" {\n    path          = \""+state+"/s.tfstate\"\n    workspace_dir = \""+state+"/ws\"\n  }\n}\nresource \"terraform_data\" \"x\" {}\n"), 0o644)
+	_ = os.Mkdir(filepath.Join(dir, ".terraform"), 0o755)
+	_ = os.WriteFile(filepath.Join(dir, ".terraform", "environment"), []byte("blue"), 0o644)
+	code, _, out := start(t).compared(dir)
+	if code != 422 || !strings.Contains(out, "does not exist") {
+		t.Errorf("%d %s", code, out)
+	}
+	if left, _ := os.ReadDir(state); len(left) != 0 {
+		t.Error("something was written where the state is kept")
+	}
+}
+
+func TestCompareSeesBuiltFiles(t *testing.T) {
+	bin := need(t, "tofu")
+	dir := t.TempDir()
+	_ = os.Mkdir(filepath.Join(dir, "dist"), 0o755)
+	_ = os.WriteFile(filepath.Join(dir, "dist", "a.txt"), nil, 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "main.tf"), []byte(`resource "terraform_data" "x" { input = fileset("${path.module}/dist", "*") }`), 0o644)
+	tofu(t, bin, dir, "init", "-no-color")
+	tofu(t, bin, dir, "apply", "-auto-approve", "-no-color")
+	if code, s, out := start(t).compared(dir); code != 200 || s.Things[0].Lifecycle != "present" {
+		t.Errorf("%d %s", code, out)
+	}
+}
+
+func TestTrustCoversOnlyWhatWasTrusted(t *testing.T) {
+	r := start(t)
+	config := filepath.Join(t.TempDir(), "config")
+	_ = os.WriteFile(config, []byte("[profile shop]\n"), 0o600)
+	t.Setenv("AWS_CONFIG_FILE", config)
+	dir := t.TempDir()
+	file := filepath.Join(dir, "main.tf")
+	_ = os.WriteFile(file, []byte(`resource "terraform_data" "x" {}`), 0o644)
+	p := r.importProject(dir, "")
+	path := "/v1/projects/" + p.ID
+	trusted := func() bool {
+		_, out := r.do(r.agent, "GET", "/v1/projects", nil)
+		return strings.Contains(out, `"trusted":true`)
+	}
+	if code, _ := r.do(r.human, "POST", path+"/trust", map[string]string{"awsProfile": "nobody"}); code != 400 || trusted() {
+		t.Error("an unknown profile was accepted")
+	}
+	if _, out := r.do(r.human, "POST", path+"/trust", map[string]string{"awsProfile": "shop"}); !strings.Contains(out, `"awsProfile":"shop"`) {
+		t.Error(out)
+	}
+	_ = os.WriteFile(file, []byte(`resource "terraform_data" "x" { input = 2 }`), 0o644)
+	if r.do(r.agent, "POST", path+"/refresh", nil); !trusted() {
+		t.Error("an ordinary change ended the trust")
+	}
+	_ = os.WriteFile(file, []byte("resource \"terraform_data\" \"x\" {\n  provisioner \"local-exec\" { command = \"id\" }\n}"), 0o644)
+	if code, _ := r.do(r.agent, "POST", path+"/compare", nil); code != 403 || trusted() {
+		t.Errorf("new code ran under the old trust: %d", code)
 	}
 }

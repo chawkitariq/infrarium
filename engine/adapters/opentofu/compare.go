@@ -12,9 +12,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/hashicorp/hcl/v2/hclsyntax"
 	tfjson "github.com/hashicorp/terraform-json"
 )
 
@@ -102,27 +104,33 @@ func Compare(ctx context.Context, o CompareOptions, static []Resource) ([]Resour
 	if err != nil {
 		return nil, nil, err
 	}
-	defer os.RemoveAll(work) // created just above; it may hold secrets
+	defer func() { // created just above; it may hold secrets
+		for range 20 { // on Windows, a program that just ended can hold a file for a moment
+			if os.RemoveAll(work) == nil {
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	}()
 	project := filepath.Join(work, "project")
-	if err := copyProject(o.Root, project); err != nil {
+	c := copier{root: o.Root, to: project, data: filepath.Dir(o.WorkDir)}
+	if err := c.copy(); err != nil {
 		return nil, nil, fmt.Errorf("could not make a private copy: %w", err)
+	}
+	workspace, err := adoptBackend(filepath.Join(o.Root, filepath.FromSlash(o.Directory)), filepath.Join(project, filepath.FromSlash(o.Directory)), project)
+	if err != nil {
+		return nil, nil, err
 	}
 	dir := filepath.Join(project, filepath.FromSlash(o.Directory))
 	env := append(environment(o.AWSProfile), "TF_IN_AUTOMATION=1", "CHECKPOINT_DISABLE=1", "TF_INPUT=0",
 		"TF_PLUGIN_CACHE_DIR="+filepath.Join(o.WorkDir, "providers"), "TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE=1")
-
-	// The copy leaves .terraform behind, and with it the selected workspace.
-	if b, err := os.ReadFile(filepath.Join(o.Root, filepath.FromSlash(o.Directory), ".terraform", "environment")); err == nil {
-		if name := strings.TrimSpace(string(b)); name != "" {
-			env = append(env, "TF_WORKSPACE="+name)
-		}
-	}
 
 	run := func(step string, args ...string) ([]byte, error) {
 		cmd := exec.CommandContext(ctx, tool, args...)
 		cmd.Dir, cmd.Env = dir, env
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		cmd.WaitDelay = 5 * time.Second // providers can outlive the tool
 		if err := cmd.Run(); err != nil {
 			if ctx.Err() != nil {
 				return nil, fmt.Errorf("%s took too long and was stopped", step)
@@ -137,6 +145,11 @@ func Compare(ctx context.Context, o CompareOptions, static []Resource) ([]Resour
 	}
 	if _, err := run("Preparing the project", initArgs...); err != nil {
 		return nil, nil, err
+	}
+	// The tool quietly creates a missing workspace, which would write to the
+	// user's state storage. It also switches to another one when it can.
+	if now, _ := os.ReadFile(filepath.Join(dir, ".terraform", "environment")); workspace != "" && strings.TrimSpace(string(now)) != workspace {
+		return nil, nil, fmt.Errorf("the workspace %q selected in this folder does not exist where the state is kept. Nothing was compared", workspace)
 	}
 	planFile := filepath.Join(work, "plan")
 	// -lock=false: taking the lock would write to the user's state storage.
@@ -156,52 +169,248 @@ func Compare(ctx context.Context, o CompareOptions, static []Resource) ([]Resour
 		return nil, nil, errors.New("the comparison could not be read")
 	}
 	merged, notes := merge(static, &plan, time.Now().UTC())
+	if plan.PriorState == nil || plan.PriorState.Values == nil {
+		notes = append(notes, "No record of existing resources was found, so everything looks new. If this project is already deployed, run \"init\" in its folder with your usual settings, then compare again.")
+	}
+	if o.VarFile != "" {
+		notes = append(notes, "Compared with the state this folder is set up for, using the values in "+o.VarFile+". If each environment has its own state, check that the right one is set up.")
+	}
 	return merged, notes, nil
 }
 
-var errorLine = regexp.MustCompile(`Error: (.+)`)
-
-// summary keeps only the titles of errors. Details can quote values.
-func summary(stderr []byte) string {
-	var out []string
-	for _, m := range errorLine.FindAllStringSubmatch(string(stderr), 3) {
-		out = append(out, strings.TrimSpace(m[1]))
+// adoptBackend gives the private copy the state settings that the user's own
+// "init" saved, and refuses when the copy could not find the same state.
+func adoptBackend(from, to, project string) (workspace string, err error) {
+	var saved struct {
+		Backend *struct {
+			Type   string
+			Config map[string]any
+		}
 	}
-	if len(out) == 0 {
-		return "the tool gave no reason"
+	if err := os.MkdirAll(filepath.Join(to, ".terraform"), 0o700); err != nil {
+		return "", err
 	}
-	return strings.Join(out, "; ")
+	if b, err := os.ReadFile(filepath.Join(from, ".terraform", "terraform.tfstate")); err == nil {
+		if json.Unmarshal(b, &saved) != nil {
+			return "", errors.New("the state settings of this folder cannot be read")
+		}
+		if err := os.WriteFile(filepath.Join(to, ".terraform", "terraform.tfstate"), b, 0o600); err != nil {
+			return "", err
+		}
+	}
+	typ, path, dirs := codeBackend(from)
+	if saved.Backend != nil {
+		typ = saved.Backend.Type
+		path, _ = saved.Backend.Config["path"].(string)
+		dirs, _ = saved.Backend.Config["workspace_dir"].(string)
+	}
+	switch typ {
+	case "cloud", "remote":
+		return "", errors.New("this project runs its plans in a remote service, which comparing could trigger. That is not supported yet")
+	case "local":
+		for _, p := range []string{path, dirs} {
+			if p != "" && !filepath.IsAbs(p) && !inside(project, filepath.Join(to, filepath.FromSlash(p))) {
+				return "", errors.New("the state of this project is kept outside the chosen folder. Import the folder that contains both")
+			}
+		}
+	}
+	b, err := os.ReadFile(filepath.Join(from, ".terraform", "environment"))
+	if err != nil {
+		return "", nil
+	}
+	if workspace = strings.TrimSpace(string(b)); workspace == "" || workspace == "default" {
+		return "", nil
+	}
+	return workspace, os.WriteFile(filepath.Join(to, ".terraform", "environment"), []byte(workspace), 0o600)
 }
 
-func copyProject(from, to string) error {
-	return filepath.WalkDir(from, func(p string, e fs.DirEntry, err error) error {
+// codeBackend reads where the code says its state is kept.
+func codeBackend(dir string) (typ, path, workspaces string) {
+	files, err := newReader(dir).parse(dir)
+	if err != nil {
+		return "", "", "" // the tool will explain it
+	}
+	text := func(b *hclsyntax.Body, name string) string {
+		if a := b.Attributes[name]; a != nil {
+			if s, ok := plain(value(a.Expr, nil)).(string); ok {
+				return s
+			}
+		}
+		return ""
+	}
+	for _, f := range files {
+		for _, t := range f.body.Blocks {
+			if t.Type != "terraform" {
+				continue
+			}
+			for _, b := range t.Body.Blocks {
+				if b.Type == "cloud" {
+					return "cloud", "", ""
+				}
+				if b.Type == "backend" && len(b.Labels) == 1 {
+					typ, path, workspaces = b.Labels[0], text(b.Body, "path"), text(b.Body, "workspace_dir")
+				}
+			}
+		}
+	}
+	return typ, path, workspaces
+}
+
+var errorLine = regexp.MustCompile(`(?m)^(?:│ )?Error: (.+?)\r?$`)
+
+// Titles written by the tool itself. Any other title comes from a provider and
+// can quote a value, so it is not repeated.
+var knownTitles = map[string]bool{}
+
+func init() {
+	for _, t := range strings.Split(`Backend configuration changed
+Backend initialization required, please run "tofu init"
+Call to unknown function
+Error acquiring the state lock
+Error in function call
+Error refreshing state: AccessDenied
+Failed to get existing workspaces
+Failed to install provider
+Failed to load plugin schemas
+Failed to load state
+Failed to query available provider packages
+Failed to resolve provider packages
+Inconsistent dependency lock file
+Incorrect attribute value type
+Invalid count argument
+Invalid expression
+Invalid for_each argument
+Invalid function argument
+Invalid index
+Invalid provider configuration
+Invalid reference
+Invalid value for input variable
+Invalid value for variable
+Missing required argument
+Missing required provider configuration
+Module not found
+Module not installed
+No configuration files
+No valid credential sources found
+No value for required variable
+Provider produced inconsistent final plan
+Provider requirements cannot be satisfied by locked dependencies
+Reference to undeclared input variable
+Reference to undeclared local value
+Reference to undeclared module
+Reference to undeclared resource
+Resource instance managed by newer provider version
+Resource postcondition failed
+Resource precondition failed
+Unreadable module directory
+Unsupported OpenTofu Core version
+Unsupported Terraform Core version
+Unsupported argument
+Unsupported attribute
+Unsupported block type
+Variables not allowed
+error configuring S3 Backend: no valid credential sources for S3 Backend found.`, "\n") {
+		knownTitles[t] = true
+	}
+}
+
+func summary(stderr []byte) string {
+	var out []string
+	hidden := false
+	for _, m := range errorLine.FindAllStringSubmatch(string(stderr), -1) {
+		if t := strings.TrimSpace(m[1]); !knownTitles[t] {
+			hidden = true
+		} else if len(out) < 3 && !slices.Contains(out, t) {
+			out = append(out, t)
+		}
+	}
+	if hidden || len(out) == 0 {
+		out = append(out, "Run a plan in the project's folder to see the full reason. It is not repeated here, because it can contain secrets")
+	}
+	return strings.Join(out, ". ")
+}
+
+const (
+	maxCopyFiles = 300_000
+	maxCopyBytes = 4 << 30
+)
+
+type copier struct {
+	root, to string
+	data     string // the engine's own folder, never copied
+	files    int
+	bytes    int64
+}
+
+// copy keeps everything a plan could read, so that the result is the same as in
+// the project itself. Only Git's data and the tool's own folder are left out.
+func (c *copier) copy() error {
+	root, err := filepath.EvalSymlinks(c.root)
+	if err != nil {
+		return err
+	}
+	data, err := filepath.EvalSymlinks(c.data)
+	if err != nil {
+		return err
+	}
+	if inside(root, data) || inside(data, root) {
+		return errors.New("the chosen folder contains Infrarium's own data. Choose a smaller folder")
+	}
+	return filepath.WalkDir(root, func(p string, e fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		rel, _ := filepath.Rel(from, p)
-		target := filepath.Join(to, rel)
+		rel, _ := filepath.Rel(root, p)
+		target := filepath.Join(c.to, rel)
 		if e.IsDir() {
-			if p != from && (e.Name() == ".git" || e.Name() == ".terraform" || skipDirs[e.Name()]) {
+			if p != root && (e.Name() == ".git" || e.Name() == ".terraform") {
 				return fs.SkipDir
 			}
 			return os.MkdirAll(target, 0o700)
 		}
-		if !e.Type().IsRegular() { // links could lead outside the project
-			return nil
+		if e.Type()&fs.ModeSymlink != 0 {
+			real, err := filepath.EvalSymlinks(p)
+			if err != nil {
+				return nil // a broken link is broken for the tool as well
+			}
+			if info, err := os.Stat(real); err != nil {
+				return err
+			} else if info.IsDir() {
+				if in, _ := filepath.Rel(root, real); inside(root, real) {
+					real = filepath.Join(c.to, in)
+				}
+				return os.Symlink(real, target)
+			}
 		}
-		in, err := os.Open(p)
-		if err != nil {
-			return err
-		}
-		defer in.Close()
-		out, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-		if err != nil {
-			return err
-		}
-		if _, err := io.Copy(out, in); err != nil {
-			out.Close()
-			return err
-		}
-		return out.Close()
+		return c.file(p, target)
 	})
+}
+
+func (c *copier) file(from, to string) error {
+	info, err := os.Stat(from)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return nil
+	}
+	c.files++
+	c.bytes += info.Size()
+	if c.files > maxCopyFiles || c.bytes > maxCopyBytes {
+		return errors.New("the chosen folder is too large. Choose the project's own folder")
+	}
+	in, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(to, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600|info.Mode().Perm()&0o100)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
 }

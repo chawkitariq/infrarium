@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -132,6 +133,7 @@ func (s *Server) Handler(addr string) http.Handler {
 				handleError(w, r, errors.New("panic"))
 			}
 		}()
+		w.Header().Set("Infrarium", Version)
 		if r.Host != "127.0.0.1:"+port && r.Host != "localhost:"+port {
 			writeProblem(w, problem{403, "wrong_host", "Unexpected address."})
 			return
@@ -176,19 +178,22 @@ func (s *Server) Discover(context.Context, DiscoverRequestObject) (DiscoverRespo
 	return Discover200JSONResponse{AwsProfiles: aws.Profiles(), SSHHosts: ssh.Hosts()}, nil
 }
 
-func detect(path string) (opentofu.Detection, error) {
+func detect(ctx context.Context, path string) (opentofu.Detection, error) {
 	if !filepath.IsAbs(path) {
 		return opentofu.Detection{}, problem{400, "invalid_path", "Give the full path of a folder."}
 	}
-	d, err := opentofu.Detect(filepath.Clean(path))
+	d, err := opentofu.DetectSafely(ctx, filepath.Clean(path))
+	if errors.Is(err, opentofu.ErrTooComplex) {
+		return d, problem{422, "too_complex", "That folder is too large or too complex to read safely. Choose the project's own folder."}
+	}
 	if err != nil {
 		return d, problem{400, "unreadable", "That folder cannot be read."}
 	}
 	return d, nil
 }
 
-func (s *Server) Detect(_ context.Context, r DetectRequestObject) (DetectResponseObject, error) {
-	d, err := detect(r.Body.Path)
+func (s *Server) Detect(ctx context.Context, r DetectRequestObject) (DetectResponseObject, error) {
+	d, err := detect(ctx, r.Body.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -209,6 +214,9 @@ func project(p store.Project) Project {
 	if p.VarFile != "" {
 		out.VarFile = &p.VarFile
 	}
+	if p.AWSProfile != "" {
+		out.AwsProfile = &p.AWSProfile
+	}
 	return out
 }
 
@@ -224,8 +232,8 @@ func (s *Server) ListProjects(context.Context, ListProjectsRequestObject) (ListP
 	return out, nil
 }
 
-func read(p store.Project) (opentofu.StaticResult, model.Graph, error) {
-	res, err := opentofu.ReadStatic(p.Path, filepath.Join(p.Path, filepath.FromSlash(p.Directory)), filepath.FromSlash(p.VarFile))
+func read(ctx context.Context, p store.Project) (opentofu.StaticResult, model.Graph, error) {
+	res, err := opentofu.ReadSafely(ctx, p.Path, filepath.Join(p.Path, filepath.FromSlash(p.Directory)), filepath.FromSlash(p.VarFile))
 	if err != nil {
 		return res, model.Graph{}, problem{422, "unreadable_code", "The project could not be read: " + err.Error()}
 	}
@@ -233,7 +241,7 @@ func read(p store.Project) (opentofu.StaticResult, model.Graph, error) {
 }
 
 func (s *Server) ImportProject(ctx context.Context, r ImportProjectRequestObject) (ImportProjectResponseObject, error) {
-	d, err := detect(r.Body.Path)
+	d, err := detect(ctx, r.Body.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -253,7 +261,7 @@ func (s *Server) ImportProject(ctx context.Context, r ImportProjectRequestObject
 	id := sha256.Sum256([]byte(d.Path + "\x00" + env.Directory + "\x00" + env.VarFile))
 	p := store.Project{ID: "prj_" + hex.EncodeToString(id[:8]), Name: filepath.Base(d.Path), Environment: env.Name,
 		Path: d.Path, Directory: env.Directory, VarFile: env.VarFile, Tool: d.Tool}
-	_, g, err := read(p)
+	_, g, err := read(ctx, p)
 	if err != nil {
 		return nil, err
 	}
@@ -299,12 +307,24 @@ func (s *Server) GetScene(_ context.Context, r GetSceneRequestObject) (GetSceneR
 	return GetScene200JSONResponse(out), err
 }
 
-func (s *Server) RefreshProject(ctx context.Context, r RefreshProjectRequestObject) (RefreshProjectResponseObject, error) {
-	p, err := s.Store.Project(r.ProjectID)
+// current reads the project and ends a trust that was given to other code.
+func (s *Server) current(ctx context.Context, id string) (store.Project, opentofu.StaticResult, model.Graph, error) {
+	p, err := s.Store.Project(id)
 	if err != nil {
-		return nil, err
+		return p, opentofu.StaticResult{}, model.Graph{}, err
 	}
-	_, g, err := read(p)
+	res, g, err := read(ctx, p)
+	if err == nil && p.TrustedBy != "" && p.TrustedCode != res.Runs {
+		p.TrustedBy = ""
+		if err = s.Store.EndTrust(p.ID); err == nil {
+			err = s.record(ctx, "project.trust_ended", p.ID)
+		}
+	}
+	return p, res, g, err
+}
+
+func (s *Server) RefreshProject(ctx context.Context, r RefreshProjectRequestObject) (RefreshProjectResponseObject, error) {
+	p, _, g, err := s.current(ctx, r.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -319,12 +339,19 @@ func (s *Server) RefreshProject(ctx context.Context, r RefreshProjectRequestObje
 }
 
 func (s *Server) TrustProject(ctx context.Context, r TrustProjectRequestObject) (TrustProjectResponseObject, error) {
-	p, err := s.Store.Project(r.ProjectID)
+	p, res, _, err := s.current(ctx, r.ProjectID)
 	if err != nil {
 		return nil, err
 	}
-	if p.TrustedBy == "" {
-		if err := s.Store.Trust(p.ID, who(ctx).Person); err != nil {
+	profile := ""
+	if r.Body != nil && r.Body.AwsProfile != nil {
+		profile = *r.Body.AwsProfile
+	}
+	if profile != "" && !slices.Contains(aws.Profiles(), profile) {
+		return nil, problem{400, "unknown_profile", "That AWS profile was not found on this computer."}
+	}
+	if p.TrustedBy == "" || p.AWSProfile != profile {
+		if err := s.Store.Trust(p.ID, who(ctx).Person, res.Runs, profile); err != nil {
 			return nil, err
 		}
 		if err := s.record(ctx, "project.trusted", p.ID); err != nil {
@@ -338,12 +365,12 @@ func (s *Server) TrustProject(ctx context.Context, r TrustProjectRequestObject) 
 }
 
 func (s *Server) CompareProject(ctx context.Context, r CompareProjectRequestObject) (CompareProjectResponseObject, error) {
-	p, err := s.Store.Project(r.ProjectID)
+	p, static, _, err := s.current(ctx, r.ProjectID)
 	if err != nil {
 		return nil, err
 	}
 	if p.TrustedBy == "" {
-		return nil, problem{403, "not_trusted", "Comparing runs the project's own code. A human must trust the project first."}
+		return nil, problem{403, "not_trusted", "Comparing runs the project's own code. A human must trust it first, and again when what it runs changes."}
 	}
 	s.mu.Lock()
 	if s.busy[p.ID] {
@@ -354,14 +381,7 @@ func (s *Server) CompareProject(ctx context.Context, r CompareProjectRequestObje
 	s.mu.Unlock()
 	defer func() { s.mu.Lock(); delete(s.busy, p.ID); s.mu.Unlock() }()
 
-	static, _, err := read(p)
-	if err != nil {
-		return nil, err
-	}
-	opts := opentofu.CompareOptions{Root: p.Path, Directory: p.Directory, VarFile: p.VarFile, Tool: p.Tool, WorkDir: s.WorkDir}
-	if r.Body != nil && r.Body.AwsProfile != nil {
-		opts.AWSProfile = *r.Body.AwsProfile
-	}
+	opts := opentofu.CompareOptions{Root: p.Path, Directory: p.Directory, VarFile: p.VarFile, Tool: p.Tool, AWSProfile: p.AWSProfile, WorkDir: s.WorkDir}
 	if err := s.record(ctx, "compare.started", p.ID); err != nil {
 		return nil, err
 	}

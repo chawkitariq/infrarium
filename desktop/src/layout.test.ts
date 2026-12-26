@@ -53,5 +53,6 @@ describe("layout", () => {
     expect(arrange({ things: [], links: [] }).blocks).toEqual([]);
     const one = { ...scene.things.find((t: Thing) => t.id === "aws_instance.web[0]")!, parent: undefined };
     expect(arrange({ things: [one], links: [] }).zones[0]!.label).toBe("No network");
+    expect(arrange({ things: [{ ...one, tier: "unknown" }], links: [] }).zones[0]!.label).toBe("Network not known");
   });
 });

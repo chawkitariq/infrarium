@@ -19,10 +19,10 @@ func lifecycle(a tfjson.Actions) string {
 		return "update"
 	case a.Replace():
 		return "replace"
-	case a.Delete():
+	case a.Delete(), a.Forget(): // forgotten: it stays, but the code no longer manages it
 		return "delete"
 	}
-	return "present"
+	return "declared"
 }
 
 func asMap(v any) map[string]any { m, _ := v.(map[string]any); return m }
@@ -35,14 +35,14 @@ func merge(static []Resource, plan *tfjson.Plan, now time.Time) ([]Resource, []s
 		byAddr[r.Address] = r
 	}
 	// Real identifiers, to recognise references in values read from the state.
-	ids := map[string]string{}
+	ids := map[string]Linked{}
 	for _, c := range plan.ResourceChanges {
 		if c.Mode != tfjson.ManagedResourceMode || c.Change == nil {
 			continue
 		}
 		for _, k := range []string{"id", "arn"} {
 			if s, _ := asMap(c.Change.Before)[k].(string); len(s) > 6 {
-				ids[s] = ref(c.Address, k)
+				ids[s] = Linked{To: []string{c.Address}, Value: Unknown{}}
 			}
 		}
 	}
@@ -51,11 +51,19 @@ func merge(static []Resource, plan *tfjson.Plan, now time.Time) ([]Resource, []s
 		addresses[withoutKeys(c.Address)] = append(addresses[withoutKeys(c.Address)], c.Address)
 	}
 
+	var notes []string
 	var out []Resource
 	seen := map[string]bool{}
 	for _, c := range plan.ResourceChanges {
 		if c.Mode != tfjson.ManagedResourceMode || c.Change == nil {
 			continue
+		}
+		if c.DeposedKey != "" {
+			notes = append(notes, c.Address+": an older copy still exists and is waiting to be removed.")
+			continue
+		}
+		if c.Change.Actions.Forget() {
+			notes = append(notes, c.Address+" will stay as it is, but the code no longer manages it.")
 		}
 		seen[c.Address] = true
 		r, inCode := byAddr[c.Address]
@@ -64,7 +72,7 @@ func merge(static []Resource, plan *tfjson.Plan, now time.Time) ([]Resource, []s
 			for attr, targets := range configRefs(plan.Config, c, addresses) {
 				var l []any
 				for _, t := range targets {
-					l = append(l, ref(t, "id"))
+					l = append(l, Linked{To: []string{t}, Value: Unknown{}})
 				}
 				r.Attrs[attr] = l
 			}
@@ -122,7 +130,6 @@ func merge(static []Resource, plan *tfjson.Plan, now time.Time) ([]Resource, []s
 		}
 		out = append(out, r)
 	}
-	var notes []string
 	for a := range byAddr {
 		// The static reading showed one instance for an unknown number, and now we know.
 		if !seen[a] && len(addresses[withoutKeys(a)]) == 0 {
@@ -157,7 +164,7 @@ func hidden(v any) bool {
 
 // relink replaces real identifiers by references. Nothing else is kept, so
 // values that are not identifiers cannot slip through.
-func relink(v any, ids map[string]string) (any, bool) {
+func relink(v any, ids map[string]Linked) (any, bool) {
 	switch x := v.(type) {
 	case string:
 		if r, ok := ids[x]; ok {

@@ -21,6 +21,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/chawkitariq/infrarium/engine/adapters/opentofu"
 	"github.com/chawkitariq/infrarium/engine/internal/api"
 	"github.com/chawkitariq/infrarium/engine/internal/policy"
 	"github.com/chawkitariq/infrarium/engine/internal/store"
@@ -36,11 +37,12 @@ const usage = `Usage: infrarium [--data-dir DIR] <command> [--json]
   projects                      List imported projects
   scene PROJECT                 Show what a project contains
   refresh PROJECT               Read the files again
-  trust PROJECT                 Allow the project's own code to run (human only)
-  compare PROJECT [PROFILE]     Compare the code with what exists; applies nothing
+  trust PROJECT [PROFILE]       Allow the project's own code to run (human only)
+  compare PROJECT               Compare the code with what exists; applies nothing
   version`
 
 func main() {
+	opentofu.RunChild()
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "infrarium:", err)
 		os.Exit(1)
@@ -114,7 +116,7 @@ func engine(dir string, stay bool) error {
 		c := http.Client{Timeout: 2 * time.Second}
 		if r, err := c.Get(old.URL + "/v1/status"); err == nil {
 			r.Body.Close()
-			if r.StatusCode == http.StatusUnauthorized {
+			if r.StatusCode == http.StatusUnauthorized && r.Header.Get("Infrarium") != "" {
 				return errors.New("an engine is already running")
 			}
 		}
@@ -348,11 +350,7 @@ func (c client) run(cmd string, a []string) error {
 	case "refresh":
 		return showScene("POST", base+"/refresh", nil)
 	case "compare":
-		body := api.CompareRequest{}
-		if len(a) > 1 {
-			body.AwsProfile = &a[1]
-		}
-		return showScene("POST", base+"/compare", body)
+		return showScene("POST", base+"/compare", nil)
 	case "trust":
 		if st, err := os.Stdin.Stat(); err != nil || st.Mode()&os.ModeCharDevice == 0 {
 			return errors.New("only a human at a terminal can trust a project")
@@ -362,8 +360,12 @@ func (c client) run(cmd string, a []string) error {
 		if strings.TrimSpace(line) != "trust" {
 			return errors.New("not trusted")
 		}
+		body := api.TrustRequest{}
+		if len(a) > 1 {
+			body.AwsProfile = &a[1]
+		}
 		var p api.Project
-		if err := c.call("human", "POST", base+"/trust", nil, &p); err != nil || c.json {
+		if err := c.call("human", "POST", base+"/trust", body, &p); err != nil || c.json {
 			return err
 		}
 		fmt.Fprintf(w, "Trusted\t%s / %s\n", p.Name, p.Environment)

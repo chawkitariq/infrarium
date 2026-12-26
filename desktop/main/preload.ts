@@ -3,6 +3,8 @@ import { contextBridge, ipcRenderer } from "electron";
 // The whole bridge. The interface gets no token, no Node and no file access.
 const bridge = {
   pickFolder: (): Promise<string | undefined> => ipcRenderer.invoke("pick-folder"),
+  /** Opens the system's own question. Answers with the reason when the project is not trusted. */
+  trust: (project: string, awsProfile?: string): Promise<string | undefined> => ipcRenderer.invoke("trust", project, awsProfile),
   onEvent: (f: (event: unknown) => void) => {
     const listen = (_: unknown, event: unknown) => f(event);
     ipcRenderer.on("event", listen);

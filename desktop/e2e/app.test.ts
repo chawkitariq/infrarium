@@ -91,7 +91,13 @@ test("the page has no Node, no token and no way out", async () => {
     });
     return { node: typeof (globalThis as { require?: unknown }).require + typeof (globalThis as { process?: unknown }).process, bridge: Object.keys(window.infrarium), outside, inline, opened: window.open("https://example.com") };
   });
-  expect(seen).toEqual({ node: "undefinedundefined", bridge: ["pickFolder", "onEvent"], outside: "blocked", inline: false, opened: null });
+  expect(seen).toEqual({ node: "undefinedundefined", bridge: ["pickFolder", "trust", "onEvent"], outside: "blocked", inline: false, opened: null });
+  const ways = await page.evaluate(async () => {
+    const [{ id }] = await (await fetch("/api/v1/projects")).json();
+    const paths = [`/projects/${id}/trust`, `/projects/${id}/%74rust`, `/projects//${id}/trust`, `/projects/${id}/trust/`, `/projects/${id}/x/../trust`];
+    return Promise.all(paths.map(async (p) => (await fetch(`/api/v1${p}`, { method: "POST" })).status));
+  });
+  expect(ways).toEqual([404, 404, 404, 404, 404]);
   const token = readFileSync(join(data, "engine", "human.token"), "utf8");
   expect(await page.evaluate(() => document.documentElement.outerHTML + JSON.stringify({ ...localStorage }))).not.toContain(token);
   errors.length = 0; // the blocked attempts above were reported, as they should be
@@ -123,4 +129,4 @@ test("trust needs the person, and comparing changes nothing", async () => {
   expect(contents(project)).toEqual(before);
 });
 
-test("nothing went wrong on the way", () => expect(errors.filter((e) => !e.includes("403"))).toEqual([]));
+test("nothing went wrong on the way", () => expect(errors).toEqual([]));

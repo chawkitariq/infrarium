@@ -89,12 +89,12 @@ function Run({ run, done }: { run: (typeof RUNS)[number]; done(r: Result): void 
   return (
     <World layout={shown} view="3d" access={false} selected={selected} onSelect={setSelected} flow>
       {naive && <Meshes blocks={layout.blocks} />}
-      <Probe started={started} select={setSelected} done={(r) => done({ blocks: run.size, links: layout.paths.length, mode: run.mode, ...(r as Omit<Result, "blocks" | "mode">) })} />
+      <Probe started={started} select={setSelected} done={(r) => done({ blocks: run.size, links: layout.paths.length, mode: run.mode, ...(r as Omit<Result, "blocks" | "links" | "mode">) })} />
     </World>
   );
 }
 
-interface Result { blocks: number; mode: string; p95Ms: number; longestMs: number; drawCalls: number }
+interface Result { links: number; blocks: number; mode: string; p95Ms: number; longestMs: number; drawCalls: number }
 const all: Result[] = [];
 function Perf() {
   const [n, setN] = useState(0);

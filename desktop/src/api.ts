@@ -120,7 +120,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Allow the project's own code to run, which planning requires */
+        /** Allow the project's own code to run with the chosen AWS profile. Trust ends when the providers, modules, external programs or provisioners in the code change */
         post: operations["trustProject"];
         delete?: never;
         options?: never;
@@ -223,11 +223,13 @@ export interface components {
             /** @enum {string} */
             tool: "opentofu" | "terraform" | "unknown";
             trusted: boolean;
+            /** @description The profile a human chose when trusting */
+            awsProfile?: string;
             /** Format: date-time */
             importedAt: string;
         };
-        CompareRequest: {
-            /** @description Name of an existing profile */
+        TrustRequest: {
+            /** @description Name of an existing profile. Without it the project's own setting is used */
             awsProfile?: string;
         };
         /** @enum {string} */
@@ -492,7 +494,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TrustRequest"];
+            };
+        };
         responses: {
             /** @description Trusted */
             200: {
@@ -515,11 +521,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["CompareRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description The updated scene */
             200: {

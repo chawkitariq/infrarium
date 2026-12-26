@@ -141,15 +141,18 @@ export function arrange(scene: Pick<Scene, "things" | "links">): Layout {
   }
 
   const loose = (children.get("") ?? []).filter((t) => t.prominence === "block");
+  // Known to be in some network, but the files do not say which.
+  const lost = loose.filter((t) => t.tier === "unknown");
   const people = loose.filter((t) => t.id === "internet");
-  const outside = loose.filter((t) => t.id !== "internet");
+  const outside = loose.filter((t) => t.id !== "internet" && t.tier !== "unknown");
   const tall = Math.max(z - 2 * GAP, 0);
-  if (outside.length) {
-    const c = tall ? Math.max(columns(outside.length) - 1, 1) : columns(outside.length);
-    const x = right ? right + 2 * GAP : 0;
-    outside.forEach((t, i) => blocks.push(block(t, x + PAD + (i % c) * LANE, PAD + Math.floor(i / c) * LANE)));
-    zones.push({ id: "outside", label: right ? "Outside the network" : "No network", level: 0, x, z: 0,
-      w: Math.max(span(c) + 2 * PAD, 6), d: span(Math.ceil(outside.length / c)) + 2 * PAD + TITLE });
+  for (const [id, label, list] of [["lost", "Network not known", lost], ["outside", right ? "Outside the network" : "No network", outside]] as const) {
+    if (!list.length) continue;
+    const c = tall ? Math.max(columns(list.length) - 1, 1) : columns(list.length);
+    const x = right ? right + 2 * GAP : 0, w = Math.max(span(c) + 2 * PAD, 6);
+    list.forEach((t, i) => blocks.push(block(t, x + PAD + (i % c) * LANE, PAD + Math.floor(i / c) * LANE)));
+    zones.push({ id, label, level: 0, x, z: 0, w, d: span(Math.ceil(list.length / c)) + 2 * PAD + TITLE });
+    right = x + w;
   }
   const middle = Math.max(tall, SIZE) / 2 - SIZE / 2;
   people.forEach((t, i) => blocks.push(block(t, -4 * GAP - SIZE, middle + i * LANE)));

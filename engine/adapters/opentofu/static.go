@@ -5,6 +5,9 @@
 package opentofu
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -20,13 +23,24 @@ import (
 	"github.com/hashicorp/hcl/v2/hclparse"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/zclconf/go-cty/cty"
+	"github.com/zclconf/go-cty/cty/convert"
 )
 
 // Unknown stands for a value that only exists once the tool runs.
 type Unknown struct{}
 
+// Linked is a value that comes from other resources. Value is what is known of
+// it, or Unknown.
+type Linked struct {
+	To    []string
+	Value any
+}
+
+// origin marks a value with the resource it was read from. The mark follows the
+// value through functions, conditions and modules.
+type origin struct{ address string }
+
 // Resource is one instance of a managed resource, with provider-neutral values.
-// Strings may contain references, written by ref and read by refPattern.
 type Resource struct {
 	Address string
 	Type    string
@@ -48,17 +62,16 @@ type Resource struct {
 type StaticResult struct {
 	Resources []Resource
 	Notes     []string
+	// Runs identifies what comparing would execute: providers, modules,
+	// external programs and provisioners. Trust is given to exactly this.
+	Runs string
 }
 
 const sensitiveMark = "sensitive"
 
-var refPattern = regexp.MustCompile(`⟦([^⟧|]+)\|([^⟧]*)⟧`)
-
-func ref(address, attr string) string { return "⟦" + address + "|" + attr + "⟧" }
-
-// Attributes that identify a resource. Reading one always yields a reference,
-// so the link survives even when the value itself is written in the code.
-var identifying = map[string]bool{"id": true, "arn": true, "name": true, "bucket": true, "key_name": true, "zone_id": true, "dns_name": true}
+// Reading one of these names from another resource means a secret, whatever the
+// provider says.
+var secretName = regexp.MustCompile(`(?i)password|passwd|secret|token|private_key|credential|connection_string`)
 
 type block struct {
 	typ, name string
@@ -76,7 +89,9 @@ type module struct {
 	data    []*block
 	calls   map[string]*hclsyntax.Block
 	outputs map[string]hclsyntax.Expression
+	hidden  map[string]bool // outputs declared sensitive
 	attrs   map[string]bool
+	above   []string // folders of the modules that contain this one
 
 	inputs   map[string]cty.Value
 	localV   map[string]cty.Value
@@ -87,17 +102,28 @@ type module struct {
 }
 
 type reader struct {
-	root  string // nothing outside this folder is read
-	notes map[string]bool
-	files map[string][]*file
+	root      string // nothing outside this folder is read
+	workspace string
+	fixed     map[string]bool // notes about files
+	notes     map[string]bool // notes about values, made again by each pass
+	files     map[string][]*file
+	changed   bool
 }
 
 type file struct {
 	path string
+	src  []byte
 	body *hclsyntax.Body
 }
 
-func (r *reader) note(format string, a ...any) { r.notes[fmt.Sprintf(format, a...)] = true }
+func newReader(root string) *reader {
+	return &reader{root: root, workspace: "default", fixed: map[string]bool{}, notes: map[string]bool{}, files: map[string][]*file{}}
+}
+
+func (r *reader) note(format string, a ...any)     { r.notes[fmt.Sprintf(format, a...)] = true }
+func (r *reader) fileNote(format string, a ...any) { r.fixed[fmt.Sprintf(format, a...)] = true }
+
+const maxPasses = 60
 
 // ReadStatic reads the root module in dir. root bounds which files may be opened.
 func ReadStatic(root, dir, varFile string) (StaticResult, error) {
@@ -109,8 +135,14 @@ func ReadStatic(root, dir, varFile string) (StaticResult, error) {
 	if err != nil {
 		return StaticResult{}, err
 	}
-	r := &reader{root: root, notes: map[string]bool{}, files: map[string][]*file{}}
-	m, err := r.load(dir, "")
+	r := newReader(root)
+	if b, err := os.ReadFile(filepath.Join(dir, ".terraform", "environment")); err == nil {
+		if w := strings.TrimSpace(string(b)); w != "" && w != "default" {
+			r.workspace = w
+			r.fileNote("The workspace selected in this folder is %q.", w)
+		}
+	}
+	m, err := r.load(dir, "", nil)
 	if err != nil {
 		return StaticResult{}, err
 	}
@@ -118,17 +150,20 @@ func ReadStatic(root, dir, varFile string) (StaticResult, error) {
 		return StaticResult{}, err
 	}
 	// Values depend on one another in any order, so evaluate until stable.
-	last := ""
-	for i := 0; i < 25; i++ {
-		m.evaluate(0)
-		now := m.fingerprint()
-		if now == last {
+	for i := 0; ; i++ {
+		r.changed, r.notes = false, map[string]bool{}
+		m.evaluate()
+		if !r.changed {
 			break
 		}
-		last = now
+		if i == maxPasses {
+			r.fileNote("Some values depend on one another in too long a chain. They may be incomplete.")
+			break
+		}
 	}
-	out := StaticResult{Resources: m.collect()}
+	out := StaticResult{Resources: m.collect(), Runs: r.runs()}
 	sort.Slice(out.Resources, func(i, j int) bool { return out.Resources[i].Address < out.Resources[j].Address })
+	maps.Copy(r.notes, r.fixed)
 	out.Notes = slices.Sorted(maps.Keys(r.notes))
 	return out, nil
 }
@@ -140,6 +175,63 @@ func inside(root, path string) bool {
 
 func isCode(name string) bool {
 	return (strings.HasSuffix(name, ".tf") || strings.HasSuffix(name, ".tofu")) && !strings.HasPrefix(name, ".")
+}
+
+func isJSONCode(name string) bool {
+	return strings.HasSuffix(name, ".tf.json") || strings.HasSuffix(name, ".tofu.json")
+}
+
+const maxFile = 10 << 20
+
+// readFile reads an ordinary file inside the project, following links that stay inside.
+func (r *reader) readFile(path string) ([]byte, error) {
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return nil, err
+	}
+	if !inside(r.root, real) {
+		return nil, fmt.Errorf("%s is outside the project folder", filepath.Base(path))
+	}
+	info, err := os.Stat(real)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxFile {
+		return nil, fmt.Errorf("%s is not an ordinary file, or is too large", filepath.Base(path))
+	}
+	return os.ReadFile(real)
+}
+
+// runs hashes the parts of the code that decide what a comparison executes.
+func (r *reader) runs() string {
+	var parts []string
+	for _, files := range r.files {
+		for _, f := range files {
+			var walk func(b *hclsyntax.Body, within string)
+			walk = func(b *hclsyntax.Body, within string) {
+				for _, x := range b.Blocks {
+					whole := x.Type == "terraform" || x.Type == "provider" || x.Type == "provisioner" || x.Type == "connection" ||
+						(x.Type == "data" && len(x.Labels) == 2 && x.Labels[0] == "external")
+					if whole {
+						parts = append(parts, within+string(x.Range().SliceBytes(f.src)))
+						continue
+					}
+					if x.Type == "module" {
+						for _, n := range []string{"source", "version"} {
+							if a := x.Body.Attributes[n]; a != nil {
+								parts = append(parts, "module "+string(a.SrcRange.SliceBytes(f.src)))
+							}
+						}
+					}
+					walk(x.Body, x.Type)
+				}
+			}
+			walk(f.body, "")
+		}
+	}
+	sort.Strings(parts)
+	h := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
+	return hex.EncodeToString(h[:])
 }
 
 func (r *reader) parse(dir string) ([]*file, error) {
@@ -165,24 +257,22 @@ func (r *reader) parse(dir string) ([]*file, error) {
 	p := hclparse.NewParser()
 	for _, e := range entries {
 		n := e.Name()
-		if strings.HasSuffix(n, ".tf.json") || strings.HasSuffix(n, ".tofu.json") {
-			r.note("%s uses the JSON syntax, which is not read yet.", n)
+		if isJSONCode(n) {
+			r.fileNote("%s uses the JSON syntax, which is not read yet.", n)
 		}
 		if e.IsDir() || !isCode(n) || (strings.HasSuffix(n, ".tf") && names[strings.TrimSuffix(n, ".tf")+".tofu"]) {
 			continue
 		}
-		if e.Type()&os.ModeSymlink != 0 {
-			r.note("%s is a link and was not followed.", n)
-			continue
-		}
-		if n == "override.tf" || strings.HasSuffix(n, "_override.tf") {
-			r.note("%s changes other files in a way that is not read yet.", n)
+		base := strings.TrimSuffix(strings.TrimSuffix(n, ".tf"), ".tofu")
+		if base == "override" || strings.HasSuffix(base, "_override") {
+			r.fileNote("%s changes other files in a way that is not read yet.", n)
 			continue
 		}
 		path := filepath.Join(real, n)
-		src, err := os.ReadFile(path)
+		src, err := r.readFile(path)
 		if err != nil {
-			return nil, err
+			r.fileNote("%v, so it was not read.", err)
+			continue
 		}
 		f, diags := p.ParseHCL(src, n)
 		if diags.HasErrors() {
@@ -195,20 +285,20 @@ func (r *reader) parse(dir string) ([]*file, error) {
 			return nil, fmt.Errorf("%s cannot be read", n)
 		}
 		rel, _ := filepath.Rel(r.root, path)
-		files = append(files, &file{path: filepath.ToSlash(rel), body: f.Body.(*hclsyntax.Body)})
+		files = append(files, &file{path: filepath.ToSlash(rel), src: src, body: f.Body.(*hclsyntax.Body)})
 	}
 	r.files[dir] = files
 	return files, nil
 }
 
-func (r *reader) load(dir, prefix string) (*module, error) {
+func (r *reader) load(dir, prefix string, above []string) (*module, error) {
 	files, err := r.parse(dir)
 	if err != nil {
 		return nil, err
 	}
-	m := &module{reader: r, prefix: prefix, dir: dir,
+	m := &module{reader: r, prefix: prefix, dir: dir, above: append(slices.Clone(above), filepath.Clean(dir)),
 		vars: map[string]*hclsyntax.Block{}, locals: map[string]hclsyntax.Expression{},
-		calls: map[string]*hclsyntax.Block{}, outputs: map[string]hclsyntax.Expression{},
+		calls: map[string]*hclsyntax.Block{}, outputs: map[string]hclsyntax.Expression{}, hidden: map[string]bool{},
 		attrs:  map[string]bool{"id": true, "arn": true, "name": true},
 		inputs: map[string]cty.Value{}, localV: map[string]cty.Value{}, resV: map[string]map[string]cty.Value{},
 		outV: map[string]cty.Value{}, children: map[string]map[string]*module{},
@@ -231,6 +321,7 @@ func (r *reader) load(dir, prefix string) (*module, error) {
 				m.calls[b.Labels[0]] = b
 			case b.Type == "output" && len(b.Labels) == 1:
 				if a := b.Body.Attributes["value"]; a != nil {
+					m.hidden[b.Labels[0]] = isTrue(b.Body.Attributes["sensitive"])
 					m.outputs[b.Labels[0]] = a.Expr
 				}
 			}
@@ -241,30 +332,36 @@ func (r *reader) load(dir, prefix string) (*module, error) {
 
 func (r *reader) rootInputs(m *module, dir, varFile string) (map[string]cty.Value, error) {
 	in := map[string]cty.Value{}
-	paths := []string{filepath.Join(dir, "terraform.tfvars")}
-	auto, _ := filepath.Glob(filepath.Join(dir, "*.auto.tfvars"))
-	sort.Strings(auto)
+	var paths, auto []string
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range entries {
+		switch n := e.Name(); {
+		case n == "terraform.tfvars" || n == "terraform.tfvars.json":
+			paths = append(paths, filepath.Join(dir, n)) // sorted, as the tool does
+		case strings.HasSuffix(n, ".auto.tfvars") || strings.HasSuffix(n, ".auto.tfvars.json"):
+			auto = append(auto, filepath.Join(dir, n))
+		}
+	}
 	paths = append(paths, auto...)
 	if varFile != "" {
 		paths = append(paths, filepath.Join(dir, varFile))
 	}
 	for i, p := range paths {
-		explicit := varFile != "" && i == len(paths)-1
-		real, err := filepath.EvalSymlinks(p)
+		src, err := r.readFile(p)
 		if err != nil {
-			if explicit {
+			if varFile != "" && i == len(paths)-1 && errors.Is(err, os.ErrNotExist) {
 				return nil, fmt.Errorf("variable file %s was not found", varFile)
 			}
-			continue
+			return nil, fmt.Errorf("variable file: %w", err)
 		}
-		if !inside(r.root, real) {
-			return nil, fmt.Errorf("variable file %s is outside the project folder", filepath.Base(p))
+		parse := hclparse.NewParser().ParseHCL
+		if strings.HasSuffix(p, ".json") {
+			parse = hclparse.NewParser().ParseJSON
 		}
-		src, err := os.ReadFile(real)
-		if err != nil {
-			return nil, err
-		}
-		f, diags := hclparse.NewParser().ParseHCL(src, filepath.Base(p))
+		f, diags := parse(src, filepath.Base(p))
 		if diags.HasErrors() {
 			return nil, fmt.Errorf("variable file %s cannot be read", filepath.Base(p))
 		}
@@ -300,6 +397,14 @@ func collectAttrNames(body *hclsyntax.Body, into map[string]bool) {
 	})
 }
 
+func isTrue(a *hclsyntax.Attribute) bool {
+	if a == nil {
+		return false
+	}
+	v, d := a.Expr.Value(nil)
+	return !d.HasErrors() && v.Type() == cty.Bool && v.IsKnown() && !v.IsNull() && !v.IsMarked() && v.True()
+}
+
 func (m *module) scope() *hcl.EvalContext {
 	vars := map[string]cty.Value{}
 	for n, b := range m.vars {
@@ -312,10 +417,8 @@ func (m *module) scope() *hcl.EvalContext {
 				}
 			}
 		}
-		if s := b.Body.Attributes["sensitive"]; s != nil {
-			if sv, d := s.Expr.Value(nil); !d.HasErrors() && sv.Type() == cty.Bool && sv.IsKnown() && !sv.IsNull() && sv.True() {
-				v = v.Mark(sensitiveMark)
-			}
+		if isTrue(b.Body.Attributes["sensitive"]) {
+			v = v.Mark(sensitiveMark)
 		}
 		vars[n] = v
 	}
@@ -323,8 +426,8 @@ func (m *module) scope() *hcl.EvalContext {
 		"var":       cty.ObjectVal(vars),
 		"local":     cty.ObjectVal(m.localV),
 		"path":      cty.ObjectVal(map[string]cty.Value{"module": cty.StringVal("."), "root": cty.StringVal("."), "cwd": cty.StringVal(".")}),
-		"terraform": cty.ObjectVal(map[string]cty.Value{"workspace": cty.StringVal("default")}),
-		"tofu":      cty.ObjectVal(map[string]cty.Value{"workspace": cty.StringVal("default")}),
+		"terraform": cty.ObjectVal(map[string]cty.Value{"workspace": cty.StringVal(m.reader.workspace)}),
+		"tofu":      cty.ObjectVal(map[string]cty.Value{"workspace": cty.StringVal(m.reader.workspace)}),
 	}
 	for t, byName := range m.resV {
 		root[t] = cty.ObjectVal(byName)
@@ -397,12 +500,16 @@ func (m *module) instances(address string, body *hclsyntax.Body, ctx *hcl.EvalCo
 	}
 	if a := body.Attributes["count"]; a != nil {
 		v, d := a.Expr.Value(ctx)
-		v, _ = v.UnmarkDeep()
-		if d.HasErrors() || !v.IsKnown() || v.IsNull() || v.Type() != cty.Number {
+		v, secret := open(v)
+		if d.HasErrors() || secret || !v.IsKnown() || v.IsNull() {
+			return unknown()
+		}
+		v, err := convert.Convert(v, cty.Number)
+		if err != nil {
 			return unknown()
 		}
 		n, _ := v.AsBigFloat().Int64()
-		if n > 5000 {
+		if n > maxInstances {
 			return unknown()
 		}
 		var out []instance
@@ -414,8 +521,9 @@ func (m *module) instances(address string, body *hclsyntax.Body, ctx *hcl.EvalCo
 	}
 	if a := body.Attributes["for_each"]; a != nil {
 		v, d := a.Expr.Value(ctx)
-		v, _ = v.UnmarkDeep()
-		if d.HasErrors() || !v.IsWhollyKnown() || v.IsNull() || !v.CanIterateElements() {
+		// Only the keys must be known. Values keep their own marks.
+		v, secret := open(v)
+		if d.HasErrors() || secret || !v.IsKnown() || v.IsNull() || !v.CanIterateElements() {
 			return unknown()
 		}
 		var out []instance
@@ -424,7 +532,8 @@ func (m *module) instances(address string, body *hclsyntax.Body, ctx *hcl.EvalCo
 			if v.Type().IsSetType() {
 				k = val
 			}
-			if k.Type() != cty.String {
+			k, secret := open(k)
+			if secret || k.Type() != cty.String || !k.IsKnown() || k.IsNull() || len(out) >= maxInstances {
 				return unknown()
 			}
 			key := k.AsString()
@@ -434,6 +543,16 @@ func (m *module) instances(address string, body *hclsyntax.Body, ctx *hcl.EvalCo
 		return out
 	}
 	return []instance{{}}
+}
+
+const maxInstances = 5000
+
+// open removes the marks of a value, but not of what it contains, and says
+// whether it was sensitive.
+func open(v cty.Value) (cty.Value, bool) {
+	secret := v.HasMark(sensitiveMark)
+	v, _ = v.Unmark()
+	return v, secret
 }
 
 func child(ctx *hcl.EvalContext, vars map[string]cty.Value) *hcl.EvalContext {
@@ -453,12 +572,50 @@ func value(e hclsyntax.Expression, ctx *hcl.EvalContext) cty.Value {
 	return v
 }
 
-func (m *module) evaluate(depth int) {
-	ctx := m.scope()
-	for n, e := range m.locals {
-		m.localV[n] = value(e, ctx)
+// evaluateLocals works in order of dependency. Locals that depend on themselves
+// stay unknown.
+func (m *module) evaluateLocals() {
+	old, ctx := m.localV, m.scope()
+	m.localV = map[string]cty.Value{}
+	started := map[string]bool{}
+	var visit func(name string) cty.Value
+	visit = func(name string) cty.Value {
+		if v, done := m.localV[name]; done {
+			return v
+		}
+		if started[name] {
+			return cty.DynamicVal
+		}
+		started[name] = true
+		needs := map[string]cty.Value{}
+		for _, t := range m.locals[name].Variables() {
+			if t.RootName() != "local" || len(t) < 2 {
+				continue
+			}
+			if a, ok := t[1].(hcl.TraverseAttr); ok && m.locals[a.Name] != nil && needs[a.Name] == cty.NilVal {
+				needs[a.Name] = visit(a.Name)
+			}
+		}
+		v := value(m.locals[name], child(ctx, map[string]cty.Value{"local": cty.ObjectVal(needs)}))
+		m.localV[name] = v
+		return v
 	}
-	ctx = m.scope()
+	for _, n := range slices.Sorted(maps.Keys(m.locals)) {
+		visit(n)
+		m.compare(old[n], m.localV[n])
+	}
+}
+
+// compare asks for another pass when a value is not what it was.
+func (m *module) compare(old, now cty.Value) {
+	if old == cty.NilVal || !old.RawEquals(now) {
+		m.reader.changed = true
+	}
+}
+
+func (m *module) evaluate() {
+	m.evaluateLocals()
+	ctx := m.scope()
 
 	m.found = nil
 	next := map[string]map[string]cty.Value{}
@@ -476,7 +633,7 @@ func (m *module) evaluate(depth int) {
 				delete(r.Attrs, meta)
 			}
 			if a := b.body.Attributes["availability_zone"]; a != nil {
-				if _, isUnknown := r.Attrs["availability_zone"].(Unknown); isUnknown {
+				if _, isUnknown := bare(r.Attrs["availability_zone"]).(Unknown); isUnknown {
 					r.ZoneHint = zoneHint(a.Expr, ictx)
 				}
 			}
@@ -486,15 +643,21 @@ func (m *module) evaluate(depth int) {
 
 			obj := map[string]cty.Value{}
 			for n := range m.attrs {
-				obj[n] = cty.StringVal(ref(r.Address, n))
+				obj[n] = cty.DynamicVal
 			}
+			obj["id"], obj["arn"] = cty.UnknownVal(cty.String), cty.UnknownVal(cty.String)
 			for n, a := range b.body.Attributes {
-				if !identifying[n] {
-					obj[n] = value(a.Expr, ictx)
-				}
+				obj[n] = value(a.Expr, ictx)
 			}
 			for _, nb := range b.body.Blocks {
 				obj[nb.Type] = cty.DynamicVal
+			}
+			for n, v := range obj {
+				v = v.Mark(origin{r.Address})
+				if secretName.MatchString(n) {
+					v = v.Mark(sensitiveMark)
+				}
+				obj[n] = v
 			}
 			list = append(list, cty.ObjectVal(obj))
 			byKey[in.key] = cty.ObjectVal(obj)
@@ -514,33 +677,40 @@ func (m *module) evaluate(depth int) {
 			next[b.typ] = map[string]cty.Value{}
 		}
 		next[b.typ][b.name] = v
+		m.compare(m.resV[b.typ][b.name], v)
 	}
 	m.resV = next
 
 	ctx = m.scope()
 	for name, call := range m.calls {
-		m.evaluateCall(name, call, ctx, depth)
+		m.evaluateCall(name, call, ctx)
 	}
 	ctx = m.scope()
 	for n, e := range m.outputs {
-		m.outV[n] = value(e, ctx)
+		v := value(e, ctx)
+		if m.hidden[n] {
+			v = v.Mark(sensitiveMark)
+		}
+		m.compare(m.outV[n], v)
+		m.outV[n] = v
 	}
 }
 
-func (m *module) evaluateCall(name string, call *hclsyntax.Block, ctx *hcl.EvalContext, depth int) {
+func (m *module) evaluateCall(name string, call *hclsyntax.Block, ctx *hcl.EvalContext) {
 	address := m.prefix + "module." + name
 	src := cty.NilVal
 	if a := call.Body.Attributes["source"]; a != nil {
-		src = value(a.Expr, ctx)
+		src, _ = open(value(a.Expr, ctx))
 	}
-	local := src != cty.NilVal && src.Type() == cty.String && src.IsKnown() && !src.IsNull() && !src.IsMarked() &&
+	local := src != cty.NilVal && src.Type() == cty.String && src.IsKnown() && !src.IsNull() &&
 		(strings.HasPrefix(src.AsString(), "./") || strings.HasPrefix(src.AsString(), "../"))
 	if !local {
 		m.reader.note("%s comes from elsewhere. Its content appears after you trust the project.", address)
 		return
 	}
-	if depth > 20 {
-		m.reader.note("%s is nested too deeply to read.", address)
+	dir := filepath.Join(m.dir, filepath.FromSlash(src.AsString()))
+	if slices.Contains(m.above, dir) {
+		m.reader.note("%s contains itself, so it was not read.", address)
 		return
 	}
 	kids := map[string]*module{}
@@ -548,7 +718,7 @@ func (m *module) evaluateCall(name string, call *hclsyntax.Block, ctx *hcl.EvalC
 		c := m.children[name][in.suffix]
 		if c == nil {
 			var err error
-			c, err = m.reader.load(filepath.Join(m.dir, filepath.FromSlash(src.AsString())), address+in.suffix+".")
+			c, err = m.reader.load(dir, address+in.suffix+".", m.above)
 			if err != nil {
 				m.reader.note("%s could not be read: %v.", address, err)
 				return
@@ -557,10 +727,12 @@ func (m *module) evaluateCall(name string, call *hclsyntax.Block, ctx *hcl.EvalC
 		ictx := child(ctx, in.vars)
 		for n, a := range call.Body.Attributes {
 			if _, declared := c.vars[n]; declared {
-				c.inputs[n] = value(a.Expr, ictx)
+				v := value(a.Expr, ictx)
+				m.compare(c.inputs[n], v)
+				c.inputs[n] = v
 			}
 		}
-		c.evaluate(depth + 1)
+		c.evaluate()
 		kids[in.suffix] = c
 	}
 	m.children[name] = kids
@@ -574,16 +746,6 @@ func (m *module) collect() []Resource {
 		}
 	}
 	return out
-}
-
-func (m *module) fingerprint() string {
-	var b strings.Builder
-	for _, r := range m.collect() {
-		fmt.Fprintf(&b, "%s %v %v\n", r.Address, r.Uses, r.Attrs)
-	}
-	lines := strings.Split(b.String(), "\n")
-	sort.Strings(lines)
-	return strings.Join(lines, "\n")
 }
 
 // body turns a configuration body into plain values, expanding dynamic blocks.
@@ -623,8 +785,8 @@ func (m *module) body(b *hclsyntax.Body, ctx *hcl.EvalContext, uses map[string]b
 		}
 		v := value(each.Expr, ctx)
 		m.mentioned(each.Expr, v, uses)
-		v, _ = v.UnmarkDeep()
-		if !v.IsKnown() || v.IsNull() || !v.CanIterateElements() {
+		v, secret := open(v)
+		if secret || !v.IsKnown() || v.IsNull() || !v.CanIterateElements() {
 			add(typ, Unknown{})
 			continue
 		}
@@ -665,10 +827,11 @@ func (m *module) mentioned(e hclsyntax.Expression, v cty.Value, uses map[string]
 
 func collectRefs(v any, uses map[string]bool) {
 	switch x := v.(type) {
-	case string:
-		for _, g := range refPattern.FindAllStringSubmatch(x, -1) {
-			uses[g[1]] = true
+	case Linked:
+		for _, a := range x.To {
+			uses[a] = true
 		}
+		collectRefs(x.Value, uses)
 	case []any:
 		for _, e := range x {
 			collectRefs(e, uses)
@@ -680,10 +843,34 @@ func collectRefs(v any, uses map[string]bool) {
 	}
 }
 
-func plain(v cty.Value) any {
-	if v.IsMarked() {
-		return Unknown{} // sensitive: treated as if it had never been read
+// bare returns the value without the resources it came from.
+func bare(v any) any {
+	if l, ok := v.(Linked); ok {
+		return l.Value
 	}
+	return v
+}
+
+func plain(v cty.Value) any {
+	v, marks := v.Unmark()
+	var to []string
+	for k := range marks {
+		if o, ok := k.(origin); ok {
+			to = append(to, o.address)
+		}
+	}
+	var out any = Unknown{} // sensitive: treated as if it had never been read
+	if _, secret := marks[sensitiveMark]; !secret {
+		out = plainValue(v)
+	}
+	if len(to) == 0 {
+		return out
+	}
+	slices.Sort(to)
+	return Linked{To: to, Value: out}
+}
+
+func plainValue(v cty.Value) any {
 	if !v.IsKnown() {
 		return Unknown{}
 	}
@@ -742,7 +929,7 @@ func zoneHint(e hclsyntax.Expression, ctx *hcl.EvalContext) string {
 	if key == nil {
 		return ""
 	}
-	if v := value(key, ctx); !v.IsMarked() && v.IsKnown() && !v.IsNull() && v.Type() == cty.Number {
+	if v, secret := open(value(key, ctx)); !secret && v.IsKnown() && !v.IsNull() && v.Type() == cty.Number {
 		n, _ := v.AsBigFloat().Int64()
 		return fmt.Sprintf("Zone %d", n+1)
 	}

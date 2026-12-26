@@ -81,7 +81,7 @@ The check in B2 is a filter on a complex language, so it must **fail closed**: a
 | # | Threat | Answer |
 |---|---|---|
 | D1 | Secrets reach prompts, logs or the database | Allow-list of attributes, redaction in one place before any output, seeded-secret tests |
-| D2 | Secrets in tool error messages | Tool output is scanned and shortened. Raw output stays in an owner-only file and is deleted with the operation |
+| D2 | Secrets in tool error messages | Only error titles written by the tool itself are shown. Titles from providers and all details can quote values, so they are not repeated or stored: the user is told to run a plan to see them |
 | D3 | State readable in the bucket | Detect missing encryption, versioning or public access, then recommend. OpenTofu state encryption is supported if configured. **Losing its key makes state unrecoverable**, so we never enable it silently |
 | D5 | AI API key leaks | Kept in the system's credential store, read only by the agent process, excluded from logs, prompts, exports and child processes. Seeded-key test. Same-user programs remain a limit in simple mode; use a dedicated, capped key |
 | D6 | Infrastructure details reach an AI provider | Redaction first, clear notice before first use, provider chosen by the user. External agents send data under their own settings, which we do not control |
