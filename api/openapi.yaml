@@ -1,0 +1,236 @@
+openapi: 3.1.0
+info:
+  title: Infrarium engine
+  version: 0.1.0
+  description: >
+    The only way to use the engine, for the desktop app, the CLI and agents alike.
+    Operations marked x-human-only are refused to agent tokens.
+security: [{ token: [] }]
+paths:
+  /v1/status:
+    get:
+      operationId: getStatus
+      summary: Engine version and tools found on this computer
+      responses:
+        "200": { description: Status, content: { application/json: { schema: { $ref: "#/components/schemas/Status" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/discover:
+    get:
+      operationId: discover
+      summary: Names of AWS profiles and SSH hosts. Never their keys
+      responses:
+        "200": { description: Names, content: { application/json: { schema: { $ref: "#/components/schemas/Discovery" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/detect:
+    post:
+      operationId: detect
+      summary: Look for infrastructure projects in a folder, without running anything
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DetectRequest" } } }
+      responses:
+        "200": { description: What was found, content: { application/json: { schema: { $ref: "#/components/schemas/Detection" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/projects:
+    get:
+      operationId: listProjects
+      responses:
+        "200": { description: Projects, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Project" } } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: importProject
+      summary: Import by reading files only. Changes nothing and runs no project code
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ImportRequest" } } }
+      responses:
+        "200": { description: Imported, or already known, content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/projects/{projectId}/scene:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      operationId: getScene
+      responses:
+        "200": { description: Things and links, content: { application/json: { schema: { $ref: "#/components/schemas/Scene" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/projects/{projectId}/refresh:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      operationId: refreshProject
+      summary: Read the files again
+      responses:
+        "200": { description: Refreshed, content: { application/json: { schema: { $ref: "#/components/schemas/Scene" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/projects/{projectId}/trust:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      operationId: trustProject
+      x-human-only: true
+      summary: Allow the project's own code to run, which planning requires
+      responses:
+        "200": { description: Trusted, content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/projects/{projectId}/compare:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      operationId: compareProject
+      summary: Plan in a private copy, to compare the code with what exists. Applies nothing
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/CompareRequest" } } }
+      responses:
+        "200": { description: The updated scene, content: { application/json: { schema: { $ref: "#/components/schemas/Scene" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/events:
+    get:
+      operationId: streamEvents
+      summary: WebSocket. Each message is an Event, starting after the given sequence number
+      parameters:
+        - { name: after, in: query, required: false, schema: { type: integer, format: int64 } }
+      responses:
+        "101": { description: Switching to WebSocket }
+        default: { $ref: "#/components/responses/Problem" }
+components:
+  securitySchemes:
+    token: { type: http, scheme: bearer }
+  parameters:
+    projectId: { name: projectId, in: path, required: true, schema: { type: string } }
+  responses:
+    Problem:
+      description: Error
+      content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } }
+  schemas:
+    Problem:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+    Tool:
+      type: object
+      required: [name, found]
+      properties:
+        name: { type: string }
+        found: { type: boolean }
+        version: { type: string }
+    Status:
+      type: object
+      required: [version, tools, protected, person, actor]
+      properties:
+        version: { type: string }
+        person: { type: string, description: Whom the caller acts for }
+        actor: { type: string, enum: [human, agent, engine] }
+        protected: { type: boolean, description: False means the rules are advisory }
+        tools: { type: array, items: { $ref: "#/components/schemas/Tool" } }
+    Discovery:
+      type: object
+      required: [awsProfiles, sshHosts]
+      properties:
+        awsProfiles: { type: array, items: { type: string } }
+        sshHosts: { type: array, items: { type: string } }
+    DetectRequest:
+      type: object
+      required: [path]
+      properties: { path: { type: string } }
+    Environment:
+      type: object
+      required: [name, directory, resources]
+      properties:
+        name: { type: string }
+        directory: { type: string, description: Relative to the project folder }
+        varFile: { type: string, description: Relative to the directory }
+        resources: { type: integer }
+    Detection:
+      type: object
+      required: [path, tool, environments]
+      properties:
+        path: { type: string }
+        tool: { type: string, enum: [opentofu, terraform, unknown] }
+        environments: { type: array, items: { $ref: "#/components/schemas/Environment" } }
+    ImportRequest:
+      type: object
+      required: [path, directory]
+      properties:
+        path: { type: string }
+        directory: { type: string }
+        varFile: { type: string }
+    Project:
+      type: object
+      required: [id, name, environment, path, directory, tool, trusted, importedAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        environment: { type: string }
+        path: { type: string }
+        directory: { type: string }
+        varFile: { type: string }
+        tool: { type: string, enum: [opentofu, terraform, unknown] }
+        trusted: { type: boolean }
+        importedAt: { type: string, format: date-time }
+    CompareRequest:
+      type: object
+      properties:
+        awsProfile: { type: string, description: Name of an existing profile }
+    Provenance:
+      type: string
+      enum: [live, delayed, declared, planned, simulated, estimated]
+    Fact:
+      type: object
+      required: [name, value, provenance]
+      properties:
+        name: { type: string }
+        value: { type: string }
+        provenance: { $ref: "#/components/schemas/Provenance" }
+        observedAt: { type: string, format: date-time }
+    Thing:
+      type: object
+      required: [id, address, kind, provider, type, label, name, dataClass, lifecycle, prominence, provenance, facts]
+      properties:
+        id: { type: string }
+        address: { type: string }
+        parent: { type: string }
+        owner: { type: string, description: "For a detail, the thing it belongs to" }
+        kind: { type: string, enum: [zone, compute, database, storage, network, gateway, balancer, policy, identity, person, agent, other] }
+        provider: { type: string }
+        type: { type: string }
+        label: { type: string, description: "What it is, in plain words" }
+        name: { type: string }
+        zone: { type: string, description: Availability zone }
+        tier: { type: string, enum: [public, private, isolated, unknown] }
+        dataClass: { type: string, enum: [stateless, stateful, unknown] }
+        lifecycle: { type: string, enum: [declared, present, create, update, replace, delete] }
+        prominence: { type: string, enum: [zone, block, detail] }
+        provenance: { $ref: "#/components/schemas/Provenance" }
+        file: { type: string }
+        line: { type: integer }
+        facts: { type: array, items: { $ref: "#/components/schemas/Fact" } }
+    Link:
+      type: object
+      required: [from, to, kind, provenance]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        kind: { type: string, enum: [contains, depends_on, routes_to, allows, attached_to, backs_up, acts_on] }
+        label: { type: string }
+        provenance: { $ref: "#/components/schemas/Provenance" }
+    Scene:
+      type: object
+      required: [project, resources, things, links, notes, readAt]
+      properties:
+        project: { $ref: "#/components/schemas/Project" }
+        resources: { type: integer, description: Managed resources in the code }
+        things: { type: array, items: { $ref: "#/components/schemas/Thing" } }
+        links: { type: array, items: { $ref: "#/components/schemas/Link" } }
+        notes: { type: array, items: { type: string }, description: What could not be read or known }
+        readAt: { type: string, format: date-time }
+        comparedAt: { type: string, format: date-time, description: Last comparison with what exists }
+    Event:
+      type: object
+      required: [seq, time, type, actor]
+      properties:
+        seq: { type: integer, format: int64 }
+        time: { type: string, format: date-time }
+        projectId: { type: string }
+        type: { type: string }
+        actor: { type: string, enum: [human, agent, engine] }
+        person: { type: string, description: The person who acted or for whom an agent acted }
