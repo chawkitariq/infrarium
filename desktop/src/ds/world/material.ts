@@ -1,0 +1,90 @@
+// How the world is painted: flat tones by direction, no lights to compute, no shadow maps. Colors come from tokens.css.
+import * as THREE from "three";
+
+const NAMES = { bg: "--w-ground", dot: "--w-dot", plate0: "--w-plate-0", plate1: "--w-plate-1", plate2: "--w-plate-2", side: "--w-plate-side", line: "--w-plate-line", body: "--w-body", bodySide: "--w-body-side", detail: "--w-detail", data: "--w-data", link: "--w-link", shadow: "--w-shadow", agent: "--agent", agentSoft: "--agent-soft", warn: "--warn", danger: "--danger", ink: "--ink" } as const;
+export type Palette = Record<keyof typeof NAMES, THREE.Color>;
+
+/** Reads the tokens as they are now, in the theme of the page. */
+export function readPalette(): Palette {
+  const probe = document.createElement("i"), cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+  document.body.append(probe);
+  const out = {} as Palette;
+  for (const [k, v] of Object.entries(NAMES)) {
+    probe.style.color = `var(${v})`;
+    cv.fillStyle = getComputedStyle(probe).color;
+    cv.fillRect(0, 0, 1, 1);
+    const [r, g, b] = cv.getImageData(0, 0, 1, 1).data;
+    out[k as keyof Palette] = new THREE.Color().setRGB(r! / 255, g! / 255, b! / 255, THREE.SRGBColorSpace);
+  }
+  probe.remove();
+  return out;
+}
+
+const out = "gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>";
+
+/** Objects. `look` per instance: x fades towards the ground, y is the change (0 none, 1 new, 2 removed, 3 edited), z is the tone (1 warn, 2 danger). */
+export const objectMaterial = () => new THREE.ShaderMaterial({
+  uniforms: Object.fromEntries(["bg", "body", "bodySide", "detail", "data", "agent", "agentSoft", "warn", "danger"].map((k) => [k, { value: new THREE.Color() }])),
+  vertexShader: /* glsl */ `
+    attribute float part; attribute vec3 look; varying vec3 vN; varying vec3 vP; varying float vPart; varying vec3 vLook;
+    void main() {
+      vPart = part; vLook = look; vN = normal; vP = position;
+      gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform vec3 bg, body, bodySide, detail, data, agent, agentSoft, warn, danger; varying vec3 vN; varying vec3 vP; varying float vPart; varying vec3 vLook;
+    void main() {
+      vec3 n = normalize(vN);
+      float lit = clamp(n.y * 0.62 + n.z * 0.2 - n.x * 0.06 + 0.38, 0.0, 1.0);
+      vec3 top = body, low = bodySide;
+      if (vLook.y > 0.5 && vLook.y < 1.5) { top = agentSoft; low = mix(agentSoft, agent, 0.42); }
+      if (vLook.z > 1.5) { top = mix(body, danger, 0.4); low = mix(bodySide, danger, 0.6); } else if (vLook.z > 0.5) { top = mix(body, warn, 0.3); low = mix(bodySide, warn, 0.5); }
+      vec3 c = vPart > 1.5 ? data * (0.78 + 0.3 * lit) : vPart > 0.5 ? detail * (0.8 + 0.5 * lit) : mix(low, top, smoothstep(0.1, 0.95, lit));
+      if (vPart < 0.5) c *= mix(0.93, 1.0, smoothstep(0.0, 0.5, vP.y));
+      if (vPart > 0.5 && vLook.y > 0.5 && vLook.y < 1.5) c = agent;
+      float s = fract((vP.x + vP.y + vP.z) * 2.4), w = fwidth((vP.x + vP.y + vP.z) * 2.4);
+      if (vLook.y > 0.5 && vLook.y < 1.5) c = mix(c, agent, 0.35 * (1.0 - smoothstep(0.16, 0.16 + w, s)));
+      if (vLook.y > 1.5 && vLook.y < 2.5) c = mix(mix(c, danger, 0.25), danger, 1.0 - smoothstep(0.42, 0.42 + w, s));
+      c = mix(c, bg, vLook.x);
+      ${out}
+    }`,
+});
+
+/** Plates. The border is drawn in pixels, so it is as fine from afar as from near. */
+export const plateMaterial = () => new THREE.ShaderMaterial({
+  uniforms: { ...Object.fromEntries(["bg", "top", "side", "line", "ink", "agent"].map((k) => [k, { value: new THREE.Color() }])), size: { value: new THREE.Vector2() }, fade: { value: 0 }, hot: { value: 0 }, fresh: { value: 0 } },
+  vertexShader: /* glsl */ `varying vec3 vN; varying vec3 vP; void main() { vN = normal; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */ `
+    uniform vec3 bg, top, side, line, ink, agent; uniform vec2 size; uniform float fade, hot, fresh; varying vec3 vN; varying vec3 vP;
+    void main() {
+      vec3 c = vN.y > 0.5 ? top : mix(side, top, vN.z > 0.5 ? 0.42 : 0.1);
+      if (vN.y > 0.5) {
+        vec2 q = abs(vP.xz) - size * 0.5 + 0.7; float d = -(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.7), w = fwidth(d);
+        float along = fract((vP.x + vP.z) * 0.9);
+        c = mix(c, mix(line, mix(ink, agent, fresh), max(hot, fresh)), (1.0 - smoothstep(w * (1.0 + hot), w * (2.0 + hot), d)) * (fresh > 0.5 && along > 0.55 ? 0.0 : 1.0));
+      }
+      c = mix(c, bg, fade);
+      ${out}
+    }`,
+});
+
+/** One soft patch under each object and each place, in place of shadow maps. */
+export const shadowMaterial = () => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { shadow: { value: new THREE.Color() }, force: { value: 0.16 } },
+  vertexShader: /* glsl */ `attribute vec4 box; varying vec2 vP; varying vec4 vB; void main() { vB = box; vP = position.xz * (box.xy + 2.0 * box.z); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */ `uniform vec3 shadow; uniform float force; varying vec2 vP; varying vec4 vB;
+    void main() { vec2 q = abs(vP) - vB.xy * 0.5 + vB.z * 0.6; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0); gl_FragColor = vec4(shadow, force * vB.w * pow(1.0 - smoothstep(-vB.z * 0.3, vB.z * 1.2, d), 1.6)); }`,
+});
+
+export const groundMaterial = () => new THREE.ShaderMaterial({
+  uniforms: { bg: { value: new THREE.Color() }, dot: { value: new THREE.Color() } },
+  vertexShader: `varying vec2 vP; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xz; gl_Position = projectionMatrix * viewMatrix * p; }`,
+  fragmentShader: `uniform vec3 bg, dot; varying vec2 vP; void main() { vec2 g = vP / 2.4; float w = max(fwidth(g.x), fwidth(g.y)); float d = length(fract(g) - 0.5); vec3 c = mix(bg, dot, (1.0 - smoothstep(0.022, 0.022 + w, d)) * (1.0 - smoothstep(0.03, 0.09, w)));\n${out} }`,
+});
+
+export const linkMaterial = () => new THREE.ShaderMaterial({
+  side: THREE.DoubleSide, uniforms: { color: { value: new THREE.Color() }, bg: { value: new THREE.Color() }, fade: { value: 0 }, dashed: { value: 0 }, time: { value: 0 } },
+  vertexShader: `attribute float along; varying float vA; void main() { vA = along; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform vec3 color, bg; uniform float fade, dashed, time; varying float vA; void main() { if (dashed > 0.5 && vA >= 0.0 && fract(vA * 1.3 - time) > 0.55) discard; vec3 c = mix(color, bg, fade);\n${out} }`,
+});

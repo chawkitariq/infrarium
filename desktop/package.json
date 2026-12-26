@@ -26,6 +26,7 @@
     "three": "0.188.0"
   },
   "devDependencies": {
+    "@base-ui/react": "1.10.0",
     "@playwright/test": "1.66.1",
     "@types/node": "^24.0.0",
     "@types/react": "19.3.4",
@@ -33,6 +34,7 @@
     "@types/three": "0.188.0",
     "@vitejs/plugin-react": "6.4.0",
     "electron": "45.8.2",
+    "lucide-react": "1.96.0",
     "typescript": "7.1.2",
     "vite": "8.4.6",
     "vitest": "5.1.2"

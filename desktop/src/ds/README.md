@@ -1,0 +1,64 @@
+# Infrarium design system
+
+The only source of looks and behaviour for the interface and the 3D world. The app, the prototype and the reference page all use these files, so they cannot drift apart.
+
+| File | What it holds |
+|---|---|
+| `tokens.css` | Every color, size and duration, light and dark. The 3D scene reads the same variables. |
+| `ds.css` | The look of the components. Only tokens, no raw colors. |
+| `index.tsx` | The components, with keyboard and screen reader behaviour. |
+| `world/World.tsx` | The 3D and 2D world: places, things, links, camera, names. It holds no data of its own. |
+| `world/shapes.ts`, `material.ts`, `layout.ts` | The 3D objects, how they are painted, where they stand. |
+| `world/Model.tsx` | A small picture of a 3D object, for lists. |
+
+```tsx
+import "./ds/tokens.css";
+import "./ds/ds.css";
+import { Button, Panel, Providers } from "./ds";
+import { World } from "./ds/world/World";
+```
+
+Put `Providers` once around the app. Theme: `data-theme="light" | "dark"` on `<html>`, or nothing to follow the system.
+
+## Rules
+
+1. One thing at a time. The world names only the level one is in. Detail comes on touch.
+2. See before you accept. A change is shown in the world, then in words.
+3. Always say who does what: the agent's name stands next to the action.
+4. What is normal stays quiet. Only what needs attention gets a color.
+5. One primary action per screen or panel. A button starts with a verb.
+6. A color with a meaning always comes with a word, a sign or a pattern.
+7. No raw color, size or duration outside `tokens.css`. A missing look is added here first, with its state on the reference page.
+8. No brand of a provider or an agent.
+
+## The world
+
+`World` takes places (any depth), things, links and the current `level`. Clicking a place, or zooming into it, calls `onLevel`. Clicking a thing calls `onSelect`. Links are summed up to the level. It draws only when something changes.
+
+| Look | Prop | Meaning |
+|---|---|---|
+| Blue hatching, dashed links | `change: "add"`, link `tone: "agent"` | Simulated, does not exist |
+| Wide red bands | `change: "remove"` | Will be removed |
+| Orange tint, ring and sign | `tone: "warn"` | Needs attention |
+| Faded, no name | outside `level` | Elsewhere |
+
+Things must be stable between renders (`useMemo`), or the layout is computed again.
+
+## Prototype and reference page
+
+`npx vite build -c prototype/vite.config.ts` writes one self-contained `out/prototype/index.html`. With `PAGE=design` in the environment it writes `design.html`. The prototype's data is made up (`prototype/data.ts`).
+
+## Libraries, awaiting the owner's agreement for the app
+
+| Library | Version | License | Why |
+|---|---|---|---|
+| Base UI (`@base-ui/react`) | 1.10.0 | MIT | Menus, lists, dialogs and focus done right, without any look of its own |
+| Lucide (`lucide-react`) | 1.96.0 | ISC | One even family of icons |
+
+They are development dependencies for now. No code was copied from another product.
+
+## Not verified
+
+- Speed on a real graphics card, on Windows above all. Here: at most about 80 draw calls with 3,000 things in 65 places, and no frame while nothing moves.
+- The app's content security policy. Some components set `style`, and Base UI can add a style element (its `CSPProvider` turns that off).
+- A screen reader.
