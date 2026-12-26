@@ -31,6 +31,7 @@
 | D-25 | How the desktop first gets its token from a runner | Open, needed by Milestone 5 |
 | D-26 | Project files are read in a separate process with time and memory limits, because a folder is not trusted yet when it is read | Accepted |
 | D-27 | Trust is given to a project together with one AWS profile, and ends when what its code runs changes | Accepted |
+| D-28 | GitHub Actions runs once at the end of each milestone, not on small changes. Every run needs the owner's yes | Decided by the owner, 2026-12-26 |
 
 D-12, D-19 and D-20 are slightly **stricter than the brief's table** in Full access. Approving the documents accepts that.
 
@@ -66,3 +67,16 @@ D-12, D-19 and D-20 are slightly **stricter than the brief's table** in Full acc
 ## D-11 IAM
 
 The brief's autonomy table does not mention IAM. A role change can grant more than any firewall rule, so it follows the same row: reducing rights is automatic, extending them asks.
+
+## D-28 When GitHub Actions runs
+
+| Moment | What runs |
+|---|---|
+| Every small change | Nothing. Tests run on Linux in the development environment |
+| End of each milestone, before merging into main | Tests on Windows, macOS and Linux |
+| Work that behaves differently on each system | An extra run on that system, mostly crash recovery (Milestone 3), protected mode (4) and the runner (5) |
+| Milestone 6 and each public release | Tests and the installers for the three systems |
+
+This is a schedule, not a permission: **the owner is asked before every run**. Prefer Windows to macOS for extra runs, because macOS costs more per minute. Reconsider once the repository is public, where GitHub's standard machines are free.
+
+For Milestone 1, the run comes after the owner has tried the Windows copy and any problems found are fixed.

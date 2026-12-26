@@ -49,6 +49,6 @@ Policy is enforced in the engine, never by instructions to an agent. When an eff
 
 `api/openapi.yaml` is the contract. After changing it: `go generate ./...` in `engine/`, and `npm run generate` in `api/`. CI rejects stale generated code.
 
-**Do not start GitHub Actions without the owner's go-ahead.** The workflow has no automatic trigger; keep it that way.
+**Do not start GitHub Actions without the owner's go-ahead.** The workflow has no automatic trigger; keep it that way. Schedule: one run at the end of each milestone, asked for each time (D-28).
 
 An operation only a human may do is marked `x-human-only` in the contract and listed in `engine/internal/policy`; a test keeps them equal.
