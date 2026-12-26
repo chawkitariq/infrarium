@@ -4,9 +4,10 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ArrowUpRight, ChevronRight, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { arrangeWorld, boundsOf, ROOT, route, THICK, UNIT, type Box, type WLink, type WorldLayout, type WPlace, type WThing } from "./layout";
-import { groundMaterial, linkMaterial, objectMaterial, plateMaterial, readPalette, shadowMaterial, type Palette } from "./material";
-import { block, HEIGHT, SHAPES, shapeOf, type ShapeKind } from "./shapes";
+import { groundMaterial, linkMaterial, objectMaterial, PLATE, plateMaterial, readPalette, shadowMaterial, type Palette } from "./material";
+import { block, HEIGHT, SHAPES, farShapeOf, shapeOf, type ShapeKind } from "./shapes";
 
 export interface PlaceLabel { icon: LucideIcon; text?: string; alert?: string }
 export interface Pin { at: string; key: string; body: ReactNode; className?: string; label: string; onClick?(): void }
@@ -33,7 +34,8 @@ function useModel(places: WPlace[], things: WThing[], links: WLink[], level: str
   const layout = useMemo(() => arrangeWorld(places, things, links), [places, things, links]);
   return useMemo(() => {
     const parent = new Map([...places.map((p) => [p.id, p.parent] as const), ...things.map((t) => [t.id, t.place] as const)]);
-    const up = (id: string) => { const out = [id]; for (let c = parent.get(id); c !== undefined; c = parent.get(c)) out.push(c); return out; };
+    const known = new Map<string, string[]>();
+    const up = (id: string) => { let out = known.get(id); if (!out) { out = [id]; for (let c = parent.get(id); c !== undefined; c = parent.get(c)) out.push(c); known.set(id, out); } return out; };
     const chain = up(level);
     return {
       layout, chain, parent, inLevel: (id) => up(id).includes(level),
@@ -46,77 +48,108 @@ function useModel(places: WPlace[], things: WThing[], links: WLink[], level: str
 /* ---- Objects ---- */
 
 interface Moving { lean: number; x: number; y: number; z: number; s: number; fade: number }
+/** Below this width on the screen, in pixels, a thing is drawn with its simple shape. */
+const SMALL = 34;
 
 function Objects({ kind, things, model, level, flat, onSelect, onEnter, onHover, palette }: { kind: ShapeKind; things: WThing[]; model: Model; level: string; flat: boolean; palette: Palette; onSelect(id: string): void; onEnter(id: string): void; onHover(id?: string): void }) {
-  const mesh = useRef<THREE.InstancedMesh>(null), state = useRef(new Map<string, Moving>()), invalidate = useThree((s) => s.invalidate);
+  const meshes = useRef<(THREE.InstancedMesh | null)[]>([null, null]), shown = useRef<string[][]>([[], []]), state = useRef(new Map<string, Moving>()), invalidate = useThree((s) => s.invalidate);
   const n = Math.max(things.length, 1);
-  const geometry = useMemo(() => { const g = shapeOf(kind).clone(); g.setAttribute("look", new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); return g; }, [kind, n]);
+  // Two shapes, near and far. Each frame shares the things between them and leaves out what is off the screen.
+  const geometries = useMemo(() => [shapeOf(kind), farShapeOf(kind)].map((shape) => { const g = shape.clone(); g.setAttribute("look", new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); return g; }), [kind, n]);
+  useEffect(() => () => geometries.forEach((g) => g.dispose()), [geometries]);
   const material = useMemo(objectMaterial, []);
   useEffect(() => { for (const [k, u] of Object.entries(material.uniforms)) u.value = palette[k as keyof Palette]; invalidate(); }, [material, palette, invalidate]);
-  useEffect(() => invalidate(), [things, model, flat, invalidate]);
-  const goal = (t: WThing): Moving => {
+  const goals = useMemo(() => things.map((t): Moving => {
     const b = model.layout.things.get(t.id)!, here = model.standIn(t.id), away = !model.inLevel(t.id);
     return { lean: flat ? 1 : 0, x: b.x + UNIT / 2, y: b.y, z: b.z + UNIT / 2, s: 1, fade: away ? (t.place === ROOT ? 0.45 : 0.82) : here === t.id ? 0 : level === ROOT ? 0.12 : 0.28 };
-  };
-  const m = useMemo(() => new THREE.Matrix4(), []), size = useMemo(() => new THREE.Vector3(), []);
-  useFrame((_, dt) => {
-    if (!mesh.current) return;
+  }), [things, model, flat, level]);
+  useEffect(() => invalidate(), [goals, invalidate]);
+  const tool = useMemo(() => ({ m: new THREE.Matrix4(), size: new THREE.Vector3(), view: new THREE.Matrix4(), frustum: new THREE.Frustum(), ball: new THREE.Sphere(new THREE.Vector3(), 1.8) }), []);
+  useFrame(({ camera, size }, dt) => {
+    const [near, far] = meshes.current;
+    if (!near || !far) return;
     let moving = false;
-    const k = reduced() ? 1 : 1 - Math.exp(-Math.min(dt, 0.05) * 9), look = geometry.attributes.look as THREE.InstancedBufferAttribute;
+    const { m, ball, frustum } = tool, k = reduced() ? 1 : 1 - Math.exp(-Math.min(dt, 0.05) * 9), px = (UNIT * size.height) / (2 * Math.tan((FOV * Math.PI) / 360));
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(tool.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const lists: string[][] = [[], []];
     things.forEach((t, i) => {
-      const g = goal(t);
+      const g = goals[i]!;
       let c = state.current.get(t.id);
       if (!c) state.current.set(t.id, (c = { ...g, s: t.change === "add" && !reduced() ? 0.01 : 1 }));
       for (const a of ["lean", "x", "y", "z", "s", "fade"] as const) { const d = g[a] - c[a]; if (Math.abs(d) > 0.002) { c[a] += d * k; moving = true; } else c[a] = g[a]; }
+      ball.center.set(c.x, c.y + 0.9, c.z);
+      if (!frustum.intersectsSphere(ball)) return;
+      const which = px / camera.position.distanceTo(ball.center) < SMALL ? 1 : 0, mesh = which ? far : near, at = lists[which]!.push(t.id) - 1;
       // Seen from above, things lean back to show their front: a roof says nothing.
-      mesh.current!.setMatrixAt(i, m.makeRotationX(-1.05 * c.lean).scale(size.setScalar(c.s)).setPosition(c.x, c.y + 0.9 * c.lean, c.z + HEIGHT[kind] * 0.42 * c.lean));
-      look.setXYZ(i, c.fade, t.change ? { add: 1, remove: 2, edit: 3 }[t.change] : 0, t.tone === "danger" ? 2 : t.tone ? 1 : 0);
+      mesh.setMatrixAt(at, m.makeRotationX(-1.05 * c.lean).scale(tool.size.setScalar(c.s)).setPosition(c.x, c.y + 0.9 * c.lean, c.z + HEIGHT[kind] * 0.42 * c.lean));
+      (mesh.geometry.attributes.look as THREE.InstancedBufferAttribute).setXYZ(at, c.fade, t.change ? { add: 1, remove: 2, edit: 3 }[t.change] : 0, t.tone === "danger" ? 2 : t.tone ? 1 : 0);
     });
-    mesh.current.count = things.length;
-    mesh.current.instanceMatrix.needsUpdate = look.needsUpdate = true;
-    if (moving) { mesh.current.computeBoundingSphere(); invalidate(); }
+    shown.current = lists;
+    [near, far].forEach((mesh, i) => { mesh.count = lists[i]!.length; mesh.visible = mesh.count > 0; mesh.boundingSphere = null; mesh.instanceMatrix.needsUpdate = mesh.geometry.attributes.look!.needsUpdate = true; });
+    if (moving) invalidate();
   });
-  const idOf = (i?: number) => (i === undefined ? undefined : things[i]?.id);
-  return (
-    <instancedMesh key={n} ref={mesh} args={[geometry, material, n]} frustumCulled={false}
-      onPointerMove={(e) => { e.stopPropagation(); const id = idOf(e.instanceId); onHover(id && (model.standIn(id) ?? id)); }} onPointerOut={() => onHover()}
-      onClick={(e) => {
-        const id = idOf(e.instanceId);
-        if (!id || e.delta > 5) return;
-        e.stopPropagation();
-        const on = model.standIn(id);
-        if (on && on !== id) onEnter(on); else onSelect(id);
-      }} />
-  );
+  return geometries.map((geometry, i) => {
+    const idOf = (at?: number) => (at === undefined ? undefined : shown.current[i]![at]);
+    return (
+      <instancedMesh key={`${i}:${n}`} ref={(o) => { meshes.current[i] = o; }} args={[geometry, material, n]} frustumCulled={false}
+        onPointerMove={(e) => { e.stopPropagation(); const id = idOf(e.instanceId); onHover(id && (model.standIn(id) ?? id)); }} onPointerOut={() => onHover()}
+        onClick={(e) => {
+          const id = idOf(e.instanceId);
+          if (!id || e.delta > 5) return;
+          e.stopPropagation();
+          const on = model.standIn(id);
+          if (on && on !== id) onEnter(on); else onSelect(id);
+        }} />
+    );
+  });
 }
 
 /* ---- Places ---- */
 
-function Plate({ place, model, level, palette, hot, fresh, onEnter, onEmpty, onHover }: { place: WPlace; model: Model; level: string; palette: Palette; hot: boolean; fresh: boolean; onEnter(id: string): void; onEmpty(): void; onHover(id?: string): void }) {
-  const b = model.layout.places.get(place.id)!, mesh = useRef<THREE.Mesh>(null), invalidate = useThree((s) => s.invalidate);
-  const geometry = useMemo(() => block(b.w, THICK, b.d, 0, 0, 0, 0.7, 0, 6), [b.w, b.d]);
+function Plates({ places, things, model, palette, hot, onEnter, onEmpty, onHover }: { places: WPlace[]; things: WThing[]; model: Model; palette: Palette; hot: string[]; onEnter(id: string): void; onEmpty(): void; onHover(id?: string): void }) {
+  const mesh = useRef<THREE.InstancedMesh>(null), state = useRef(new Map<string, { at: THREE.Vector3; fade: number }>()), invalidate = useThree((s) => s.invalidate), n = Math.max(places.length, 1);
+  const geometry = useMemo(() => {
+    const g = block(PLATE, THICK, PLATE, 0, 0, 0, 0.7, 0, 6);
+    g.setAttribute("size", new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute("look", new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4));
+    return g;
+  }, [n]);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  const material = useMemo(plateMaterial, []), at = useRef<THREE.Vector3>(undefined);
-  const on = model.standIn(place.id), here = model.inLevel(place.id) || model.chain.includes(place.id);
-  useEffect(() => {
-    const u = material.uniforms;
-    for (const k of ["bg", "side", "line", "ink", "agent"] as const) u[k]!.value = palette[k];
-    u.top!.value = [palette.plate0, palette.plate1, palette.plate2][b.depth % 3];
-    u.size!.value.set(b.w, b.d); u.hot!.value = hot ? 1 : 0; u.fresh!.value = fresh ? 1 : 0;
-    invalidate();
-  }, [material, palette, b, hot, fresh, invalidate]);
-  useEffect(() => invalidate(), [here, invalidate]);
+  const material = useMemo(plateMaterial, []), m = useMemo(() => new THREE.Matrix4(), []), to = useMemo(() => new THREE.Vector3(), []);
+  useEffect(() => { for (const [k, u] of Object.entries(material.uniforms)) u.value = palette[k as keyof Palette]; invalidate(); }, [material, palette, invalidate]);
+  /** Places where all there is does not exist yet. */
+  const fresh = useMemo(() => { const out = new Map<string, boolean>(); for (const t of things) out.set(t.place, (out.get(t.place) ?? true) && t.change === "add"); return out; }, [things]);
+  useEffect(() => invalidate(), [model, hot, fresh, invalidate]);
   useFrame((_, dt) => {
-    const k = reduced() ? 1 : 1 - Math.exp(-Math.min(dt, 0.05) * 9), u = material.uniforms.fade!, goal = here ? 0 : 0.72;
-    const to = new THREE.Vector3(b.x + b.w / 2, b.y, b.z + b.d / 2);
-    at.current ??= to.clone();
-    if (Math.abs(goal - u.value) > 0.004 || at.current.distanceTo(to) > 0.004) { u.value += (goal - u.value) * k; at.current.lerp(to, k); invalidate(); } else { u.value = goal; at.current.copy(to); }
-    mesh.current?.position.copy(at.current);
+    if (!mesh.current) return;
+    const k = reduced() ? 1 : 1 - Math.exp(-Math.min(dt, 0.05) * 9), size = geometry.attributes.size as THREE.InstancedBufferAttribute, look = geometry.attributes.look as THREE.InstancedBufferAttribute;
+    let moving = false;
+    places.forEach((p, i) => {
+      const b = model.layout.places.get(p.id)!, goal = model.inLevel(p.id) || model.chain.includes(p.id) ? 0 : 0.72;
+      to.set(b.x + b.w / 2, b.y, b.z + b.d / 2);
+      let c = state.current.get(p.id);
+      if (!c) state.current.set(p.id, (c = { at: to.clone(), fade: goal }));
+      if (Math.abs(goal - c.fade) > 0.004 || c.at.distanceTo(to) > 0.004) { c.fade += (goal - c.fade) * k; c.at.lerp(to, k); moving = true; } else { c.fade = goal; c.at.copy(to); }
+      mesh.current!.setMatrixAt(i, m.makeTranslation(c.at));
+      size.setXY(i, b.w, b.d); look.setXYZW(i, c.fade, hot.includes(p.id) ? 1 : 0, fresh.get(p.id) ? 1 : 0, b.depth % 3);
+    });
+    mesh.current.count = places.length;
+    mesh.current.instanceMatrix.needsUpdate = size.needsUpdate = look.needsUpdate = true;
+    if (moving) invalidate();
   });
+  /** The plates are stretched while drawn, so the pointer is tested against their boxes. */
+  const raycast = useCallback((ray: THREE.Raycaster, hits: THREE.Intersection[]) => {
+    const box = new THREE.Box3(), point = new THREE.Vector3();
+    if (mesh.current) places.forEach((p, i) => {
+      const b = model.layout.places.get(p.id)!;
+      box.min.set(b.x, b.y, b.z); box.max.set(b.x + b.w, b.y + THICK, b.z + b.d);
+      if (ray.ray.intersectBox(box, point)) hits.push({ distance: ray.ray.origin.distanceTo(point), point: point.clone(), object: mesh.current!, instanceId: i });
+    });
+  }, [places, model]);
   return (
-    <mesh ref={mesh} geometry={geometry} material={material}
-      onPointerMove={(e) => { e.stopPropagation(); onHover(on); }} onPointerOut={() => onHover()}
-      onClick={(e) => { if (e.delta > 5) return; e.stopPropagation(); if (on) onEnter(on); else if (!model.chain.includes(place.id)) onEnter(place.id); else onEmpty(); }} />
+    <instancedMesh key={n} ref={mesh} args={[geometry, material, n]} frustumCulled={false} raycast={raycast}
+      onPointerMove={(e) => { e.stopPropagation(); onHover(model.standIn(places[e.instanceId!]!.id)); }} onPointerOut={() => onHover()}
+      onClick={(e) => { if (e.delta > 5) return; e.stopPropagation(); const { id } = places[e.instanceId!]!, on = model.standIn(id); if (on) onEnter(on); else if (!model.chain.includes(id)) onEnter(id); else onEmpty(); }} />
   );
 }
 
@@ -182,12 +215,20 @@ function linksHere(links: WLink[], model: Model): Drawn[] {
   return [...out.values()];
 }
 
-function Link({ link, strong, weak, palette }: { link: Drawn; strong: boolean; weak: boolean; palette: Palette }) {
-  const g = useMemo(() => ribbon(route(link.a, link.b), link.y + (strong ? 0.01 : 0), strong || link.tone ? 0.12 : 0.085), [link, strong]);
-  useEffect(() => () => g.dispose(), [g]);
+function Links({ links, strong, weak, palette }: { links: Drawn[]; strong?: boolean; weak?: boolean; palette: Palette }) {
+  const g = useMemo(() => {
+    const all = links.map((l) => {
+      const one = ribbon(route(l.a, l.b), l.y + (strong ? 0.01 : 0), strong || l.tone ? 0.12 : 0.085);
+      return one.setAttribute("tone", new THREE.BufferAttribute(new Float32Array(one.attributes.position!.count).fill(l.tone === "agent" ? 1 : l.tone ? 2 : strong ? 3 : 0), 1));
+    });
+    const out = all.length ? mergeGeometries(all) : undefined;
+    all.forEach((x) => x.dispose());
+    return out;
+  }, [links, strong]);
+  useEffect(() => () => g?.dispose(), [g]);
   const material = useMemo(linkMaterial, []), u = material.uniforms, invalidate = useThree((s) => s.invalidate);
-  useEffect(() => { u.color!.value = link.tone ? palette[link.tone] : strong ? palette.ink : palette.link; u.bg!.value = palette.bg; u.fade!.value = weak ? 0.65 : 0; u.dashed!.value = link.tone === "agent" ? 1 : 0; invalidate(); }, [u, palette, strong, weak, link, invalidate]);
-  return <mesh geometry={g} material={material} raycast={() => null} renderOrder={2} />;
+  useEffect(() => { for (const k of ["bg", "link", "agent", "warn", "ink"] as const) u[k]!.value = palette[k]; u.fade!.value = weak ? 0.65 : 0; invalidate(); }, [u, palette, weak, g, invalidate]);
+  return g ? <mesh geometry={g} material={material} raycast={() => null} renderOrder={strong ? 3 : 2} /> : null;
 }
 
 /* ---- The camera ---- */
@@ -333,11 +374,12 @@ function Ring({ box, color, y = 0.03 }: { box?: Box; color: THREE.Color; y?: num
 /** Whether this computer can draw the world. Without it, offer the list. */
 export const canDraw = (() => { let known: boolean | undefined; return () => (known ??= (() => { try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return !!gl; } catch { return false; } })()); })();
 
+const NONE: string[] = [];
 export function World(props: WorldProps) {
   return canDraw() ? <Scene {...props} /> : <div className="world" style={{ display: "grid", placeItems: "center" }}><p>Cet ordinateur ne peut pas afficher le monde. La liste montre les mêmes éléments.</p></div>;
 }
 
-function Scene({ places, things, links, level, onLevel, selected, onSelect, flat = false, theme, inset = {}, placeLabel, note, pins = [], lit = [], eye }: WorldProps) {
+function Scene({ places, things, links, level, onLevel, selected, onSelect, flat = false, theme, inset = {}, placeLabel, note, pins = [], lit = NONE, eye }: WorldProps) {
   const model = useModel(places, things, links, level);
   const [hover, setHover] = useState<string>(), [palette, setPalette] = useState(readPalette), nodes = useRef(new Map<string, HTMLElement>());
   useLayoutEffect(() => setPalette(readPalette()), [theme]);
@@ -378,6 +420,8 @@ function Scene({ places, things, links, level, onLevel, selected, onSelect, flat
     return { key: `${k}>${id}`, from: out ? id : `exit:${k}`, to: out ? `exit:${k}` : id, a: out ? b : edge, b: out ? edge : b, y: e.at.y + THICK + 0.035, tone };
   }))], [links, model, exits]);
   const near = hover ?? selected, linked = useMemo(() => new Set(drawn.filter((l) => l.from === near || l.to === near).flatMap((l) => [l.from, l.to])), [drawn, near]);
+  const touched = useMemo(() => drawn.filter((l) => l.from === near || l.to === near), [drawn, near]);
+  const hot = useMemo(() => [...(hover ? [hover] : []), ...lit], [hover, lit]);
   const pinAt = (id: string) => model.standIn(id);
   const anchors = useMemo<Anchor[]>(() => {
     const out: Anchor[] = [], L = model.layout;
@@ -399,9 +443,9 @@ function Scene({ places, things, links, level, onLevel, selected, onSelect, flat
         <Camera model={model} level={level} onLevel={onLevel} flat={flat} eye={eye} tall={tall} inset={{ left: 0, right: 0, top: 0, bottom: 0, ...inset }} />
         <mesh rotation-x={-Math.PI / 2} position={[20, -0.02, 0]} material={material} raycast={() => null}><planeGeometry args={[6000, 6000]} /></mesh>
         <Shadows model={model} things={things} palette={palette} />
-        {places.map((p) => <Plate key={p.id} place={p} model={model} level={level} palette={palette} hot={hover === p.id || lit.includes(p.id)} fresh={!!things.length && things.some((t) => t.place === p.id) && things.filter((t) => t.place === p.id).every((t) => t.change === "add")}
-          onEnter={onLevel} onEmpty={() => onSelect(undefined)} onHover={setHover} />)}
-        {drawn.map((l) => <Link key={l.key} link={l} palette={palette} strong={!!near && (l.from === near || l.to === near)} weak={!!near && kinds.has(near) && l.from !== near && l.to !== near} />)}
+        <Plates places={places} things={things} model={model} palette={palette} hot={hot} onEnter={onLevel} onEmpty={() => onSelect(undefined)} onHover={setHover} />
+        <Links links={drawn} palette={palette} weak={!!near && kinds.has(near)} />
+        {!!touched.length && <Links links={touched} palette={palette} strong />}
         {byKind.map(([k, list]) => <Objects key={k} kind={k} things={list} model={model} level={level} flat={flat} palette={palette} onSelect={onSelect} onEnter={onLevel} onHover={setHover} />)}
         <Ring box={selected && hereThings.some((t) => t.id === selected) ? model.layout.things.get(selected) : undefined} color={palette.ink} />
         {lit.filter((id) => hereThings.some((t) => t.id === id)).map((id) => <Ring key={id} box={model.layout.things.get(id)} color={palette.agent} y={0.034} />)}

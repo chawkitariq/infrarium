@@ -136,7 +136,7 @@ import { World } from "./ds/world/World";
   <Facts rows={[["État", "Fonctionne"]]} />
 </Panel>`}</pre>
           <Facts rows={[["Emplacement", <span key="1" className="code">desktop/src/ds</span>], ["Couleurs et mesures", <span key="2" className="code">tokens.css</span>], ["Comportement au clavier", "Base UI 1.10.0, licence MIT"], ["Icônes", "Lucide 1.96.0, licence ISC"], ["Police", "Inter, licence OFL"]]} />
-          <Banner icon={TriangleAlert}>Base UI et Lucide sont deux ajouts recommandés. Ils entrent dans l’application seulement avec ton accord.</Banner>
+          <Banner icon={Check}>Base UI et Lucide ont été acceptés pour l’application le 26 décembre 2026.</Banner>
         </Part>
       </main>
       <Dialog open={dialog} onClose={() => setDialog(false)} title="Supprimer Web test ?" text="Il ne garde aucune donnée."><div className="row" style={{ justifyContent: "flex-end", marginTop: 20 }}><Button onClick={() => setDialog(false)}>Garder</Button><Button variant="danger" onClick={() => setDialog(false)}>Supprimer</Button></div></Dialog>

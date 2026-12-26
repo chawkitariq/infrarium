@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { arrangeWorld, type Box, type WLink, type WPlace, type WThing } from "./world/layout";
-import { SHAPES, shapeOf } from "./world/shapes";
+import { farShapeOf, SHAPES, shapeOf } from "./world/shapes";
 
 const places: WPlace[] = [{ id: "a", name: "A", parent: "" }, { id: "b", name: "B", parent: "a" }, { id: "c", name: "C", parent: "a" }, { id: "d", name: "D", parent: "" }];
 const things: WThing[] = Array.from({ length: 90 }, (_, i) => ({ id: `t${i}`, name: `T${i}`, kind: SHAPES[i % 7]!, place: ["b", "c", "d"][i % 3]! }));
@@ -23,6 +23,7 @@ describe("the world's layout", () => {
 });
 
 it("keeps every 3D object light", () => { for (const k of SHAPES) expect(shapeOf(k).attributes.position!.count / 3, k).toBeLessThan(3000); });
+it("has a very light shape of each for afar", () => { for (const k of SHAPES) expect(farShapeOf(k).attributes.position!.count / 3, k).toBeLessThan(200); });
 
 describe("text stays readable", () => {
   const css = readFileSync(new URL("./tokens.css", import.meta.url), "utf8");

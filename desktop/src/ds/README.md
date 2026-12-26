@@ -48,17 +48,17 @@ Things must be stable between renders (`useMemo`), or the layout is computed aga
 
 `npx vite build -c prototype/vite.config.ts` writes one self-contained `out/prototype/index.html`. With `PAGE=design` in the environment it writes `design.html`. The prototype's data is made up (`prototype/data.ts`).
 
-## Libraries, awaiting the owner's agreement for the app
+## Libraries, agreed by the owner on 2026-12-26
 
 | Library | Version | License | Why |
 |---|---|---|---|
 | Base UI (`@base-ui/react`) | 1.10.0 | MIT | Menus, lists, dialogs and focus done right, without any look of its own |
 | Lucide (`lucide-react`) | 1.96.0 | ISC | One even family of icons |
 
-They are development dependencies for now. No code was copied from another product.
+No code was copied from another product.
 
 ## Not verified
 
-- Speed on a real graphics card, on Windows above all. Here: at most about 80 draw calls with 3,000 things in 65 places, and no frame while nothing moves.
-- The app's content security policy. Some components set `style`, and Base UI can add a style element (its `CSPProvider` turns that off).
+- Speed on a real graphics card, on Windows above all. With software drawing, zooming into 3,000 things in 320 places: 10 draw calls, 233,000 triangles, about 230 ms a frame (530 ms before plates, links and far shapes were joined and simplified). 10,000 things: 10 draw calls, about 360 ms. Nothing is drawn at rest.
+- Every component under the app's content security policy. The prototype's pages passed in the real Electron app; still set Base UI's `CSPProvider` with `disableStyleElements`.
 - A screen reader.

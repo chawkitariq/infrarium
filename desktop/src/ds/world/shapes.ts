@@ -72,3 +72,26 @@ export function shapeOf(kind: ShapeKind) {
   if (!g) cache.set(kind, (g = mergeGeometries(make(kind))!));
   return g;
 }
+
+const far = new Map<ShapeKind, THREE.BufferGeometry>();
+/** The same outline in a few faces, for things too small on the screen to show more. */
+export function farShapeOf(kind: ShapeKind) {
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, part: number) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), part);
+  const can = (r: number, h: number, y: number, part: number) => paint(new THREE.CylinderGeometry(r, r, h, 10, 1).translate(0, y + h / 2, 0), part);
+  const simple = (): THREE.BufferGeometry[] => {
+    switch (kind) {
+      case "server": return [box(1.5, 0.16, 1.5, 0, 0, 0, DETAIL), box(1.5, 1.67, 1.5, 0, 0.16, 0, BODY), ...[0, 1, 2].map((i) => box(0.8, 0.12, 0.04, -0.2, 0.37 + i * 0.57, 0.75, DETAIL))];
+      case "database": return [can(0.86, 1.64, 0, BODY), can(0.875, 0.12, 0.49, DATA), can(0.875, 0.12, 1.06, DATA)];
+      case "storage": return [box(1.7, 1.34, 1.4, 0, 0, 0, BODY), ...[0, 1].map((i) => box(0.7, 0.15, 0.05, 0, 0.32 + i * 0.68, 0.7, DATA))];
+      case "balancer": return [box(1.8, 0.2, 1.8, 0, 0, 0, DETAIL), can(0.36, 0.55, 0.2, DATA), box(0.46, 0.72, 0.62, -0.62, 0.2, 0, BODY), ...[-0.62, 0, 0.62].map((z) => box(0.46, 0.72, 0.42, 0.62, 0.2, z, BODY))];
+      case "firewall": return [0, 1, 2].map((r) => box(1.9, 0.44, 0.6, 0, r * 0.45, 0, r === 1 ? DETAIL : BODY));
+      case "app": return [box(1.3, 0.12, 0.8, 0, 0, 0, DETAIL), box(1.8, 1.45, 0.24, 0, 0.16, 0, BODY), box(1.72, 0.2, 0.05, 0, 1.36, 0.12, DETAIL), box(0.62, 0.6, 0.03, -0.45, 0.42, 0.135, DATA)];
+      case "gateway": return [...[-0.64, 0.64].map((x) => box(0.42, 1.6, 0.6, x, 0, 0, BODY)), box(0.86, 0.38, 0.6, 0, 1.22, 0, BODY), box(0.84, 0.06, 1.7, 0, 0, 0, DETAIL)];
+      case "internet": return [paint(new THREE.SphereGeometry(0.88, 10, 6).translate(0, 1, 0), BODY), can(0.5, 0.12, 0, DETAIL), can(0.9, 0.06, 0.97, DETAIL)];
+      default: return [box(1.3, 1.1, 1.3, 0, 0, 0, BODY), box(1.34, 0.14, 1.34, 0, 0.46, 0, DETAIL)];
+    }
+  };
+  let g = far.get(kind);
+  if (!g) far.set(kind, (g = mergeGeometries(simple())!));
+  return g;
+}
