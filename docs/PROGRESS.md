@@ -8,7 +8,7 @@
 |---|---|
 | 0 Design | Approved 2026-12-26 |
 | 1 Import and view | Built and tested on Linux. Waiting for the owner to try it on Windows, run the performance test there, and approve |
-| 1b One world, read-only agents | Part 1 of 6 done: neutral base and nested places, in the engine, API and CLI. The app still opens one project at a time |
+| 1b One world, read-only agents | Parts 1 and 2 of 6 done: neutral base, nested places, and one world in the app with menu, search, filter and settings |
 | 2 Simulate and cost | Not started |
 | 3 Apply, revisions, destroy, rollback | Not started |
 | 4 MCP, CLI, autonomy, rules | Not started |
@@ -32,6 +32,21 @@
 | "Can the internet reach this server?" gives the right answer in both clouds | `engine/adapters/opentofu/dialect_test.go` |
 | An unreadable project hides nothing | `TestOneUnreadableProjectHidesNothing` |
 | Agents cannot confirm, move or forget | `TestAgentsSuggestAndHumansDecide` |
+
+## Milestone 1b, part 2
+
+- The app opens on one world, where it was left. Each level shows its places and what is right inside; a place opens with a double-click, a button or the search.
+- A menu with World and Settings. Agents and Changes appear when they work.
+- Search at every level, a filter by project or provider, "See it all", closer and farther, and the keyboard: `/`, `0`, `+`, `-`, Escape.
+- English and French. A test keeps the French complete for the engine's words. **Notes about unreadable code and messages from OpenTofu stay in English.**
+- A sign for each kind of thing, the same for every provider.
+- The place, view, filter and choice are kept between visits. The exact camera position is not.
+
+| Proof | Test |
+|---|---|
+| Things stay inside their places at every level, and links end at the edge | `desktop/src/nest.test.ts` |
+| Four places, going in and up, search, filter, language, forgetting a source, in the real app | `desktop/e2e/app.test.ts` |
+| Thousands of blocks with many places still take 2 draw calls | `npm run perf` |
 
 Not tested: a real Azure account, or a comparison with the real Azure provider. Azure subscriptions are found from the names Azure CLI saved.
 

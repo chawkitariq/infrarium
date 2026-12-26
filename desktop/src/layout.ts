@@ -1,26 +1,31 @@
 // One deterministic layout, shared by the 3D and the 2D view.
 // x goes from public to data, z goes through the availability zones.
 import type { components } from "./api";
+import { T } from "./text";
+import { word } from "./words";
 
 export type Scene = components["schemas"]["Scene"];
 export type Thing = components["schemas"]["Thing"];
 export type Link = components["schemas"]["Link"];
 
 export interface Rect { x: number; z: number; w: number; d: number }
-export interface Block extends Rect { thing: Thing; h: number }
-export interface Zone extends Rect { id: string; label: string; level: number; thing?: Thing }
+/** A block stands for a thing, or for a place that is closed, seen from afar. */
+export interface Block extends Rect { thing: Thing; h: number; base?: number; place?: Place; toward?: boolean }
+/** level is how deep the plate is; plate is how it looks, when it is not a network. */
+export interface Zone extends Rect { id: string; label: string; level: number; look?: number; thing?: Thing; place?: Place; plate?: "place" | "source" }
+export type Place = components["schemas"]["Place"];
 export interface Path { link: Link; from: [number, number]; to: [number, number] }
 export interface Layout { blocks: Block[]; zones: Zone[]; paths: Path[]; bounds: Rect }
 
-const SIZE = 2.2, GAP = 1.2, PAD = 1, TITLE = 1.1, LANE = SIZE + GAP;
+export const SIZE = 2.2, GAP = 1.2, PAD = 1, TITLE = 1.1, LANE = SIZE + GAP;
 const HEIGHT: Partial<Record<Thing["kind"], number>> = { database: 2.4, compute: 1.8, balancer: 1.1, storage: 1.3, gateway: 0.9 };
 const TIERS = ["public", "private", "isolated", "unknown"];
 const NO_ZONE = "";
 
-const byName = (a: Thing, b: Thing) => a.name.localeCompare(b.name, "en", { numeric: true }) || (a.id < b.id ? -1 : 1);
+export const byName = (a: Thing, b: Thing) => a.name.localeCompare(b.name, "en", { numeric: true }) || (a.id < b.id ? -1 : 1);
 
-function group<T>(list: T[], key: (x: T) => string) {
-  const out = new Map<string, T[]>();
+export function group<X>(list: X[], key: (x: X) => string) {
+  const out = new Map<string, X[]>();
   for (const x of list) {
     const k = key(x);
     const g = out.get(k);
@@ -33,7 +38,7 @@ function group<T>(list: T[], key: (x: T) => string) {
 /** Names people can tell apart: in AWS, many things share the project's name. */
 export function titles(things: Thing[]): Map<string, string> {
   const names = group(things, (t) => t.name), labels = group(things, (t) => t.label);
-  return new Map(things.map((t) => [t.id, names.get(t.name)!.length === 1 ? t.name : labels.get(t.label)!.length === 1 ? t.label : `${t.label} ${t.name}`]));
+  return new Map(things.map((t) => [t.id, names.get(t.name)!.length === 1 ? t.name : labels.get(t.label)!.length === 1 ? word(t.label) : `${word(t.label)} ${t.name}`]));
 }
 
 const columns = (n: number) => Math.max(1, Math.ceil(Math.sqrt(n)));
@@ -44,7 +49,7 @@ function grid(things: Thing[], x: number, z: number): Block[] {
   return things.map((thing, i) => block(thing, x + (i % c) * LANE, z + Math.floor(i / c) * LANE));
 }
 
-const block = (thing: Thing, x: number, z: number, d = SIZE): Block => ({ thing, x, z, w: SIZE, d, h: HEIGHT[thing.kind] ?? 1.4 });
+export const block = (thing: Thing, x: number, z: number, d = SIZE): Block => ({ thing, x, z, w: SIZE, d, h: HEIGHT[thing.kind] ?? 1.4 });
 
 export function arrange(scene: Pick<Scene, "things" | "links">): Layout {
   const blocks: Block[] = [];
@@ -99,7 +104,7 @@ export function arrange(scene: Pick<Scene, "things" | "links">): Layout {
     rows.forEach((row, i) => {
       rowZ.push(rz + TITLE);
       const d = rowDepth[i]! + TITLE + PAD;
-      zones.push({ id: `${net.id}/${row}`, label: row === NO_ZONE ? "Zone not known" : `Zone ${row}`, level: 1, x: x0 + PAD, z: rz, w: netWidth, d });
+      zones.push({ id: `${net.id}/${row}`, label: row === NO_ZONE ? T.unknownZone : T.zoneName(row), level: 1, x: x0 + PAD, z: rz, w: netWidth, d });
       let cx = inner;
       for (const tier of tiers) {
         const list = cell(tier, row);
@@ -135,7 +140,7 @@ export function arrange(scene: Pick<Scene, "things" | "links">): Layout {
       rz += span(Math.ceil(rest.length / columns(rest.length))) + GAP;
     }
     const d = Math.max(rz - z, 5);
-    zones.push({ id: net.id, label: `${net.label}: ${net.name}`, level: 0, thing: net, x: x0, z, w, d });
+    zones.push({ id: net.id, label: T.named(word(net.label), net.name), level: 0, thing: net, x: x0, z, w, d });
     right = Math.max(right, w);
     z += d + 2 * GAP;
   }
@@ -146,7 +151,7 @@ export function arrange(scene: Pick<Scene, "things" | "links">): Layout {
   const people = loose.filter((t) => t.id === "internet");
   const outside = loose.filter((t) => t.id !== "internet" && t.tier !== "unknown");
   const tall = Math.max(z - 2 * GAP, 0);
-  for (const [id, label, list] of [["lost", "Network not known", lost], ["outside", right ? "Outside the network" : "No network", outside]] as const) {
+  for (const [id, label, list] of [["lost", T.unknownNetwork, lost], ["outside", right ? T.outsideNetwork : T.noNetwork, outside]] as const) {
     if (!list.length) continue;
     const c = tall ? Math.max(columns(list.length) - 1, 1) : columns(list.length);
     const x = right ? right + 2 * GAP : 0, w = Math.max(span(c) + 2 * PAD, 6);
@@ -168,7 +173,7 @@ export function arrange(scene: Pick<Scene, "things" | "links">): Layout {
 }
 
 /** The shortest straight line between the edges of two rectangles. */
-function connect(a: Rect, b: Rect) {
+export function connect(a: Rect, b: Rect) {
   const axis = (a0: number, a1: number, b0: number, b1: number): [number, number] => {
     if (a1 < b0) return [a1, b0];
     if (b1 < a0) return [a0, b1];
@@ -180,7 +185,7 @@ function connect(a: Rect, b: Rect) {
   return { from: [fx, fz] as [number, number], to: [tx, tz] as [number, number] };
 }
 
-function around(list: Rect[]): Rect {
+export function around(list: Rect[]): Rect {
   if (!list.length) return { x: 0, z: 0, w: 10, d: 10 };
   const x = Math.min(...list.map((r) => r.x)), z = Math.min(...list.map((r) => r.z));
   return { x, z, w: Math.max(...list.map((r) => r.x + r.w)) - x, d: Math.max(...list.map((r) => r.z + r.d)) - z };

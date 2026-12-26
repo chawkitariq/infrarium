@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { mixed } from "./mixed";
 
 const root = join(import.meta.dirname, "..");
 const shots = join(root, "test-results");
@@ -39,11 +40,13 @@ const block = (name: string) => page.locator(".label.block", { hasText: name });
 test("imports the shop and shows the world the code describes", async () => {
   const before = contents(folder);
   await answer(folder, 0);
-  await expect(page.getByRole("heading", { name: "See your infrastructure as a world" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your world is empty" })).toBeVisible();
   await page.screenshot({ path: join(shots, "start.png") });
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("button", { name: "Choose a folder" }).click();
   await expect(page.getByText("33", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Import, read only" }).click();
+  await page.getByRole("button", { name: "Add, read only" }).click();
+  await expect(page.getByLabel("Details")).toContainText("33 resources in code");
   for (const name of ["Internet", "Web server 1", "Web server 2", "NAT gateway", "Load balancer", "Database", "shop-production-images"])
     await expect(block(name)).toBeVisible();
   await page.screenshot({ path: join(shots, "world-3d.png") });
@@ -58,14 +61,14 @@ test("the panel, the 2D view, the rules and the list agree", async () => {
   await expect(block("Web server 2")).toBeVisible();
   await page.screenshot({ path: join(shots, "world-2d.png") });
   await page.getByRole("button", { name: "3D" }).click();
-  await page.getByRole("button", { name: "Show who can reach what" }).click();
+  await page.getByRole("button", { name: "Who can reach what" }).click();
   await expect(page.locator(".label.port", { hasText: "5432" }).first()).toBeVisible();
   await page.screenshot({ path: join(shots, "access.png") });
   await page.getByRole("button", { name: "List" }).click();
   await expect(page.locator("tbody tr")).toHaveCount(33);
   await expect(page.locator("tr[aria-selected=true]")).toContainText("aws_instance.web[0]");
   await page.getByRole("button", { name: "3D" }).click();
-  await page.getByRole("button", { name: "Show who can reach what" }).click();
+  await page.getByRole("button", { name: "Who can reach what" }).click();
 });
 
 test("the keyboard stays on the name it chose", async () => {
@@ -84,7 +87,7 @@ test("a block can be picked in the picture itself", async () => {
     const label = (await block("Web server 2").boundingBox())!; // a selected label sits on its block
     await block("Internet").click();
     await expect(page.locator("aside h2").first()).toHaveText("Internet");
-    await page.mouse.click(label.x + label.width / 2, label.y + label.height + 2);
+    await page.mouse.click(label.x + label.width / 2, label.y + label.height + 12);
     await expect(page.locator("aside h2").first(), view).toHaveText("Web server 2");
   }
 });
@@ -121,21 +124,84 @@ test("trust needs the person, and comparing changes nothing", async () => {
   writeFileSync(join(project, "main.tf"), readFileSync(join(project, "main.tf"), "utf8").replace("one server", "two servers") + '\nresource "terraform_data" "new" {}\n');
   const before = contents(project);
 
-  await page.getByLabel("Project", { exact: true }).selectOption("");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await answer(project, 0);
   await page.getByRole("button", { name: "Choose a folder" }).click();
-  await page.getByRole("button", { name: "Import, read only" }).click();
+  await page.getByRole("button", { name: "Add, read only" }).click();
   const compare = page.getByRole("button", { name: "I trust this project, compare" });
   await compare.click();
   await expect(page.getByRole("alert")).toContainText("not trusted");
   await answer(project, 1);
   await compare.click();
-  await expect(page.locator(".key.create")).toContainText("1");
-  await expect(page.locator(".key.update")).toContainText("1");
-  await expect(page.locator(".key.present")).toContainText("1");
-  await expect(page.getByText(/^Compared/)).toBeVisible();
+  await expect(page.getByText(/^Compared with what exists,/)).toBeVisible();
+  await page.getByRole("button", { name: "List" }).click();
+  for (const state of ["does not exist yet", "differs from your code", "Exists as in your code"])
+    await expect(page.locator("tbody tr", { hasText: state })).toHaveCount(1);
+  await page.getByRole("button", { name: "3D" }).click();
   await page.screenshot({ path: join(shots, "compared.png") });
   expect(contents(project)).toEqual(before);
+});
+
+test("many places make one world, one level at a time", async () => {
+  await mixed(data);
+  await page.reload(); // it opens again where it was
+  const crumbs = page.getByLabel("Where you are");
+  for (const name of ["Cloud: AWS", "Cloud: Azure", "Site: Paris office", "Host: Rented servers"]) await expect(page.locator(".label.zone", { hasText: name })).toBeVisible();
+  await expect(block("Server room · 1")).toBeVisible();
+  await page.screenshot({ path: join(shots, "many-places.png") });
+
+  await page.locator(".label.zone", { hasText: "Site: Paris office" }).click();
+  await page.getByRole("button", { name: "Go inside" }).click();
+  await expect(crumbs).toContainText("Everything › Paris office");
+  await expect(block("File server")).toBeVisible();
+  await expect(block("To Rented servers")).toBeVisible();
+  await expect(block("Internet")).toBeHidden();
+  await page.screenshot({ path: join(shots, "one-place.png") });
+  await page.reload();
+  await expect(crumbs).toContainText("Paris office");
+
+  // Up again with the keyboard: first the choice, then the level.
+  await block("Firewall").click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("aside h2").first()).toHaveText("Paris office");
+  await page.keyboard.press("Escape");
+  await expect(crumbs).toHaveText("Everything");
+
+  // The search reaches every level.
+  await page.keyboard.press("/");
+  await page.keyboard.type("back-office-db");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("aside h2").first()).toHaveText("back-office-db");
+  await expect(crumbs).toContainText("Azure › francecentral");
+  await expect(block("back-office-db")).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Everything" }).first().click();
+
+  await page.getByLabel("Show").selectOption({ label: "Azure" });
+  await expect(page.locator(".label.zone", { hasText: "Cloud: AWS" })).toBeHidden();
+  await expect(page.locator(".label.zone", { hasText: "Cloud: Azure" })).toBeVisible();
+  await page.getByLabel("Show").selectOption({ index: 0 });
+});
+
+test("the view can always be found again", async () => {
+  const at = async () => (await block("Server room · 1").boundingBox())!;
+  const before = await at();
+  await page.getByRole("button", { name: "Closer" }).click();
+  await page.getByRole("button", { name: "Closer" }).click();
+  await page.getByRole("button", { name: "See it all" }).click();
+  await expect.poll(async () => Math.round((await at()).x)).toBe(Math.round(before.x));
+});
+
+test("settings change the language, and a source can be forgotten without touching it", async () => {
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByLabel("Language").selectOption("fr");
+  await expect(page.getByRole("heading", { name: "Réglages" })).toBeVisible();
+  await page.getByRole("button", { name: "Voir small-project / default" }).click();
+  await page.getByRole("button", { name: "Retirer d’Infrarium" }).click();
+  await page.getByRole("button", { name: "Retirer", exact: true }).click();
+  await expect(page.locator("details.source", { hasText: "small-project" })).toHaveCount(0);
+  await expect(page.locator(".label.zone", { hasText: "Site : Paris office" })).toBeVisible();
+  await page.getByRole("button", { name: "Réglages" }).click();
+  await page.getByLabel("Langue").selectOption("en");
 });
 
 test("nothing went wrong on the way", () => expect(errors).toEqual([]));

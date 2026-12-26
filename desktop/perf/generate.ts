@@ -1,5 +1,6 @@
 // A large made-up world. The seed is fixed, so every machine draws the same.
 import type { Link, Scene, Thing } from "../src/layout";
+import type { World } from "../src/nest";
 
 const KINDS = ["compute", "compute", "compute", "database", "storage", "gateway", "other"] as const;
 
@@ -34,4 +35,16 @@ export function generated(size: number): Pick<Scene, "things" | "links"> {
     if (a !== b) links.push({ from: `b${a}`, to: `b${b}`, kind: "routes_to", provenance: "simulated" });
   }
   return { things, links };
+}
+
+/** The same things in one level that also holds many places, as the app draws it. */
+export function generatedWorld(size: number, places = 100): World {
+  const { things, links } = generated(size);
+  const zero = { places: 0, things: 0, resources: 0, suggested: 0, unreadable: 0 };
+  return {
+    places: Array.from({ length: places }, (_, i) => ({ id: `p${i}`, name: `place-${i + 1}`, kind: "group" as const, origin: "hand" as const, suggested: false, summary: zero })),
+    things: things.map((t) => ({ ...t, origin: "code" as const, suggested: false })),
+    links: links.map((l) => ({ ...l, origin: "code" as const, suggested: false })),
+    sources: [], summary: zero, crossing: 0,
+  };
 }

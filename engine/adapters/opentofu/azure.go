@@ -45,7 +45,7 @@ var azure = &dialect{
 		"azurerm_virtual_network_gateway":           {"gateway", "Private connection (VPN)", "stateless", block_, nil},
 		"azurerm_dns_zone":                          {"network", "Domain name", "stateless", block_, nil},
 		"azurerm_key_vault":                         {"identity", "Secret store", "stateful", block_, nil},
-		"azurerm_resource_group":                    {"other", "Resource group", "unknown", block_, nil},
+		"azurerm_resource_group":                    {"other", "Resource group", "unknown", detail, nil},
 
 		"azurerm_network_interface":                                  {"network", "Network card", "stateless", detail, nil},
 		"azurerm_public_ip":                                          {"network", "Public address", "stateless", detail, nil},

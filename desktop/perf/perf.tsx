@@ -7,7 +7,8 @@ import { createRoot } from "react-dom/client";
 import * as THREE from "three";
 import { arrange } from "../src/layout";
 import { World } from "../src/World";
-import { generated } from "./generate";
+import { nest } from "../src/nest";
+import { generated, generatedWorld } from "./generate";
 
 interface PerfBridge { perfMemory(): Promise<number>; perfReport(r: object): Promise<string> }
 const bridge = window.infrarium as unknown as PerfBridge;
@@ -16,7 +17,7 @@ const SECONDS = short ? 4 : 30, IDLE = short ? 1 : 5;
 
 const RUNS = [
   { name: "S", size: 300, mode: "instanced" }, { name: "M", size: 3000, mode: "instanced" },
-  { name: "L", size: 10000, mode: "instanced" }, { name: "M", size: 3000, mode: "one mesh per block" },
+  { name: "L", size: 10000, mode: "instanced" }, { name: "M", size: 3000, mode: "instanced, many places" }, { name: "M", size: 3000, mode: "one mesh per block" },
 ] as const;
 
 const at = (list: number[], q: number) => +(list[Math.min(list.length - 1, Math.floor(list.length * q))] ?? 0).toFixed(1);
@@ -83,8 +84,8 @@ function Probe({ started, select, done }: { started: number; select(id: string):
 function Run({ run, done }: { run: (typeof RUNS)[number]; done(r: Result): void }) {
   const [started] = useState(() => performance.now());
   const [selected, setSelected] = useState<string>();
-  const layout = useMemo(() => arrange(generated(run.size)), [run]);
-  const naive = run.mode !== "instanced";
+  const layout = useMemo(() => (run.mode === "instanced, many places" ? nest(generatedWorld(run.size)) : arrange(generated(run.size))), [run]);
+  const naive = run.mode === "one mesh per block";
   const shown = useMemo(() => (naive ? { ...layout, blocks: [] } : layout), [layout, naive]);
   return (
     <World layout={shown} view="3d" access={false} selected={selected} onSelect={setSelected} flow>

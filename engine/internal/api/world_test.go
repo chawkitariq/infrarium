@@ -105,7 +105,7 @@ func TestOneWorldFromFourPlaces(t *testing.T) {
 	for _, c := range []struct {
 		x      string
 		things int
-	}{{paris.ID, 1}, {room.ID, 1}, {place(t, w, "Azure").ID, 3}, {office.ID + ":azurerm_subnet.app", 1}} {
+	}{{paris.ID, 1}, {room.ID, 1}, {place(t, w, "Azure").ID, 2}, {office.ID + ":azurerm_subnet.app", 1}} {
 		if part := r.world(c.x); part.Summary.Things != c.things {
 			t.Errorf("%s holds %d things, want %d", c.x, part.Summary.Things, c.things)
 		}

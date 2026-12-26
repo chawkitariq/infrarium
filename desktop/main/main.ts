@@ -24,7 +24,9 @@ const refuse = (status: number, message: string) => Response.json({ code: "app",
 const ID = "prj_[0-9a-f]{16}";
 // Everything the page may ask for. Trusting a project is not here: see "trust".
 const ROUTES = ["GET /status", "GET /discover", "POST /detect", "GET /projects", "POST /projects",
-  `GET /projects/${ID}/scene`, `POST /projects/${ID}/refresh`, `POST /projects/${ID}/compare`].map((r) => new RegExp(`^${r}$`));
+  `GET /projects/${ID}/scene`, `POST /projects/${ID}/refresh`, `POST /projects/${ID}/compare`,
+  // These change what Infrarium shows, and nothing real.
+  "GET /world", `DELETE /projects/${ID}`].map((r) => new RegExp(`^${r}$`));
 
 const ask = (method: string, path: string, body?: string) => fetch(`${engine!.url}/v1${path}`, {
   method,

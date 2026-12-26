@@ -302,13 +302,7 @@ func (b *builder) owners() {
 			}
 		}
 		if parentOf[a] == "" {
-			// No fixed owner: the visible thing that uses it, else what it uses.
-			for _, c := range append(slices.Clone(usedBy[a]), r.Uses...) {
-				if x := b.things[c]; x != nil && x.Prominence != detail {
-					parentOf[a] = c
-					break
-				}
-			}
+			parentOf[a] = b.nearest(a, usedBy)
 		}
 	}
 	for _, a := range b.order {
@@ -327,6 +321,33 @@ func (b *builder) owners() {
 			b.things[a].Prominence = block_
 		}
 	}
+}
+
+// nearest finds the visible thing that uses a, else what a uses, else the
+// closest one through other details. It never passes through what only groups
+// others, because that would tie strangers together.
+func (b *builder) nearest(a string, usedBy map[string][]string) string {
+	seen, ring := map[string]bool{a: true}, []string{a}
+	for range 4 {
+		var next []string
+		for _, x := range ring {
+			for _, c := range append(slices.Clone(usedBy[x]), b.byAddr[x].Uses...) {
+				t := b.things[c]
+				if t == nil || seen[c] {
+					continue
+				}
+				seen[c] = true
+				if t.Prominence != detail {
+					return c
+				}
+				if t.Kind != "other" {
+					next = append(next, c)
+				}
+			}
+		}
+		ring = next
+	}
+	return ""
 }
 
 func isFalse(v any) bool { x, ok := bare(v).(bool); return v == nil || (ok && !x) }
