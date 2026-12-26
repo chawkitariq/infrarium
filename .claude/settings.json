@@ -1,0 +1,34 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(~/.aws/**)",
+      "Read(~/.ssh/**)",
+      "Read(./**/*.tfstate)",
+      "Read(./**/*.tfstate.*)",
+      "Read(./.env)",
+      "Read(./**/.env)",
+      "Bash(tofu destroy *)",
+      "Bash(terraform destroy *)",
+      "Bash(tofu state push *)",
+      "Bash(terraform state push *)"
+    ],
+    "ask": [
+      "Bash(aws *)",
+      "Bash(tofu apply *)",
+      "Bash(terraform apply *)",
+      "Bash(tofu import *)",
+      "Bash(terraform import *)",
+      "Bash(tofu state rm *)",
+      "Bash(tofu state mv *)",
+      "Bash(terraform state rm *)",
+      "Bash(terraform state mv *)",
+      "Bash(tofu force-unlock *)",
+      "Bash(terraform force-unlock *)",
+      "Bash(ssh *)",
+      "Bash(scp *)",
+      "Bash(sftp *)",
+      "Bash(rsync *)",
+      "Bash(git push *)"
+    ]
+  }
+}

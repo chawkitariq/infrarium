@@ -1,0 +1,114 @@
+# Data model
+
+Status: **approved** 2026-12-26 (Milestone 0).
+
+## 1. Principles
+
+- The user's Git repository, state backend and cloud are the truth. The database is an index plus the platform's own records.
+- Three generic nouns: **things**, **links**, **events**. Provider words appear only as data, never as tables or core types.
+- Every displayed value carries its **provenance** and time.
+- Attributes are stored by **allow-list**. Anything else is dropped before it reaches the database.
+
+## 2. Core nouns
+
+### Thing
+
+| Field | Meaning |
+|---|---|
+| `id` | Stable identifier, derived from environment and source address. `moved` blocks add an alias, so history survives a rename. |
+| `environment_id`, `parent_id` | Where it lives, and its containing zone |
+| `kind` | Small generic vocabulary: `zone`, `compute`, `database`, `storage`, `network`, `gateway`, `balancer`, `policy`, `identity`, `person`, `agent`, `other` |
+| `provider`, `type`, `name`, `address` | For example `aws`, `aws_instance`, `web`, `module.app.aws_instance.web[0]` |
+| `data_class` | `stateless`, `stateful` or `unknown`. Unknown is handled as stateful. |
+| `lifecycle` | `planned`, `creating`, `present`, `changing`, `deleting`, `gone`, `unknown` |
+| `facts` | Allow-listed attributes, each `{value, provenance, observed_at, source}` |
+
+A pipeline stage, a cost item or a Kubernetes workload can be added later as new kinds, without changing the schema.
+
+### Link
+
+`from`, `to`, `kind`, `facts`. Kinds: `contains`, `depends_on`, `routes_to`, `allows`, `attached_to`, `backs_up`, `acts_on`.
+`allows` carries direction, protocol and ports; policy uses it to answer "can the internet reach this?".
+
+### Event
+
+Append-only: `seq`, `time`, `environment_id`, `subject`, `type`, `actor`, `change_id`, `payload`. Events feed the live scene, the timeline and replay. A client reconnects with its last `seq`. If that is too old, it reloads a snapshot.
+
+### Provenance
+
+`live` · `delayed` · `declared` · `planned` · `simulated` · `estimated`. When values are combined, the least certain wins. The API has no way to return a value without one.
+
+## 3. Platform records
+
+```
+project 1─* environment 1─* change 1─* plan
+                │              ├─* decision ── approval
+                │              ├─* operation 1─* step
+                │              └─0..1 revision
+                ├─* thing *─* link
+                ├─* event
+                ├─* incident
+                └─1 autonomy, budget, accepted rule-set
+```
+
+| Record | Key fields |
+|---|---|
+| **project** | Repository path, detected tool and version, trusted by (human, time) |
+| **environment** | Name, directory, workspace and var files, AWS **profile name** (read, and write if any), region, governing engine, mode |
+| **autonomy** | Level, budget, hard ceiling, boost level, scope and expiry, set by (human) |
+| **change** | Type (code, or operation with resource addresses), goal in words, requester, agent, base commit, head commit, idempotency key, status |
+| **plan** | Digest, tool version, state lineage and serial, redacted summary, cost estimate, expires at |
+| **decision** | Result, matched rows of the autonomy table, matched rules, explanation |
+| **approval** | Human, fingerprint approved, proof type (click, passphrase, typed name), time, expiry |
+| **backup** | Resource, method, reference, completed at, verified |
+| **operation** | Tool, argument list, pid, process start time, boot id, event file, lock id, status |
+| **step** | Resource address, action, started, completed, resulting id |
+| **revision** | Immutable. See below |
+| **incident** | Subject, evidence, status, linked changes |
+| **price** | Resource or type, amount, currency, unit, source (official, user, AI, unknown), link, date, confirmed by (human) |
+| **client** | Token hash, human or agent, external or built-in, role, last seen |
+| **ai_provider** | Provider, model, key *reference*, monthly limit, spending counted so far |
+| **agent_run** | Client, goal, provider and model, steps, tokens, estimated AI cost, linked changes, result |
+
+### Revision
+
+Git commit, plan digest and redacted summary, requester, agent, approval, backup references, result, estimated cost, start and end, previous revision, and a **state snapshot reference**.
+
+The snapshot reference is the backend's own version id, for example an S3 object version, with lineage and serial. The state is *not* copied, since it contains secrets. If the bucket has no versioning, the engine says so and recommends enabling it. It does not enable it by itself.
+
+A rollback is a **new** change whose code returns to an older commit. History is never rewritten, and old state is never pushed back.
+
+## 4. What is never stored
+
+- Cloud keys, SSH keys, passphrases or AI API keys. Only profile names, host aliases and, for an AI key, a reference to its place in the system store.
+- Raw state, raw plan JSON, variable values, user data scripts, tool environment variables.
+- Attributes marked sensitive by the tool or provider, or not on the allow-list.
+
+The saved plan needed for an apply may contain secrets. It lives in a private directory with owner-only access, uses OpenTofu plan encryption where the project has it configured, and is deleted when the operation closes.
+
+The local API token and the passphrase *verifier* are the platform's own, not cloud credentials. They sit in owner-only files.
+
+## 5. SQLite use
+
+WAL mode, foreign keys on, one writer goroutine, `synchronous=FULL` for the journal. Numbered forward-only migrations with a copy made first. A newer database is refused by an older binary with a clear message.
+
+Queries stay in one package behind an interface so PostgreSQL can be added for team runners. No other abstraction is built for it now.
+
+**Retention:** journal, audit and revisions are kept. Metrics and observation events are thinned after 30 days (configurable).
+
+## 6. Audit log
+
+Each entry contains the hash of the previous one. A chain alone does not stop someone who can rewrite the whole file, so the latest hash is also committed to a separate Git branch, `infrarium/audit`, after each revision, after each blocked action, and at least daily while active. It cannot go in the change's own commit, which exists before approval.
+
+The engine pushes that branch when a remote exists and the user allowed it at setup. Once pushed, altering earlier entries becomes detectable. Without a push, the UI warns that the log is only locally verifiable. Entries newer than the last push remain weaker, and the UI states the last anchored point.
+
+## 7. After a computer reset
+
+| Rebuilt from | What |
+|---|---|
+| Git | Code, revisions' commits, rules text, views |
+| State backend and cloud | Current things and links |
+| Export file (`infrarium backup`) | Journal, audit, approvals, revision details |
+| **Must be set again by a human** | Autonomy, budgets, acceptance of rules, trust in the project |
+
+The last row is deliberate: a restored machine starts **read-only** and does not inherit authority from a file.

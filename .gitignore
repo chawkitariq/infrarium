@@ -1,0 +1,11 @@
+node_modules/
+dist/
+out/
+/bin/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+.env
+test-results/
+playwright-report/

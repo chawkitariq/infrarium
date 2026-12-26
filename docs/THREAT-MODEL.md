@@ -1,0 +1,134 @@
+# Threat model
+
+Status: **approved** 2026-12-26 (Milestone 0). To be revisited at every milestone that adds an entry point.
+
+## 1. What we protect
+
+| Asset | Worst case |
+|---|---|
+| Cloud and server privileges | Attacker or runaway agent controls the account |
+| User data in databases and disks | Permanent loss |
+| Human authority (levels, approvals, rules) | An agent approves its own request |
+| State and plans | Secrets leak |
+| AI API key | Someone else spends on the user's account |
+| Audit log and journal | Actions become deniable, recovery goes wrong |
+| Money | Uncontrolled spending |
+
+## 2. Who might cause harm
+
+1. **An honest agent making mistakes.** The most likely case.
+2. **An agent manipulated** by text it reads: a log line, a tag, a README, a web page.
+3. **A malicious project or module** the user imports.
+4. **A web page** open in the user's browser that targets the local API.
+5. **Another program** running as the same OS user.
+6. **A stolen laptop or a compromised runner.**
+
+Out of scope: a hostile OS administrator, a compromised cloud provider, physical attacks on a running machine.
+
+## 3. Trust boundaries
+
+```
+[untrusted text] → agent → | MCP, CLI | → ENGINE → | process | → tofu + providers → | cloud API |
+[web pages] ──────────────→ | loopback |                 ↑ runs code from the project
+generated views → | sandboxed frame | → UI → | API | → ENGINE
+```
+
+## 4. Threats and answers
+
+### A. Human authority
+
+| # | Threat | Answer | What remains |
+|---|---|---|---|
+| A1 | Agent uses its terminal to call `aws` or `tofu` directly | Protected mode: the privileged profile belongs to another OS account or the runner | **Simple mode: not prevented.** The UI says "advisory" permanently |
+| A2 | Agent imitates the human to approve or raise its level | Separate human and agent tokens; human-only operations missing from MCP; protected mode requires a passphrase the engine verifies | Simple mode: an agent with a terminal can read the human token. A keylogger under the same account also defeats a passphrase. A runner with approvals from another device is the strongest option |
+| A3 | Agent answers an approval sent through MCP | Approvals never use MCP | |
+| A4 | Approval reused for different content | Approval bound to a fingerprint, single use, expires | |
+| A5 | Agent edits the rules file | Engine enforces the accepted hash only | |
+| A6 | Approval fatigue or a misleading summary | The engine, not the agent, writes the approval text. Destructive parts come first. The agent's reason is shown separately, labeled as the agent's words | Human attention |
+| A7 | Agent splits a forbidden change into harmless pieces | Rules and budget are evaluated on the **resulting** graph and total, not only the difference | Rules nobody wrote |
+
+### B. Code that runs during planning
+
+This is the least obvious risk, and the hardest part of protected mode. Infrastructure code is a program: the `external` data source and any provider execute during `plan`, and provisioners during `apply`. In protected mode, an agent that can write code could make the *engine* run its commands with privileged credentials.
+
+| # | Threat | Answer |
+|---|---|---|
+| B1 | Hostile project imported | Static parsing until a human trusts the project |
+| B2 | Agent adds an `external` data source, provisioner, or unknown provider | Protected mode checks the code before `init`. Only allow-listed providers with locked checksums. `external`, provisioners and unpinned remote modules need human acceptance |
+| B3 | Plan-time code uses write rights | `plan` runs as a **separate low-privilege process** that can see only the exported code and the *plan* credentials. A different profile name in the same account would not be isolation |
+| B7 | Ordinary functions such as `file()` read the engine's own files | The isolated process cannot see them; paths outside the export are refused |
+| B8 | Code names another profile, role, endpoint or state backend | These settings are controlled by the engine. Changing them is human-only, and a hard-coded profile is reported at import |
+| B9 | An allowed provider has data sources with effects, such as invoking a function | Data sources are allow-listed too, not just providers |
+| B10 | **Git runs commands**: hooks, filters or merge drivers in a repository the agent can write | The engine uses its own clone with fixed configuration, with hooks and filters off, and treats the agent's commits as untrusted input |
+| B4 | Secrets inherited through the environment | Tools start with a minimal, explicit environment |
+| B5 | Code changed between check and use | Checks and execution use the same exported commit |
+| B6 | Data exfiltrated by a permitted provider | Allow-list limits it. Network restriction on the runner is a later improvement |
+
+The check in B2 is a filter on a complex language, so it must **fail closed**: anything the parser does not understand is refused in protected mode. Every row above becomes a hostile test case in Milestone 4. The isolation method differs by system and is unproven, above all on Windows: **if it cannot be made solid there, local protected mode will not be offered on that system, and the runner will be the answer.** Simple mode has none of these protections.
+
+### C. Local interface
+
+| # | Threat | Answer |
+|---|---|---|
+| C1 | Web page calls the local API, including by DNS rebinding | Loopback only, token on every request, strict `Host` and `Origin` checks, no permissive CORS, WebSocket authenticated before any data |
+| C2 | Script injection through a resource name or log line | Text rendered as text, strict content security policy, no HTML from data |
+| C3 | Compromised interface reaches the system | Electron sandbox, context isolation, tiny IPC surface with sender validation |
+| C4 | Generated view steals data or acts | Opaque-origin sandboxed frame, no network, redacted data, actions need a human click |
+| C5 | Token read by another program | Owner-only file, rotated. Same limit as A2 |
+
+### D. Data and secrets
+
+| # | Threat | Answer |
+|---|---|---|
+| D1 | Secrets reach prompts, logs or the database | Allow-list of attributes, redaction in one place before any output, seeded-secret tests |
+| D2 | Secrets in tool error messages | Tool output is scanned and shortened. Raw output stays in an owner-only file and is deleted with the operation |
+| D3 | State readable in the bucket | Detect missing encryption, versioning or public access, then recommend. OpenTofu state encryption is supported if configured. **Losing its key makes state unrecoverable**, so we never enable it silently |
+| D5 | AI API key leaks | Kept in the system's credential store, read only by the agent process, excluded from logs, prompts, exports and child processes. Seeded-key test. Same-user programs remain a limit in simple mode; use a dedicated, capped key |
+| D6 | Infrastructure details reach an AI provider | Redaction first, clear notice before first use, provider chosen by the user. External agents send data under their own settings, which we do not control |
+| D4 | Stolen laptop | No cloud keys stored by us; full-disk encryption recommended |
+
+### E. Manipulated agents
+
+Text from the infrastructure (tags, logs, names, SSH output) is wrapped and labeled as data in MCP results. That reduces risk but does not remove it. **The real protection is that a manipulated agent still meets the same policy engine.**
+
+Built-in agents have no terminal, no file access outside the change they are drafting, and no web access in v1. That removes the direct bypass of A1 for them, even in simple mode. They can still write infrastructure code, so part B applies fully.
+
+### F. Integrity and availability
+
+| # | Threat | Answer |
+|---|---|---|
+| F1 | Two writers | Queue, backend lock, fingerprint check |
+| F2 | Crash creates orphans or duplicates | Journal and reconcile; see [Architecture, section 3](ARCHITECTURE.md#crash-recovery) |
+| F3 | Repair loop: Fixer replaces a server forever | Limit per resource and period, then open an incident and ask |
+| F8 | Agent loop consumes the AI budget | Monthly AI limit, step limit per task, stop button covers built-in agents |
+| F4 | Spending through many small additions | Budget on the environment total; unknown price means ask |
+| F9 | Agent invents or misreads a price to fit the budget | Source, link and date required; labeled unverified; never within budget until a human confirms |
+| F5 | Audit altered | Hash chain anchored in Git, when pushed |
+| F6 | Runner compromised | Role limited to the environment, no inbound port beyond SSH, approvals for destructive actions still need the passphrase. Deny rules on the cloud side are recommended as an independent limit |
+| F7 | Malicious dependency or tool | Lock files, checksum verification, minimal dependencies, signed releases (Milestone 6) |
+
+## 5. Least privilege on AWS
+
+The project will document three IAM policies, generated for the services in use:
+
+| Role | Rights |
+|---|---|
+| **observe** | Read-only, no secrets, no bucket contents. Given to agents at most |
+| **plan** | observe, plus reading the state object, writing only the lock object, and reading what refresh needs |
+| **operate** | Changes, for `apply` only |
+
+State often contains secrets, so code running with *plan* can see them. That is why planning is isolated. A permissions boundary on the operate role is recommended so that it cannot raise its own rights. The user creates these; the platform does not.
+
+## 6. Development safety
+
+- No real cloud credentials in any development or CI environment.
+- `.claude/settings.json` denies or asks before cloud and destructive commands. These rules match command text and **can be bypassed**, for example by a wrapper script. They are a reminder, not a barrier.
+- On macOS, Linux and WSL2, turning on Claude Code's sandbox in your user settings also hides `~/.aws` and `~/.ssh` from shell commands.
+
+## 7. Accepted limits to state in the product
+
+1. Simple mode is advisory.
+2. A rehearsal proves neither IAM nor security.
+3. A deterministic check catches known mistakes, not every mistake.
+4. Rollback does not bring back deleted data.
+5. Protected mode on a single computer is weaker than a runner.

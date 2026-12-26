@@ -1,0 +1,66 @@
+# Architecture decisions
+
+`Decided` comes from the brief. `Accepted` was approved with Milestone 0 on 2026-12-26. `Open` needs an explicit answer.
+
+| # | Decision | Status |
+|---|---|---|
+| D-01 | Go engine, Electron, React Three Fiber, OpenAPI, SQLite | Decided |
+| D-02 | One binary: engine, runner, CLI and MCP server | Accepted |
+| D-03 | `tofu` runs detached and reports to a file; a plan interrupted by a crash is never reused | Accepted |
+| D-04 | The engine works in its own clone; an `applied` reference per environment marks what is deployed; merging into main is offered, not forced | Accepted |
+| D-05 | Approvals never go through MCP | Accepted |
+| D-06 | Two ways to use agents: external through MCP or CLI, and built-in with the user's AI API key | Decided by the owner, 2026-12-26 |
+| D-07 | Prices from official sources, then the user, then AI research labeled unverified, else "unknown"; Infracost optional | Decided by the owner, 2026-12-26 |
+| D-08 | AWS Emulator is optional, with telemetry off | Accepted |
+| D-09 | Static import first; running the project's code needs a human's trust | Accepted |
+| D-10 | Runner reached through SSH, with no new open port | Accepted |
+| D-11 | IAM changes follow the "network or security rules" row | Accepted |
+| D-12 | Unknown price, type or effect means ask; in Full access, only if data or the ceiling is at stake | Accepted |
+| D-13 | Neutral shapes; official icons only from the user's own download | Accepted |
+| D-14 | Use the tool (OpenTofu or Terraform) the project already uses | Accepted |
+| D-15 | Project license | Open, not blocking until publication |
+| D-16 | On a runner or in protected mode, the user places credentials in the engine's own OS account with standard tools; Infrarium stores only names | Accepted |
+| D-17 | An imported environment is read-only until a human enables changes, then Automatic with a budget | Accepted |
+| D-18 | Protected mode is recommended at setup, simple mode is always labeled advisory; local protected mode is dropped on any system where isolation cannot be proven | Accepted |
+| D-19 | No backup method means a human is asked, even in Full access | Accepted |
+| D-21 | The AI API key stays in the operating system's credential store, or is supplied by the service manager on a runner; Infrarium keeps only a reference | Accepted |
+| D-22 | Built-in agents get only Infrarium's tools, with no terminal, and have a separate AI spending limit | Accepted |
+| D-20 | The engine's own cloud identity can only be changed by a human, even in Full access | Accepted |
+| D-23 | Every proposed change is played in the 3D world beside its text | Decided by the owner, 2026-12-26 |
+| D-24 | Prepare for teams: a named person on every action, permissions per person | Open |
+| D-25 | How the desktop first gets its token from a runner | Open, needed by Milestone 5 |
+
+D-12, D-19 and D-20 are slightly **stricter than the brief's table** in Full access. Approving the documents accepts that.
+
+## D-03 Detached tool runs
+
+**Why.** In my test, killing OpenTofu during an apply made it forget a resource it had just created, and the old plan was then accepted again. **Consequence.** The engine must supervise by file and process identity instead of a pipe, which needs separate work on Windows. **Alternative refused.** Running the tool as an ordinary child process is simpler, but turns an engine crash into orphaned resources.
+
+## D-06 Who runs the AI?
+
+**Decided by the owner on 2026-12-26: both.** External agents use the platform through MCP or CLI, and the platform can also run its own agents with the user's AI API key. This widens an earlier choice the same day, "your own agent program" only.
+
+**How it is built.** Built-in agents run in a separate process, never in the engine. They have the same tools and limits as external ones. The engine keeps working without any AI.
+
+**Cost of this choice.** We maintain an agent loop and provider adapters, users pay their provider directly, and one kind of secret now needs a safe place (D-21).
+
+**Order.** External agents in Milestone 4, built-in agents in Milestone 5. The rules must first be proven against agents we do not control, and unattended repair in Milestone 5 is where built-in agents matter most.
+
+## D-07 Where do prices come from?
+
+**Decided by the owner on 2026-12-26.** Cost simulation is always offered, using the first source available:
+
+1. Official prices: public price list or API, or Infracost if the user has it.
+2. The user's own price.
+3. A price researched by an AI agent, labeled "AI estimate, not verified".
+4. "Price unknown", with the total marked incomplete.
+
+**Why.** Hiding costs for users without AWS or Infracost would lose a core feature, but an invented number is worse than none. The AI finds prices; Infrarium's code calculates. An unconfirmed AI price never counts as within budget.
+
+**Built-in source for AWS.** AWS's public price files, with no account needed. We maintain the mapping for about 12 resource types: servers, disks, load balancers, NAT gateways, databases, public addresses, storage and data transfer. Infracost covers more but requires signing in, so it is optional.
+
+**Order.** Sources 1, 2 and 4 in Milestone 2; source 3 with the built-in agents in Milestone 5.
+
+## D-11 IAM
+
+The brief's autonomy table does not mention IAM. A role change can grant more than any firewall rule, so it follows the same row: reducing rights is automatic, extending them asks.
