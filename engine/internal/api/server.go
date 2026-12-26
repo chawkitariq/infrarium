@@ -36,7 +36,15 @@ const AppOrigin = "app://infrarium"
 type Server struct {
 	Store   *store.Store
 	WorkDir string
+	// AgentKeys is the folder that gets one short-lived key for each agent, and
+	// Command starts the program that reads it. An MCP client is only told an id.
+	AgentKeys string
+	Command   []string
+
+	access  sync.RWMutex // guards the three below
 	callers map[[32]byte]policy.Caller
+	seen    map[string]time.Time // the last call of each agent that was kept
+	shown   Shown
 
 	mu   sync.Mutex
 	busy map[string]bool // projects being compared
@@ -45,18 +53,22 @@ type Server struct {
 }
 
 func NewServer(s *store.Store, workDir string) *Server {
-	return &Server{Store: s, WorkDir: workDir, callers: map[[32]byte]policy.Caller{}, busy: map[string]bool{}}
+	return &Server{Store: s, WorkDir: workDir, callers: map[[32]byte]policy.Caller{}, seen: map[string]time.Time{}, shown: Shown{Ids: []string{}}, busy: map[string]bool{}}
 }
 
 // Issue creates a token for a caller. Only its hash is kept.
 func (s *Server) Issue(c policy.Caller) string {
 	t := rand.Text()
+	s.access.Lock()
+	defer s.access.Unlock()
 	s.callers[sha256.Sum256([]byte(t))] = c
 	return t
 }
 
 func (s *Server) caller(token string) (policy.Caller, bool) {
 	h := sha256.Sum256([]byte(token))
+	s.access.RLock()
+	defer s.access.RUnlock()
 	for k, c := range s.callers {
 		if subtle.ConstantTimeCompare(k[:], h[:]) == 1 {
 			return c, true
@@ -110,7 +122,7 @@ func (s *Server) Handler(addr string) http.Handler {
 			op := strings.ToLower(operation[:1]) + operation[1:]
 			if reason := policy.Allow(who(ctx), op); reason != "" {
 				c := who(ctx)
-				_ = s.Store.Record(store.Event{Type: "refused." + op, Actor: c.Actor, Person: c.Person})
+				_ = s.Store.Record(store.Event{Type: "refused." + op, Actor: c.Actor, Person: c.Person, Agent: c.Agent})
 				return nil, problem{403, "refused", reason}
 			}
 			return next(ctx, w, r, req)
@@ -150,6 +162,7 @@ func (s *Server) Handler(addr string) http.Handler {
 			writeProblem(w, problem{401, "no_token", "A valid token is required."})
 			return
 		}
+		s.noteCall(c)
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 		w.Header().Set("Cache-Control", "no-store")
 		outer.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), callerKey{}, c)))
@@ -158,7 +171,7 @@ func (s *Server) Handler(addr string) http.Handler {
 
 func (s *Server) record(ctx context.Context, typ, project string) error {
 	c := who(ctx)
-	return s.Store.Record(store.Event{Type: typ, ProjectID: project, Actor: c.Actor, Person: c.Person})
+	return s.Store.Record(store.Event{Type: typ, ProjectID: project, Actor: c.Actor, Person: c.Person, Agent: c.Agent})
 }
 
 func (s *Server) GetStatus(ctx context.Context, _ GetStatusRequestObject) (GetStatusResponseObject, error) {
@@ -471,12 +484,18 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	signal, stop := s.Store.Watch()
 	defer stop()
 	for {
+		if !s.stillAllowed(who(ctx)) {
+			return
+		}
 		list, err := s.Store.Events(ctx, after)
 		if err != nil {
 			return
 		}
 		for _, e := range list {
 			m := Event{Seq: e.Seq, Time: e.Time, Type: e.Type, Actor: EventActor(e.Actor), Person: &e.Person}
+			if e.Agent != "" {
+				m.Agent = &e.Agent
+			}
 			if e.ProjectID != "" {
 				m.ProjectID = &e.ProjectID
 			}

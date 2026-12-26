@@ -59,6 +59,7 @@ type Event struct {
 	Type      string
 	Actor     string // human, agent or engine
 	Person    string
+	Agent     string // which one, when it has its own access
 }
 
 type Person struct {
@@ -95,6 +96,14 @@ CREATE TABLE item (
   from_id TEXT NOT NULL, to_id TEXT NOT NULL, host TEXT NOT NULL DEFAULT '',
   facts TEXT NOT NULL DEFAULT '[]', asked_at INTEGER NOT NULL DEFAULT 0, problem TEXT NOT NULL DEFAULT '',
   added_by TEXT NOT NULL REFERENCES person(id), confirmed_by TEXT REFERENCES person(id), added_at INTEGER NOT NULL);
+CREATE TABLE agent (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, program TEXT NOT NULL, places TEXT NOT NULL,
+  added_by TEXT NOT NULL REFERENCES person(id), added_at INTEGER NOT NULL,
+  seen_at INTEGER NOT NULL DEFAULT 0, removed_at INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE request (
+  id TEXT PRIMARY KEY, agent TEXT NOT NULL, person_id TEXT NOT NULL REFERENCES person(id), text TEXT NOT NULL, about TEXT NOT NULL,
+  asked_at INTEGER NOT NULL, answer TEXT NOT NULL DEFAULT '', answered_by TEXT REFERENCES person(id), answered_at INTEGER NOT NULL DEFAULT 0);
+ALTER TABLE event ADD COLUMN agent TEXT NOT NULL DEFAULT '';
 `}
 
 func Open(dir string) (*Store, error) {
@@ -352,6 +361,10 @@ func (s *Store) Renamed(ids map[string]string) error {
 	}
 	defer tx.Rollback()
 	for old, now := range ids {
+		// An agent keeps seeing the same place, and no other.
+		if _, err := tx.Exec(`UPDATE agent SET places = replace(places, json_quote(?), json_quote(?))`, old, now); err != nil {
+			return err
+		}
 		for _, column := range []string{"parent", "from_id", "to_id"} {
 			if _, err := tx.Exec("UPDATE item SET "+column+" = ? WHERE "+column+" = ?", now, old); err != nil {
 				return err
@@ -393,8 +406,8 @@ func (s *Store) Record(e Event) error {
 	if e.Person == "" || e.Actor == "" {
 		return errors.New("an event must name who acted")
 	}
-	_, err := s.db.Exec("INSERT INTO event (time, project_id, type, actor, person_id) VALUES (?, nullif(?, ''), ?, ?, ?)",
-		time.Now().UnixMilli(), e.ProjectID, e.Type, e.Actor, e.Person)
+	_, err := s.db.Exec("INSERT INTO event (time, project_id, type, actor, person_id, agent) VALUES (?, nullif(?, ''), ?, ?, ?, ?)",
+		time.Now().UnixMilli(), e.ProjectID, e.Type, e.Actor, e.Person, e.Agent)
 	if err != nil {
 		return err
 	}
@@ -410,7 +423,7 @@ func (s *Store) Record(e Event) error {
 }
 
 func (s *Store) Events(ctx context.Context, after int64) ([]Event, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT seq, time, coalesce(project_id, ''), type, actor, person_id FROM event WHERE seq > ? ORDER BY seq LIMIT 500", after)
+	rows, err := s.db.QueryContext(ctx, "SELECT seq, time, coalesce(project_id, ''), type, actor, person_id, agent FROM event WHERE seq > ? ORDER BY seq LIMIT 500", after)
 	if err != nil {
 		return nil, err
 	}
@@ -419,7 +432,7 @@ func (s *Store) Events(ctx context.Context, after int64) ([]Event, error) {
 	for rows.Next() {
 		var e Event
 		var t int64
-		if err := rows.Scan(&e.Seq, &t, &e.ProjectID, &e.Type, &e.Actor, &e.Person); err != nil {
+		if err := rows.Scan(&e.Seq, &t, &e.ProjectID, &e.Type, &e.Actor, &e.Person, &e.Agent); err != nil {
 			return nil, err
 		}
 		e.Time = time.UnixMilli(t).UTC()

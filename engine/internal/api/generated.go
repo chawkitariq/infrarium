@@ -17,6 +17,30 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for AccessResult.
+const (
+	AccessResultDirect    AccessResult = "direct"
+	AccessResultNoneFound AccessResult = "none_found"
+	AccessResultThrough   AccessResult = "through"
+	AccessResultUnknown   AccessResult = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the AccessResult enum.
+func (e AccessResult) Valid() bool {
+	switch e {
+	case AccessResultDirect:
+		return true
+	case AccessResultNoneFound:
+		return true
+	case AccessResultThrough:
+		return true
+	case AccessResultUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DetectionTool.
 const (
 	DetectionToolOpentofu  DetectionTool = "opentofu"
@@ -632,6 +656,59 @@ func (e WorldThingTier) Valid() bool {
 	}
 }
 
+// Access defines model for Access.
+type Access struct {
+	// Direct Everything that can reach the target directly
+	Direct []WorldLink `json:"direct"`
+	From   string      `json:"from"`
+
+	// Notes What the reading could not work out
+	Notes []string `json:"notes"`
+
+	// Result direct: a rule allows it. through: only by passing through other things. none_found: nothing in the code allows it. unknown: the code does not say enough
+	Result AccessResult `json:"result"`
+
+	// Steps The shortest way, in order
+	Steps []WorldLink `json:"steps"`
+	To    string      `json:"to"`
+}
+
+// AccessResult direct: a rule allows it. through: only by passing through other things. none_found: nothing in the code allows it. unknown: the code does not say enough
+type AccessResult string
+
+// Agent defines model for Agent.
+type Agent struct {
+	AddedAt time.Time `json:"addedAt"`
+
+	// Args Its arguments. They hold no secret
+	Args []string `json:"args"`
+
+	// Command The program that an MCP client starts
+	Command string `json:"command"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+
+	// Places Empty for everything
+	Places  []string `json:"places"`
+	Program string   `json:"program"`
+
+	// SeenAt Its last call. Missing until it really connects
+	SeenAt *time.Time `json:"seenAt,omitempty"`
+}
+
+// AgentChange defines model for AgentChange.
+type AgentChange struct {
+	Name *string `json:"name,omitempty"`
+
+	// Places Empty for everything
+	Places *[]string `json:"places,omitempty"`
+}
+
+// Answer defines model for Answer.
+type Answer struct {
+	Text string `json:"text"`
+}
+
 // Connection A sign-in the user already has, by name only
 type Connection struct {
 	Name     string `json:"name"`
@@ -676,6 +753,9 @@ type Environment struct {
 // Event defines model for Event.
 type Event struct {
 	Actor EventActor `json:"actor"`
+
+	// Agent The agent that acted
+	Agent *string `json:"agent,omitempty"`
 
 	// Person The person who acted or for whom an agent acted
 	Person    *string   `json:"person,omitempty"`
@@ -744,6 +824,17 @@ type LinkKind string
 type MoveRequest struct {
 	// Place Without it, the project goes to the top
 	Place *string `json:"place,omitempty"`
+}
+
+// NewAgent defines model for NewAgent.
+type NewAgent struct {
+	Name string `json:"name"`
+
+	// Places The places it sees. Without one, everything
+	Places *[]string `json:"places,omitempty"`
+
+	// Program A short word for the program, such as codex. Only used to show how to connect it
+	Program *string `json:"program,omitempty"`
 }
 
 // NewItem defines model for NewItem.
@@ -824,6 +915,26 @@ type ProjectTool string
 // Provenance defines model for Provenance.
 type Provenance string
 
+// Question defines model for Question.
+type Question struct {
+	// About Places or things
+	About *[]string `json:"about,omitempty"`
+	Text  string    `json:"text"`
+}
+
+// Request defines model for Request.
+type Request struct {
+	About []string `json:"about"`
+
+	// Agent Its name
+	Agent      *string    `json:"agent,omitempty"`
+	Answer     *string    `json:"answer,omitempty"`
+	AnsweredAt *time.Time `json:"answeredAt,omitempty"`
+	AskedAt    time.Time  `json:"askedAt"`
+	ID         string     `json:"id"`
+	Text       string     `json:"text"`
+}
+
 // Scene defines model for Scene.
 type Scene struct {
 	// ComparedAt Last comparison with what exists
@@ -838,6 +949,23 @@ type Scene struct {
 	// Resources Managed resources in the code
 	Resources int     `json:"resources"`
 	Things    []Thing `json:"things"`
+}
+
+// Showing defines model for Showing.
+type Showing struct {
+	Ids []string `json:"ids"`
+
+	// Note What to look at
+	Note *string `json:"note,omitempty"`
+}
+
+// Shown defines model for Shown.
+type Shown struct {
+	// Agent Its name
+	Agent *string    `json:"agent,omitempty"`
+	At    *time.Time `json:"at,omitempty"`
+	Ids   []string   `json:"ids"`
+	Note  *string    `json:"note,omitempty"`
 }
 
 // Status defines model for Status.
@@ -1029,6 +1157,14 @@ type ItemID = string
 // ProjectID defines model for projectId.
 type ProjectID = string
 
+// ExplainAccessParams defines parameters for ExplainAccess.
+type ExplainAccessParams struct {
+	To string `form:"to" json:"to"`
+
+	// From Without it, the internet
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+}
+
 // StreamEventsParams defines parameters for StreamEvents.
 type StreamEventsParams struct {
 	After *int64 `form:"after,omitempty" json:"after,omitempty"`
@@ -1039,6 +1175,12 @@ type GetWorldParams struct {
 	// Within Only this place, or this network, and what it holds
 	Within *string `form:"within,omitempty" json:"within,omitempty"`
 }
+
+// AddAgentJSONRequestBody defines body for AddAgent for application/json ContentType.
+type AddAgentJSONRequestBody = NewAgent
+
+// ChangeAgentJSONRequestBody defines body for ChangeAgent for application/json ContentType.
+type ChangeAgentJSONRequestBody = AgentChange
 
 // DetectJSONRequestBody defines body for Detect for application/json ContentType.
 type DetectJSONRequestBody = DetectRequest
@@ -1052,6 +1194,15 @@ type MoveProjectJSONRequestBody = MoveRequest
 // TrustProjectJSONRequestBody defines body for TrustProject for application/json ContentType.
 type TrustProjectJSONRequestBody = TrustRequest
 
+// AskHumanJSONRequestBody defines body for AskHuman for application/json ContentType.
+type AskHumanJSONRequestBody = Question
+
+// AnswerRequestJSONRequestBody defines body for AnswerRequest for application/json ContentType.
+type AnswerRequestJSONRequestBody = Answer
+
+// ShowJSONRequestBody defines body for Show for application/json ContentType.
+type ShowJSONRequestBody = Showing
+
 // AddItemJSONRequestBody defines body for AddItem for application/json ContentType.
 type AddItemJSONRequestBody = NewItem
 
@@ -1060,6 +1211,21 @@ type ChangeItemJSONRequestBody = ItemChange
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ExplainAccess Whether one thing can reach another, according to the code
+	// (GET /v1/access)
+	ExplainAccess(w http.ResponseWriter, r *http.Request, params ExplainAccessParams)
+	// ListAgents The agents that were given an access
+	// (GET /v1/agents)
+	ListAgents(w http.ResponseWriter, r *http.Request)
+	// AddAgent Give an agent its own access. It can be limited to some places, and taken back
+	// (POST /v1/agents)
+	AddAgent(w http.ResponseWriter, r *http.Request)
+	// RemoveAgent Take an agent's access back. It stops at once
+	// (DELETE /v1/agents/{agentId})
+	RemoveAgent(w http.ResponseWriter, r *http.Request, agentID string)
+	// ChangeAgent Rename an agent, or change the places it sees
+	// (PATCH /v1/agents/{agentId})
+	ChangeAgent(w http.ResponseWriter, r *http.Request, agentID string)
 	// Detect Look for infrastructure projects in a folder, without running anything
 	// (POST /v1/detect)
 	Detect(w http.ResponseWriter, r *http.Request)
@@ -1093,6 +1259,21 @@ type ServerInterface interface {
 	// TrustProject Allow the project's own code to run with the chosen connections. Trust ends when the providers, modules, external programs or provisioners in the code change
 	// (POST /v1/projects/{projectId}/trust)
 	TrustProject(w http.ResponseWriter, r *http.Request, projectID ProjectID)
+	// ListRequests What agents asked a human. An agent sees only what it asked
+	// (GET /v1/requests)
+	ListRequests(w http.ResponseWriter, r *http.Request)
+	// AskHuman Ask the person something. The answer comes later, in listRequests
+	// (POST /v1/requests)
+	AskHuman(w http.ResponseWriter, r *http.Request)
+	// AnswerRequest Answer an agent
+	// (POST /v1/requests/{requestId}/answer)
+	AnswerRequest(w http.ResponseWriter, r *http.Request, requestID string)
+	// GetShown What an agent last pointed at
+	// (GET /v1/shown)
+	GetShown(w http.ResponseWriter, r *http.Request)
+	// Show Point at something in the person's world. They choose to look
+	// (POST /v1/shown)
+	Show(w http.ResponseWriter, r *http.Request)
 	// GetStatus Engine version and tools found on this computer
 	// (GET /v1/status)
 	GetStatus(w http.ResponseWriter, r *http.Request)
@@ -1124,6 +1305,132 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ExplainAccess operation middleware
+func (siw *ServerInterfaceWrapper) ExplainAccess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExplainAccessParams
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExplainAccess(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAgents operation middleware
+func (siw *ServerInterfaceWrapper) ListAgents(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgents(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddAgent operation middleware
+func (siw *ServerInterfaceWrapper) AddAgent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddAgent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveAgent operation middleware
+func (siw *ServerInterfaceWrapper) RemoveAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentID string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveAgent(w, r, agentID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeAgent operation middleware
+func (siw *ServerInterfaceWrapper) ChangeAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentID string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeAgent(w, r, agentID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // Detect operation middleware
 func (siw *ServerInterfaceWrapper) Detect(w http.ResponseWriter, r *http.Request) {
@@ -1361,6 +1668,88 @@ func (siw *ServerInterfaceWrapper) TrustProject(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.TrustProject(w, r, projectID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRequests operation middleware
+func (siw *ServerInterfaceWrapper) ListRequests(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRequests(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AskHuman operation middleware
+func (siw *ServerInterfaceWrapper) AskHuman(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AskHuman(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AnswerRequest operation middleware
+func (siw *ServerInterfaceWrapper) AnswerRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestID string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", r.PathValue("requestId"), &requestID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AnswerRequest(w, r, requestID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetShown operation middleware
+func (siw *ServerInterfaceWrapper) GetShown(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetShown(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Show operation middleware
+func (siw *ServerInterfaceWrapper) Show(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Show(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1672,12 +2061,217 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/world/items/{itemId}", wrapper.ChangeItem)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/world/items/{itemId}/confirm", wrapper.ConfirmItem)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/world/items/{itemId}/ask", wrapper.AskItem)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/access", wrapper.ExplainAccess)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/shown", wrapper.GetShown)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/shown", wrapper.Show)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/requests", wrapper.ListRequests)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/requests", wrapper.AskHuman)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/requests/{requestId}/answer", wrapper.AnswerRequest)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/agents", wrapper.ListAgents)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/agents", wrapper.AddAgent)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/agents/{agentId}", wrapper.RemoveAgent)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/agents/{agentId}", wrapper.ChangeAgent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/events", wrapper.StreamEvents)
 
 	return m
 }
 
 type ProblemJSONResponse Problem
+
+type ExplainAccessRequestObject struct {
+	Params ExplainAccessParams
+}
+
+type ExplainAccessResponseObject interface {
+	VisitExplainAccessResponse(w http.ResponseWriter) error
+}
+
+type ExplainAccess200JSONResponse Access
+
+func (response ExplainAccess200JSONResponse) VisitExplainAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExplainAccessdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ExplainAccessdefaultJSONResponse) VisitExplainAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentsRequestObject struct {
+}
+
+type ListAgentsResponseObject interface {
+	VisitListAgentsResponse(w http.ResponseWriter) error
+}
+
+type ListAgents200JSONResponse []Agent
+
+func (response ListAgents200JSONResponse) VisitListAgentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentsdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAgentsdefaultJSONResponse) VisitListAgentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAgentRequestObject struct {
+	Body *AddAgentJSONRequestBody
+}
+
+type AddAgentResponseObject interface {
+	VisitAddAgentResponse(w http.ResponseWriter) error
+}
+
+type AddAgent200JSONResponse Agent
+
+func (response AddAgent200JSONResponse) VisitAddAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAgentdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AddAgentdefaultJSONResponse) VisitAddAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAgentRequestObject struct {
+	AgentID string `json:"agentId"`
+}
+
+type RemoveAgentResponseObject interface {
+	VisitRemoveAgentResponse(w http.ResponseWriter) error
+}
+
+type RemoveAgent200JSONResponse []Agent
+
+func (response RemoveAgent200JSONResponse) VisitRemoveAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAgentdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RemoveAgentdefaultJSONResponse) VisitRemoveAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAgentRequestObject struct {
+	AgentID string `json:"agentId"`
+	Body    *ChangeAgentJSONRequestBody
+}
+
+type ChangeAgentResponseObject interface {
+	VisitChangeAgentResponse(w http.ResponseWriter) error
+}
+
+type ChangeAgent200JSONResponse Agent
+
+func (response ChangeAgent200JSONResponse) VisitChangeAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAgentdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ChangeAgentdefaultJSONResponse) VisitChangeAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type DetectRequestObject struct {
 	Body *DetectJSONRequestBody
@@ -2102,6 +2696,200 @@ func (response TrustProjectdefaultJSONResponse) VisitTrustProjectResponse(w http
 	return err
 }
 
+type ListRequestsRequestObject struct {
+}
+
+type ListRequestsResponseObject interface {
+	VisitListRequestsResponse(w http.ResponseWriter) error
+}
+
+type ListRequests200JSONResponse []Request
+
+func (response ListRequests200JSONResponse) VisitListRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRequestsdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListRequestsdefaultJSONResponse) VisitListRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskHumanRequestObject struct {
+	Body *AskHumanJSONRequestBody
+}
+
+type AskHumanResponseObject interface {
+	VisitAskHumanResponse(w http.ResponseWriter) error
+}
+
+type AskHuman200JSONResponse Request
+
+func (response AskHuman200JSONResponse) VisitAskHumanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskHumandefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AskHumandefaultJSONResponse) VisitAskHumanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnswerRequestRequestObject struct {
+	RequestID string `json:"requestId"`
+	Body      *AnswerRequestJSONRequestBody
+}
+
+type AnswerRequestResponseObject interface {
+	VisitAnswerRequestResponse(w http.ResponseWriter) error
+}
+
+type AnswerRequest200JSONResponse Request
+
+func (response AnswerRequest200JSONResponse) VisitAnswerRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnswerRequestdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AnswerRequestdefaultJSONResponse) VisitAnswerRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetShownRequestObject struct {
+}
+
+type GetShownResponseObject interface {
+	VisitGetShownResponse(w http.ResponseWriter) error
+}
+
+type GetShown200JSONResponse Shown
+
+func (response GetShown200JSONResponse) VisitGetShownResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetShowndefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetShowndefaultJSONResponse) VisitGetShownResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ShowRequestObject struct {
+	Body *ShowJSONRequestBody
+}
+
+type ShowResponseObject interface {
+	VisitShowResponse(w http.ResponseWriter) error
+}
+
+type Show200JSONResponse Shown
+
+func (response Show200JSONResponse) VisitShowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ShowdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ShowdefaultJSONResponse) VisitShowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetStatusRequestObject struct {
 }
 
@@ -2377,6 +3165,21 @@ func (response ConfirmItemdefaultJSONResponse) VisitConfirmItemResponse(w http.R
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ExplainAccess Whether one thing can reach another, according to the code
+	// (GET /v1/access)
+	ExplainAccess(ctx context.Context, request ExplainAccessRequestObject) (ExplainAccessResponseObject, error)
+	// ListAgents The agents that were given an access
+	// (GET /v1/agents)
+	ListAgents(ctx context.Context, request ListAgentsRequestObject) (ListAgentsResponseObject, error)
+	// AddAgent Give an agent its own access. It can be limited to some places, and taken back
+	// (POST /v1/agents)
+	AddAgent(ctx context.Context, request AddAgentRequestObject) (AddAgentResponseObject, error)
+	// RemoveAgent Take an agent's access back. It stops at once
+	// (DELETE /v1/agents/{agentId})
+	RemoveAgent(ctx context.Context, request RemoveAgentRequestObject) (RemoveAgentResponseObject, error)
+	// ChangeAgent Rename an agent, or change the places it sees
+	// (PATCH /v1/agents/{agentId})
+	ChangeAgent(ctx context.Context, request ChangeAgentRequestObject) (ChangeAgentResponseObject, error)
 	// Detect Look for infrastructure projects in a folder, without running anything
 	// (POST /v1/detect)
 	Detect(ctx context.Context, request DetectRequestObject) (DetectResponseObject, error)
@@ -2410,6 +3213,21 @@ type StrictServerInterface interface {
 	// TrustProject Allow the project's own code to run with the chosen connections. Trust ends when the providers, modules, external programs or provisioners in the code change
 	// (POST /v1/projects/{projectId}/trust)
 	TrustProject(ctx context.Context, request TrustProjectRequestObject) (TrustProjectResponseObject, error)
+	// ListRequests What agents asked a human. An agent sees only what it asked
+	// (GET /v1/requests)
+	ListRequests(ctx context.Context, request ListRequestsRequestObject) (ListRequestsResponseObject, error)
+	// AskHuman Ask the person something. The answer comes later, in listRequests
+	// (POST /v1/requests)
+	AskHuman(ctx context.Context, request AskHumanRequestObject) (AskHumanResponseObject, error)
+	// AnswerRequest Answer an agent
+	// (POST /v1/requests/{requestId}/answer)
+	AnswerRequest(ctx context.Context, request AnswerRequestRequestObject) (AnswerRequestResponseObject, error)
+	// GetShown What an agent last pointed at
+	// (GET /v1/shown)
+	GetShown(ctx context.Context, request GetShownRequestObject) (GetShownResponseObject, error)
+	// Show Point at something in the person's world. They choose to look
+	// (POST /v1/shown)
+	Show(ctx context.Context, request ShowRequestObject) (ShowResponseObject, error)
 	// GetStatus Engine version and tools found on this computer
 	// (GET /v1/status)
 	GetStatus(ctx context.Context, request GetStatusRequestObject) (GetStatusResponseObject, error)
@@ -2473,6 +3291,146 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ExplainAccess operation middleware
+func (sh *strictHandler) ExplainAccess(w http.ResponseWriter, r *http.Request, params ExplainAccessParams) {
+	var request ExplainAccessRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExplainAccess(ctx, request.(ExplainAccessRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExplainAccess")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExplainAccessResponseObject); ok {
+		if err := validResponse.VisitExplainAccessResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAgents operation middleware
+func (sh *strictHandler) ListAgents(w http.ResponseWriter, r *http.Request) {
+	var request ListAgentsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAgents(ctx, request.(ListAgentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAgents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAgentsResponseObject); ok {
+		if err := validResponse.VisitListAgentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddAgent operation middleware
+func (sh *strictHandler) AddAgent(w http.ResponseWriter, r *http.Request) {
+	var request AddAgentRequestObject
+
+	var body AddAgentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddAgent(ctx, request.(AddAgentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddAgent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddAgentResponseObject); ok {
+		if err := validResponse.VisitAddAgentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveAgent operation middleware
+func (sh *strictHandler) RemoveAgent(w http.ResponseWriter, r *http.Request, agentID string) {
+	var request RemoveAgentRequestObject
+
+	request.AgentID = agentID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveAgent(ctx, request.(RemoveAgentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveAgent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveAgentResponseObject); ok {
+		if err := validResponse.VisitRemoveAgentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeAgent operation middleware
+func (sh *strictHandler) ChangeAgent(w http.ResponseWriter, r *http.Request, agentID string) {
+	var request ChangeAgentRequestObject
+
+	request.AgentID = agentID
+
+	var body ChangeAgentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeAgent(ctx, request.(ChangeAgentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeAgent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeAgentResponseObject); ok {
+		if err := validResponse.VisitChangeAgentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // Detect operation middleware
@@ -2777,6 +3735,149 @@ func (sh *strictHandler) TrustProject(w http.ResponseWriter, r *http.Request, pr
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(TrustProjectResponseObject); ok {
 		if err := validResponse.VisitTrustProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRequests operation middleware
+func (sh *strictHandler) ListRequests(w http.ResponseWriter, r *http.Request) {
+	var request ListRequestsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRequests(ctx, request.(ListRequestsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRequests")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRequestsResponseObject); ok {
+		if err := validResponse.VisitListRequestsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AskHuman operation middleware
+func (sh *strictHandler) AskHuman(w http.ResponseWriter, r *http.Request) {
+	var request AskHumanRequestObject
+
+	var body AskHumanJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AskHuman(ctx, request.(AskHumanRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AskHuman")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AskHumanResponseObject); ok {
+		if err := validResponse.VisitAskHumanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AnswerRequest operation middleware
+func (sh *strictHandler) AnswerRequest(w http.ResponseWriter, r *http.Request, requestID string) {
+	var request AnswerRequestRequestObject
+
+	request.RequestID = requestID
+
+	var body AnswerRequestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AnswerRequest(ctx, request.(AnswerRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AnswerRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AnswerRequestResponseObject); ok {
+		if err := validResponse.VisitAnswerRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetShown operation middleware
+func (sh *strictHandler) GetShown(w http.ResponseWriter, r *http.Request) {
+	var request GetShownRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetShown(ctx, request.(GetShownRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetShown")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetShownResponseObject); ok {
+		if err := validResponse.VisitGetShownResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Show operation middleware
+func (sh *strictHandler) Show(w http.ResponseWriter, r *http.Request) {
+	var request ShowRequestObject
+
+	var body ShowJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.Show(ctx, request.(ShowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Show")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ShowResponseObject); ok {
+		if err := validResponse.VisitShowResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

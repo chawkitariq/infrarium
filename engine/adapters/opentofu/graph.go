@@ -400,3 +400,13 @@ func (r *Resource) observed(attr string) *time.Time {
 	}
 	return r.Observed
 }
+
+// Uncertain says whether a note means that a way in may be missing from the graph.
+func Uncertain(note string) bool {
+	for _, x := range []string{" known", "could not be read", "comes from elsewhere", "contains itself", "Only the first", "Only what both", "may close it", "not in the comparison"} {
+		if strings.Contains(note, x) {
+			return true
+		}
+	}
+	return false
+}

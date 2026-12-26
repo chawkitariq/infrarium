@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"os/user"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -46,7 +47,17 @@ const usage = `Usage: infrarium [--data-dir DIR] <command> [--json]
   refresh PROJECT               Read the files again
   trust PROJECT [CONNECTION...]  Allow the project's own code to run (human only)
   compare PROJECT               Compare the code with what exists; applies nothing
-  version`
+  agents                        List the agents and how to connect them
+  connect NAME [PLACE...]       Give an agent its own access, limited to places if you name some (human only)
+  disconnect AGENT              Take its access back (human only)
+  requests                      Show what agents asked you
+  answer REQUEST TEXT           Answer an agent (human only)
+  tools                         List what an agent can do
+  call TOOL [ARGUMENTS]         Use one of these tools, with its arguments in JSON
+  mcp [AGENT]                   Offer these tools to an AI program, over MCP
+  version
+
+An agent puts --agent AGENT before the command, to act with its own access.`
 
 func main() {
 	opentofu.RunChild()
@@ -71,6 +82,7 @@ func run(args []string) error {
 	top := flag.NewFlagSet("infrarium", flag.ContinueOnError)
 	top.Usage = func() { fmt.Fprintln(os.Stderr, usage) }
 	data := top.String("data-dir", defaultDataDir(), "")
+	as := top.String("agent", "", "")
 	if err := top.Parse(args); err != nil {
 		return nil
 	}
@@ -98,7 +110,7 @@ func run(args []string) error {
 		fmt.Println(usage)
 		return nil
 	}
-	return client{dir: *data, json: asJSON}.run(cmd, rest)
+	return client{dir: *data, json: asJSON, agent: *as}.run(cmd, rest)
 }
 
 type endpoint struct {
@@ -154,6 +166,21 @@ func engine(dir string, stay bool) error {
 		}
 	}
 	s := api.NewServer(st, work)
+	s.AgentKeys = filepath.Join(dir, "agents")
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	s.Command = []string{self}
+	if full, err := filepath.Abs(dir); err != nil {
+		return err
+	} else if full != defaultDataDir() {
+		s.Command = append(s.Command, "--data-dir", full)
+	}
+	s.Command = append(s.Command, "mcp")
+	if err := s.IssueAgents(owner.Role); err != nil {
+		return err
+	}
 	// New tokens at every start.
 	for _, actor := range []string{"human", "agent"} {
 		t := s.Issue(policy.Caller{Person: owner.ID, Role: owner.Role, Actor: actor})
@@ -190,11 +217,34 @@ func engine(dir string, stay bool) error {
 
 // client is the command line. It uses the same API as everything else.
 type client struct {
-	dir  string
-	json bool
+	dir   string
+	json  bool
+	agent string // which one is acting, when it has its own access
 }
 
 func (c client) call(actor, method, path string, body, out any) error {
+	return c.reach(context.Background(), actor, method, path, body, out)
+}
+
+// key is read at each call, because the engine changes it at every start.
+func (c client) key(actor string) ([]byte, error) {
+	if actor != "agent" || c.agent == "" {
+		return os.ReadFile(filepath.Join(c.dir, actor+".token"))
+	}
+	if !agentID.MatchString(c.agent) {
+		return nil, errors.New("that is not the id of an agent")
+	}
+	// Never the common access instead: it may see more than this agent.
+	k, err := os.ReadFile(filepath.Join(c.dir, "agents", c.agent+".token"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, errors.New("this agent has no access. A person gives one in Infrarium, under Agents")
+	}
+	return k, err
+}
+
+var agentID = regexp.MustCompile(`^agt_[0-9a-f]{16}$`)
+
+func (c client) reach(ctx context.Context, actor, method, path string, body, out any) error {
 	b, err := os.ReadFile(filepath.Join(c.dir, "engine.json"))
 	if err != nil {
 		return errors.New("the engine is not running. Open the app, or run: infrarium engine")
@@ -203,7 +253,7 @@ func (c client) call(actor, method, path string, body, out any) error {
 	if err := json.Unmarshal(b, &e); err != nil {
 		return err
 	}
-	token, err := os.ReadFile(filepath.Join(c.dir, actor+".token"))
+	token, err := c.key(actor)
 	if err != nil {
 		return err
 	}
@@ -212,7 +262,7 @@ func (c client) call(actor, method, path string, body, out any) error {
 		b, _ := json.Marshal(body)
 		in = bytes.NewReader(b)
 	}
-	r, err := http.NewRequest(method, e.URL+path, in)
+	r, err := http.NewRequestWithContext(ctx, method, e.URL+path, in)
 	if err != nil {
 		return err
 	}
@@ -351,6 +401,9 @@ func (c client) run(cmd string, a []string) error {
 			fmt.Fprintf(w, "%s\t%s / %s\t%s\n", p.ID, p.Name, p.Environment, p.Path)
 		}
 		return nil
+	}
+	if done, err := c.agents(cmd, a, w); done {
+		return err
 	}
 	if done, err := c.tree(cmd, a, w); done {
 		return err

@@ -91,7 +91,7 @@ func TestEveryLevelCanBeSeenAlone(t *testing.T) {
 	src[0].Graph.Links = []model.Link{{From: "web", To: "db", Kind: "allows"}, {From: Internet, To: "web", Kind: "allows"}}
 	src[0].Graph.Things = append(src[0].Graph.Things, model.Thing{ID: Internet})
 	w := Compose(nil, nil, src)
-	part, ok := w.Within(w.place("north").ID, src)
+	part, ok := w.Within([]string{w.place("north").ID}, src)
 	if !ok || len(part.Places) != 1 || len(part.Things) != 2 || len(part.Links) != 1 || part.Crossing != 1 {
 		t.Fatalf("%+v", part)
 	}
@@ -101,11 +101,11 @@ func TestEveryLevelCanBeSeenAlone(t *testing.T) {
 	if part.Summary.Things != 1 || !slices.Equal(part.Sources, []string{"shop"}) {
 		t.Errorf("%+v", part)
 	}
-	whole, _ := w.Within(w.place("A").ID, src)
+	whole, _ := w.Within([]string{w.place("A").ID}, src)
 	if whole.Crossing != 0 || len(whole.Links) != 2 {
 		t.Errorf("%+v", whole)
 	}
-	if _, ok := w.Within("nowhere", src); ok {
+	if _, ok := w.Within([]string{"nowhere"}, src); ok {
 		t.Error("found a place that does not exist")
 	}
 }

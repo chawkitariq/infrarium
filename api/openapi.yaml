@@ -161,6 +161,96 @@ paths:
       responses:
         "200": { description: What it answered, content: { application/json: { schema: { $ref: "#/components/schemas/World" } } } }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/access:
+    get:
+      operationId: explainAccess
+      summary: Whether one thing can reach another, according to the code
+      parameters:
+        - { name: to, in: query, required: true, schema: { type: string } }
+        - { name: from, in: query, required: false, description: "Without it, the internet", schema: { type: string } }
+      responses:
+        "200": { description: What the code allows, content: { application/json: { schema: { $ref: "#/components/schemas/Access" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/shown:
+    get:
+      operationId: getShown
+      summary: What an agent last pointed at
+      responses:
+        "200": { description: Empty when nothing was, content: { application/json: { schema: { $ref: "#/components/schemas/Shown" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: show
+      summary: Point at something in the person's world. They choose to look
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/Showing" } } }
+      responses:
+        "200": { description: Shown, content: { application/json: { schema: { $ref: "#/components/schemas/Shown" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/requests:
+    get:
+      operationId: listRequests
+      summary: What agents asked a human. An agent sees only what it asked
+      responses:
+        "200": { description: The newest first, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Request" } } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: askHuman
+      summary: Ask the person something. The answer comes later, in listRequests
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/Question" } } }
+      responses:
+        "200": { description: Asked, content: { application/json: { schema: { $ref: "#/components/schemas/Request" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/requests/{requestId}/answer:
+    parameters: [{ name: requestId, in: path, required: true, schema: { type: string } }]
+    post:
+      operationId: answerRequest
+      x-human-only: true
+      summary: Answer an agent
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/Answer" } } }
+      responses:
+        "200": { description: Answered, content: { application/json: { schema: { $ref: "#/components/schemas/Request" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/agents:
+    get:
+      operationId: listAgents
+      summary: The agents that were given an access
+      responses:
+        "200": { description: Agents, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Agent" } } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: addAgent
+      x-human-only: true
+      summary: Give an agent its own access. It can be limited to some places, and taken back
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NewAgent" } } }
+      responses:
+        "200": { description: Added, content: { application/json: { schema: { $ref: "#/components/schemas/Agent" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/agents/{agentId}:
+    parameters: [{ name: agentId, in: path, required: true, schema: { type: string } }]
+    patch:
+      operationId: changeAgent
+      x-human-only: true
+      summary: Rename an agent, or change the places it sees
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AgentChange" } } }
+      responses:
+        "200": { description: Changed, content: { application/json: { schema: { $ref: "#/components/schemas/Agent" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: removeAgent
+      x-human-only: true
+      summary: Take an agent's access back. It stops at once
+      responses:
+        "200": { description: The agents that are left, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Agent" } } } } }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/events:
     get:
       operationId: streamEvents
@@ -418,3 +508,76 @@ components:
         type: { type: string }
         actor: { type: string, enum: [human, agent, engine] }
         person: { type: string, description: The person who acted or for whom an agent acted }
+        agent: { type: string, description: The agent that acted, when it has its own access }
+    Access:
+      type: object
+      required: [result, from, to, steps, direct, notes]
+      properties:
+        result:
+          type: string
+          enum: [direct, through, none_found, unknown]
+          description: "direct: a rule allows it. through: only by passing through other things. none_found: nothing in the code allows it. unknown: the code does not say enough"
+        from: { type: string }
+        to: { type: string }
+        steps: { type: array, items: { $ref: "#/components/schemas/WorldLink" }, description: "The shortest way, in order" }
+        direct: { type: array, items: { $ref: "#/components/schemas/WorldLink" }, description: "Everything that can reach the target directly" }
+        notes: { type: array, items: { type: string }, description: What the reading could not work out }
+    Showing:
+      type: object
+      required: [ids]
+      properties:
+        ids: { type: array, items: { type: string }, minItems: 1, maxItems: 50 }
+        note: { type: string, description: What to look at, in a sentence }
+    Shown:
+      type: object
+      required: [ids]
+      properties:
+        ids: { type: array, items: { type: string } }
+        note: { type: string }
+        agent: { type: string, description: Its name }
+        at: { type: string, format: date-time }
+    Question:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string }
+        about: { type: array, items: { type: string }, maxItems: 50, description: Places or things }
+    Answer:
+      type: object
+      required: [text]
+      properties: { text: { type: string } }
+    Request:
+      type: object
+      required: [id, text, about, askedAt]
+      properties:
+        id: { type: string }
+        agent: { type: string, description: Its name }
+        text: { type: string }
+        about: { type: array, items: { type: string } }
+        askedAt: { type: string, format: date-time }
+        answer: { type: string }
+        answeredAt: { type: string, format: date-time }
+    NewAgent:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        program: { type: string, description: "A short word for the program, such as codex. Only used to show how to connect it" }
+        places: { type: array, items: { type: string }, maxItems: 50, description: "The places it sees. Without one, everything" }
+    AgentChange:
+      type: object
+      properties:
+        name: { type: string }
+        places: { type: array, items: { type: string }, maxItems: 50, description: Empty for everything }
+    Agent:
+      type: object
+      required: [id, name, program, places, command, args, addedAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        program: { type: string }
+        places: { type: array, items: { type: string }, description: Empty for everything }
+        command: { type: string, description: The program that an MCP client starts }
+        args: { type: array, items: { type: string }, description: Its arguments. They hold no secret }
+        addedAt: { type: string, format: date-time }
+        seenAt: { type: string, format: date-time, description: Its last call. Missing until it really connects }

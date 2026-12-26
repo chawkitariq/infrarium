@@ -61,13 +61,26 @@ func (s *Server) everything() (world.World, []world.Source, []store.Project, err
 	return world.Compose(places, rest, sources), sources, projects, nil
 }
 
-func (s *Server) world(within string) (World, error) {
+// visible is what the caller may see: everything, or the places it was given.
+func (s *Server) visible(ctx context.Context) (world.World, []world.Source, []store.Project, error) {
 	w, sources, projects, err := s.everything()
+	if c := who(ctx); err == nil && len(c.Places) > 0 {
+		part, there := w.Within(c.Places, sources)
+		if !there { // the places are gone: nothing is left to see, rather than everything
+			part = world.Compose(nil, nil, nil)
+		}
+		w = part
+	}
+	return w, sources, projects, err
+}
+
+func (s *Server) world(ctx context.Context, within string) (World, error) {
+	w, sources, projects, err := s.visible(ctx)
 	if err != nil {
 		return World{}, err
 	}
 	if within != "" {
-		part, there := w.Within(within, sources)
+		part, there := w.Within([]string{within}, sources)
 		if !there {
 			return World{}, problem{404, "not_found", "That place was not found."}
 		}
@@ -92,12 +105,12 @@ func (s *Server) world(within string) (World, error) {
 	return out, nil
 }
 
-func (s *Server) GetWorld(_ context.Context, r GetWorldRequestObject) (GetWorldResponseObject, error) {
+func (s *Server) GetWorld(ctx context.Context, r GetWorldRequestObject) (GetWorldResponseObject, error) {
 	within := ""
 	if r.Params.Within != nil {
 		within = *r.Params.Within
 	}
-	out, err := s.world(within)
+	out, err := s.world(ctx, within)
 	if err != nil {
 		return nil, err
 	}
@@ -155,11 +168,14 @@ func item(i store.Item) Item {
 func (s *Server) AddItem(ctx context.Context, r AddItemRequestObject) (AddItemResponseObject, error) {
 	s.items.Lock()
 	defer s.items.Unlock()
-	w, _, _, err := s.everything()
+	w, _, _, err := s.visible(ctx)
 	if err != nil {
 		return nil, err
 	}
 	b := r.Body
+	if len(who(ctx).Places) > 0 && b.Sort != "link" && (text(b.Parent) == "" || text(b.Host) != "") {
+		return nil, problem{403, "refused", "This agent is limited to some places. Give the place that holds it, and no SSH name."}
+	}
 	i := store.Item{Sort: string(b.Sort), Name: text(b.Name), Kind: text(b.Kind), Provider: text(b.Provider), Parent: text(b.Parent)}
 	kinds := placeKinds
 	switch i.Sort {
@@ -301,7 +317,7 @@ func (s *Server) RemoveItem(ctx context.Context, r RemoveItemRequestObject) (Rem
 	if err := s.record(ctx, "item.removed", ""); err != nil {
 		return nil, err
 	}
-	out, err := s.world("")
+	out, err := s.world(ctx, "")
 	return RemoveItem200JSONResponse(out), err
 }
 
@@ -337,7 +353,7 @@ func (s *Server) MoveProject(ctx context.Context, r MoveProjectRequestObject) (M
 	if err := s.record(ctx, "project.moved", p.ID); err != nil {
 		return nil, err
 	}
-	out, err := s.world("")
+	out, err := s.world(ctx, "")
 	return MoveProject200JSONResponse(out), err
 }
 
@@ -358,7 +374,7 @@ func (s *Server) RemoveProject(ctx context.Context, r RemoveProjectRequestObject
 	if err := s.record(ctx, "project.removed", p.ID); err != nil {
 		return nil, err
 	}
-	out, err := s.world("")
+	out, err := s.world(ctx, "")
 	return RemoveProject200JSONResponse(out), err
 }
 
@@ -407,7 +423,11 @@ func (s *Server) moving(change func(world.World) error) error {
 	if len(renamed) == 0 {
 		return nil
 	}
-	return s.Store.Renamed(renamed)
+	if err := s.Store.Renamed(renamed); err != nil {
+		return err
+	}
+	s.limitCallers()
+	return nil
 }
 
 // AskItem connects to a server the human chose. A failure is kept beside it,
@@ -446,7 +466,7 @@ func (s *Server) AskItem(ctx context.Context, r AskItemRequestObject) (AskItemRe
 	if err := s.record(ctx, "item.answered", ""); err != nil {
 		return nil, err
 	}
-	out, err := s.world("")
+	out, err := s.world(ctx, "")
 	return AskItem200JSONResponse(out), err
 }
 

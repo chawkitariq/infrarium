@@ -35,6 +35,7 @@ type rig struct {
 	t            *testing.T
 	url, dir     string
 	human, agent string
+	server       *Server
 }
 
 func start(t *testing.T) *rig {
@@ -50,7 +51,8 @@ func start(t *testing.T) *rig {
 		t.Fatal(err)
 	}
 	s := NewServer(st, filepath.Join(dir, "work"))
-	r := &rig{t: t, dir: dir,
+	s.AgentKeys, s.Command = filepath.Join(dir, "agents"), []string{"infrarium", "mcp"}
+	r := &rig{t: t, dir: dir, server: s,
 		human: s.Issue(policy.Caller{Person: o.ID, Role: o.Role, Actor: "human"}),
 		agent: s.Issue(policy.Caller{Person: o.ID, Role: o.Role, Actor: "agent"})}
 	srv := httptest.NewUnstartedServer(nil)

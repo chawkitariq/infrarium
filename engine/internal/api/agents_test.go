@@ -1,0 +1,233 @@
+package api
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
+
+	"github.com/chawkitariq/infrarium/engine/internal/policy"
+)
+
+// connect gives an agent its access, and returns the key its program would read.
+func (r *rig) connect(name string, places ...string) (Agent, string) {
+	r.t.Helper()
+	code, out := r.do(r.human, "POST", "/v1/agents", NewAgent{Name: name, Places: &places})
+	var a Agent
+	if code != 200 || json.Unmarshal([]byte(out), &a) != nil {
+		r.t.Fatal(code, out)
+	}
+	key, err := os.ReadFile(filepath.Join(r.dir, "agents", a.ID+".token"))
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	if strings.Contains(out, string(key)) {
+		r.t.Error("the key left the engine")
+	}
+	return a, string(key)
+}
+
+func TestAnAgentKeepsToItsPlaces(t *testing.T) {
+	r := start(t)
+	shop := r.importProject(copyOf(t, "shop-website"), "env/production.tfvars")
+	paris := r.add(r.human, NewItem{Sort: "place", Kind: p("site"), Name: p("Paris office")})
+	room := r.add(r.human, NewItem{Sort: "place", Kind: p("group"), Name: p("Server room"), Parent: &paris.ID})
+	lyon := r.add(r.human, NewItem{Sort: "place", Kind: p("site"), Name: p("Lyon secret office")})
+	nas := r.add(r.human, NewItem{Sort: "thing", Kind: p("storage"), Name: p("Archive"), Parent: &room.ID})
+	r.add(r.human, NewItem{Sort: "link", Kind: p("connects"), From: &paris.ID, To: &lyon.ID})
+	a, key := r.connect("Office helper", paris.ID)
+	if !slices.Equal(a.Args, []string{"mcp", a.ID}) || a.SeenAt != nil {
+		t.Errorf("%+v", a)
+	}
+	see := func() World {
+		t.Helper()
+		code, out := r.do(key, "GET", "/v1/world", nil)
+		var w World
+		if code != 200 || json.Unmarshal([]byte(out), &w) != nil {
+			t.Fatal(code, out)
+		}
+		if strings.Contains(out, "Lyon") || strings.Contains(out, "aws") {
+			t.Error("it sees further than its places")
+		}
+		return w
+	}
+	if w := see(); len(w.Places) != 2 || len(w.Things) != 1 || w.Crossing != 1 || len(w.Sources) != 0 {
+		t.Errorf("%+v", w)
+	}
+	// Whatever is not known to keep to the places is refused.
+	for _, x := range [][2]string{{"GET", "/v1/projects"}, {"GET", "/v1/projects/" + shop.ID + "/scene"}, {"GET", "/v1/discover"}, {"POST", "/v1/projects/" + shop.ID + "/refresh"},
+		{"POST", "/v1/projects/" + shop.ID + "/compare"}, {"GET", "/v1/agents"}, {"GET", "/v1/shown"}, {"GET", "/v1/events"}} {
+		if code, out := r.do(key, x[0], x[1], map[string]string{}); code != 403 {
+			t.Error(x, code, out)
+		}
+	}
+	for _, x := range []struct {
+		method, path string
+		body         any
+		want         int
+	}{
+		{"GET", "/v1/world?within=" + lyon.ID, nil, 404},
+		{"GET", "/v1/world?within=" + room.ID, nil, 200},
+		{"GET", "/v1/access?to=" + shop.ID + ":aws_db_instance.main", nil, 404},
+		{"POST", "/v1/shown", Showing{Ids: []string{lyon.ID}}, 404},
+		{"POST", "/v1/shown", Showing{Ids: []string{nas.ID}}, 200},
+		{"POST", "/v1/requests", Question{Text: "Which one?", About: &[]string{lyon.ID}}, 404},
+		{"POST", "/v1/world/items", NewItem{Sort: "thing", Kind: p("compute"), Name: p("x")}, 403},
+		{"POST", "/v1/world/items", NewItem{Sort: "thing", Kind: p("compute"), Name: p("x"), Parent: &lyon.ID}, 400},
+		{"POST", "/v1/world/items", NewItem{Sort: "link", Kind: p("connects"), From: &nas.ID, To: &lyon.ID}, 400},
+		{"POST", "/v1/world/items", NewItem{Sort: "thing", Kind: p("compute"), Name: p("Printer"), Parent: &room.ID}, 200},
+	} {
+		if code, out := r.do(key, x.method, x.path, x.body); code != x.want {
+			t.Errorf("%s %s %+v: %d %s", x.method, x.path, x.body, code, out)
+		}
+	}
+	// A place that goes away leaves nothing to see, and never everything.
+	r.do(r.human, "DELETE", "/v1/world/items/"+paris.ID, nil)
+	if w := see(); len(w.Places)+len(w.Things)+len(w.Links)+w.Summary.Things != 0 {
+		t.Errorf("%+v", w)
+	}
+}
+
+// The limit follows a place read from code when its project moves.
+func TestALimitFollowsItsPlace(t *testing.T) {
+	r := start(t)
+	shop := r.importProject(copyOf(t, "shop-website"), "env/production.tfvars")
+	region := place(t, r.world(""), "eu-west-3")
+	_, key := r.connect("Shop", region.ID)
+	home := r.add(r.human, NewItem{Sort: "place", Kind: p("group"), Name: p("Company")})
+	if code, out := r.do(r.human, "PUT", "/v1/projects/"+shop.ID+"/place", MoveRequest{Place: &home.ID}); code != 200 {
+		t.Fatal(out)
+	}
+	code, out := r.do(key, "GET", "/v1/world", nil)
+	var w World
+	_ = json.Unmarshal([]byte(out), &w)
+	if code != 200 || w.Summary.Things == 0 || slices.ContainsFunc(w.Places, func(x Place) bool { return x.Name == "Company" }) {
+		t.Error(code, w.Summary)
+	}
+}
+
+func TestAnAccessIsTakenBackAtOnce(t *testing.T) {
+	r := start(t)
+	a, key := r.connect("Codex")
+	c, _, err := websocket.Dial(t.Context(), strings.Replace(r.url, "http", "ws", 1)+"/v1/events", &websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + key}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.CloseNow()
+	_, out := r.do(r.human, "GET", "/v1/agents", nil)
+	if !strings.Contains(out, "seenAt") {
+		t.Error("a real call did not count as connected", out)
+	}
+	// Every operation that only a human may do is refused, and written down with the agent's name.
+	for op, x := range map[string][2]string{"removeProject": {"DELETE", "/v1/projects/x"}, "moveProject": {"PUT", "/v1/projects/x/place"}, "trustProject": {"POST", "/v1/projects/x/trust"},
+		"changeItem": {"PATCH", "/v1/world/items/x"}, "removeItem": {"DELETE", "/v1/world/items/x"}, "confirmItem": {"POST", "/v1/world/items/x/confirm"}, "askItem": {"POST", "/v1/world/items/x/ask"},
+		"answerRequest": {"POST", "/v1/requests/x/answer"}, "addAgent": {"POST", "/v1/agents"}, "changeAgent": {"PATCH", "/v1/agents/" + a.ID}, "removeAgent": {"DELETE", "/v1/agents/" + a.ID}} {
+		if !slices.Contains(policy.HumanOnly, op) {
+			t.Error("not reserved:", op)
+		}
+		if code, _ := r.do(key, x[0], x[1], map[string]any{"name": "x", "text": "x"}); code != 403 {
+			t.Error(op, "was not refused:", code)
+		}
+		events, _ := r.server.Store.Events(t.Context(), 0)
+		if e := events[len(events)-1]; e.Type != "refused."+op || e.Agent != a.ID {
+			t.Errorf("%+v", e)
+		}
+	}
+	if len(policy.HumanOnly) != 11 {
+		t.Error("add the new operation above")
+	}
+	if code, out := r.do(r.human, "DELETE", "/v1/agents/"+a.ID, nil); code != 200 || out != "[]\n" {
+		t.Error(code, out)
+	}
+	if code, _ := r.do(key, "GET", "/v1/status", nil); code != 401 {
+		t.Error("the key still works")
+	}
+	if _, err := os.Stat(filepath.Join(r.dir, "agents", a.ID+".token")); !os.IsNotExist(err) {
+		t.Error("the key is still on the disk")
+	}
+	end := time.Now().Add(5 * time.Second)
+	for {
+		var e Event
+		if wsjson.Read(t.Context(), c, &e) != nil {
+			break
+		}
+		if e.Type == "agent.removed" || time.Now().After(end) {
+			t.Fatal("it still hears what happens")
+		}
+	}
+}
+
+func TestQuestionsWaitForAHuman(t *testing.T) {
+	r := start(t)
+	_, one := r.connect("One")
+	_, two := r.connect("Two")
+	ask := func(key, text string) (int, Request) {
+		code, out := r.do(key, "POST", "/v1/requests", Question{Text: text})
+		var q Request
+		_ = json.Unmarshal([]byte(out), &q)
+		return code, q
+	}
+	_, q := ask(one, "May I read the billing project?")
+	if _, again := ask(one, "May I read the billing project?"); again.ID != q.ID || *q.Agent != "One" {
+		t.Error("asked twice", again)
+	}
+	if _, out := r.do(two, "GET", "/v1/requests", nil); out != "[]\n" {
+		t.Error("an agent reads what another asked", out)
+	}
+	if code, out := r.do(r.human, "POST", "/v1/requests/"+q.ID+"/answer", Answer{Text: "Not this week."}); code != 200 {
+		t.Error(code, out)
+	}
+	if code, _ := r.do(r.human, "POST", "/v1/requests/"+q.ID+"/answer", Answer{Text: "Yes"}); code != 409 {
+		t.Error("an answer was changed")
+	}
+	if _, out := r.do(one, "GET", "/v1/requests", nil); !strings.Contains(out, "Not this week.") {
+		t.Error(out)
+	}
+	for i := range maxWaiting + 1 {
+		code, _ := ask(two, strings.Repeat("x", i+1))
+		if (code == 200) != (i < maxWaiting) {
+			t.Error(i, code)
+		}
+	}
+	if code, _ := ask(one, "a\x00b"); code != 400 {
+		t.Error("control characters")
+	}
+}
+
+func TestExplainAccess(t *testing.T) {
+	r := start(t)
+	shop := r.importProject(copyOf(t, "shop-website"), "env/production.tfvars")
+	hand := r.add(r.human, NewItem{Sort: "thing", Kind: p("compute"), Name: p("VPS")})
+	id := func(x string) string { return shop.ID + ":" + x }
+	get := func(to, from string) (Access, int) {
+		q := "/v1/access?to=" + to
+		if from != "" {
+			q += "&from=" + from
+		}
+		code, out := r.do(r.agent, "GET", q, nil)
+		var a Access
+		_ = json.Unmarshal([]byte(out), &a)
+		return a, code
+	}
+	lb, _ := get(id("aws_lb.main"), "")
+	db, _ := get(id("aws_db_instance.main"), "")
+	if lb.Result != "direct" || db.Result != "through" || len(db.Steps) < 2 || db.Steps[0].From != "internet" || db.Steps[len(db.Steps)-1].To != id("aws_db_instance.main") {
+		t.Errorf("%+v\n%+v", lb, db)
+	}
+	if a, _ := get(hand.ID, ""); a.Result != "unknown" {
+		t.Error("something declared by hand was called safe")
+	}
+	if a, _ := get(id("aws_db_instance.main"), hand.ID); a.Result != "none_found" {
+		t.Error(a.Result, a.Notes)
+	}
+	if _, code := get("nothing", ""); code != 404 {
+		t.Error(code)
+	}
+}

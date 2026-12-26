@@ -280,6 +280,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether one thing can reach another, according to the code */
+        get: operations["explainAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What an agent last pointed at */
+        get: operations["getShown"];
+        put?: never;
+        /** Point at something in the person's world. They choose to look */
+        post: operations["show"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What agents asked a human. An agent sees only what it asked */
+        get: operations["listRequests"];
+        put?: never;
+        /** Ask the person something. The answer comes later, in listRequests */
+        post: operations["askHuman"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/requests/{requestId}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer an agent */
+        post: operations["answerRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The agents that were given an access */
+        get: operations["listAgents"];
+        put?: never;
+        /** Give an agent its own access. It can be limited to some places, and taken back */
+        post: operations["addAgent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{agentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take an agent's access back. It stops at once */
+        delete: operations["removeAgent"];
+        options?: never;
+        head?: never;
+        /** Rename an agent, or change the places it sees */
+        patch: operations["changeAgent"];
+        trace?: never;
+    };
     "/v1/events": {
         parameters: {
             query?: never;
@@ -545,6 +655,86 @@ export interface components {
             actor: "human" | "agent" | "engine";
             /** @description The person who acted or for whom an agent acted */
             person?: string;
+            /** @description The agent that acted */
+            agent?: string;
+        };
+        Access: {
+            /**
+             * @description direct: a rule allows it. through: only by passing through other things. none_found: nothing in the code allows it. unknown: the code does not say enough
+             * @enum {string}
+             */
+            result: "direct" | "through" | "none_found" | "unknown";
+            from: string;
+            to: string;
+            /** @description The shortest way, in order */
+            steps: components["schemas"]["WorldLink"][];
+            /** @description Everything that can reach the target directly */
+            direct: components["schemas"]["WorldLink"][];
+            /** @description What the reading could not work out */
+            notes: string[];
+        };
+        Showing: {
+            ids: string[];
+            /** @description What to look at */
+            note?: string;
+        };
+        Shown: {
+            ids: string[];
+            note?: string;
+            /** @description Its name */
+            agent?: string;
+            /** Format: date-time */
+            at?: string;
+        };
+        Question: {
+            text: string;
+            /** @description Places or things */
+            about?: string[];
+        };
+        Answer: {
+            text: string;
+        };
+        Request: {
+            id: string;
+            /** @description Its name */
+            agent?: string;
+            text: string;
+            about: string[];
+            /** Format: date-time */
+            askedAt: string;
+            answer?: string;
+            /** Format: date-time */
+            answeredAt?: string;
+        };
+        NewAgent: {
+            name: string;
+            /** @description A short word for the program, such as codex. Only used to show how to connect it */
+            program?: string;
+            /** @description The places it sees. Without one, everything */
+            places?: string[];
+        };
+        AgentChange: {
+            name?: string;
+            /** @description Empty for everything */
+            places?: string[];
+        };
+        Agent: {
+            id: string;
+            name: string;
+            program: string;
+            /** @description Empty for everything */
+            places: string[];
+            /** @description The program that an MCP client starts */
+            command: string;
+            /** @description Its arguments. They hold no secret */
+            args: string[];
+            /** Format: date-time */
+            addedAt: string;
+            /**
+             * Format: date-time
+             * @description Its last call. Missing until it really connects
+             */
+            seenAt?: string;
         };
     };
     responses: {
@@ -967,6 +1157,246 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["World"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    explainAccess: {
+        parameters: {
+            query: {
+                to: string;
+                /** @description Without it, the internet */
+                from?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the code allows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Access"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getShown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Empty when nothing was */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shown"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    show: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Showing"];
+            };
+        };
+        responses: {
+            /** @description Shown */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shown"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Request"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    askHuman: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Question"];
+            };
+        };
+        responses: {
+            /** @description Asked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Request"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    answerRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Answer"];
+            };
+        };
+        responses: {
+            /** @description Answered */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Request"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAgents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Agents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Agent"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    addAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAgent"];
+            };
+        };
+        responses: {
+            /** @description Added */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Agent"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    removeAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The agents that are left */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Agent"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    changeAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentChange"];
+            };
+        };
+        responses: {
+            /** @description Changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Agent"];
                 };
             };
             default: components["responses"]["Problem"];

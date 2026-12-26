@@ -312,14 +312,19 @@ func (w *World) summarize(sources []Source) {
 	}
 }
 
-// Within keeps one part of the world: a place, or a thing that holds others,
+// Within keeps some parts of the world: places, or things that hold others,
 // such as a network. What is outside is counted, never named.
-func (w World) Within(x string, sources []Source) (World, bool) {
+func (w World) Within(roots []string, sources []Source) (World, bool) {
 	up := w.parents()
-	if _, there := up[x]; !there {
+	memo := map[string]bool{}
+	for _, x := range roots {
+		if _, there := up[x]; there {
+			memo[x] = true
+		}
+	}
+	if len(memo) == 0 {
 		return World{}, false
 	}
-	memo := map[string]bool{x: true}
 	inside := func(y string) bool {
 		var path []string
 		in := false
@@ -352,7 +357,7 @@ func (w World) Within(x string, sources []Source) (World, bool) {
 	}
 	for _, p := range w.Places {
 		if inside(p.ID) {
-			if p.ID == x {
+			if p.Parent != "" && !inside(p.Parent) {
 				p.Parent = ""
 			}
 			out.Places = append(out.Places, p)
@@ -363,7 +368,7 @@ func (w World) Within(x string, sources []Source) (World, bool) {
 		if t.ID == Internet && touched {
 			out.Things = append(out.Things, t)
 		} else if inside(t.ID) {
-			if t.ID == x {
+			if t.Parent != "" && !inside(t.Parent) {
 				t.Parent = ""
 			}
 			if t.Owner != "" && !inside(t.Owner) {

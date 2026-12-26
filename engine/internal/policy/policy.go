@@ -8,11 +8,18 @@ type Caller struct {
 	Person string
 	Role   string
 	Actor  string // human or agent
+	Agent  string // the agent's own identity, when it has one
+	// Places are all an agent may see and suggest in. Empty means everything.
+	Places []string
 }
 
 // HumanOnly lists the operations refused to agents. A test keeps it equal to
 // the x-human-only marks of the API contract.
-var HumanOnly = []string{"removeProject", "moveProject", "trustProject", "changeItem", "removeItem", "confirmItem", "askItem"}
+var HumanOnly = []string{"removeProject", "moveProject", "trustProject", "changeItem", "removeItem", "confirmItem", "askItem", "answerRequest", "addAgent", "changeAgent", "removeAgent"}
+
+// limited lists all that an agent with chosen places may do. Each of these
+// operations keeps to those places. Anything new is refused until it does.
+var limited = []string{"getStatus", "getWorld", "explainAccess", "addItem", "show", "askHuman", "listRequests"}
 
 var allOperations = []string{"*"}
 
@@ -30,6 +37,9 @@ func Allow(c Caller, operation string) string {
 	}
 	if c.Actor != "human" && slices.Contains(HumanOnly, operation) {
 		return "Only a human can do this. Ask the person you work for."
+	}
+	if len(c.Places) > 0 && !slices.Contains(limited, operation) {
+		return "This agent is limited to some places, and this reaches further. Ask the person you work for."
 	}
 	return ""
 }
