@@ -1,0 +1,64 @@
+// Package model holds the generic nouns of Infrarium: things and links.
+// It must not name a provider or a tool.
+package model
+
+import "time"
+
+type Provenance string
+
+const (
+	Live      Provenance = "live"
+	Delayed   Provenance = "delayed"
+	Declared  Provenance = "declared"
+	Planned   Provenance = "planned"
+	Simulated Provenance = "simulated"
+	Estimated Provenance = "estimated"
+)
+
+// Fact is a value that may be shown. It cannot exist without a provenance.
+type Fact struct {
+	Name       string     `json:"name"`
+	Value      string     `json:"value"`
+	Provenance Provenance `json:"provenance"`
+	ObservedAt *time.Time `json:"observedAt,omitempty"`
+}
+
+type Thing struct {
+	ID         string     `json:"id"`
+	Address    string     `json:"address"`
+	Parent     string     `json:"parent,omitempty"`
+	Owner      string     `json:"owner,omitempty"`
+	Kind       string     `json:"kind"`
+	Provider   string     `json:"provider"`
+	Type       string     `json:"type"`
+	Label      string     `json:"label"`
+	Name       string     `json:"name"`
+	Zone       string     `json:"zone,omitempty"`
+	Tier       string     `json:"tier,omitempty"`
+	DataClass  string     `json:"dataClass"`
+	Lifecycle  string     `json:"lifecycle"`
+	Prominence string     `json:"prominence"`
+	Provenance Provenance `json:"provenance"`
+	File       string     `json:"file,omitempty"`
+	Line       int        `json:"line,omitempty"`
+	Facts      []Fact     `json:"facts"`
+}
+
+type Link struct {
+	From       string     `json:"from"`
+	To         string     `json:"to"`
+	Kind       string     `json:"kind"`
+	Label      string     `json:"label,omitempty"`
+	Provenance Provenance `json:"provenance"`
+}
+
+// Graph is what an adapter returns. Resources counts what the code manages, so
+// that a reader can check that nothing was dropped.
+type Graph struct {
+	Resources  int        `json:"resources"`
+	Things     []Thing    `json:"things"`
+	Links      []Link     `json:"links"`
+	Notes      []string   `json:"notes"`
+	ReadAt     time.Time  `json:"readAt"`
+	ComparedAt *time.Time `json:"comparedAt,omitempty"`
+}
