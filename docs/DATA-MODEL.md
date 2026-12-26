@@ -132,3 +132,14 @@ The current scene of a project is stored as one JSON document, not as rows of th
 The common world is computed from these on each request and not stored. A thing is identified by its source and its address, so two projects may use the same names. Places read from code get an identifier derived from their position, and moving a project updates what refers to them.
 
 Each provider is described by a **dialect** in `engine/adapters/opentofu`: names, networks, and who can reach what, in common words. AWS and Azure exist. Other providers show their resources as "other", placed under their cloud.
+
+## As built in Milestone 1b, parts 4 and 5
+
+| Record | What it holds |
+|---|---|
+| **Agent** | Its name, program, the places it may see, who added it, its last call. Its access key changes at every engine start and lives in a private file, not in the database |
+| **AI** of a built-in agent | Format, address, model, monthly limit, and **where** its key is: `system`, `env:NAME` or `none`. Never the key |
+| **Usage** | Tokens used in the current month, per agent |
+| **Request** | A question from an agent, what it is about, and the person's answer |
+
+Events name the agent that acted. Conversations with a built-in agent are not stored.

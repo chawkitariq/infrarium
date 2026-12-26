@@ -232,7 +232,11 @@ The limit: in simple mode, another program running as the same user may be able 
 
 A role is a set of allowed tools attached to the agent's token, plus a suggested prompt. The Auditor always includes the deterministic checks; an LLM reviewer can add a block with a reason, and a human can lift it.
 
+**As built in Milestone 1b.** The app starts one `infrarium agent ID` process per agent in use and talks to it in JSON lines. The conversation stays in that process's memory, and ends with the app. Before each call to its AI, the process asks the engine for room under the monthly limit; 16 calls at most for one question. An answer names things by their id, which the app turns into numbers shown in the world. The stored key is tied to its address, and no redirection is followed, so it cannot be sent elsewhere. The app's system question comes before anything is sent to a new address. Not built yet: roles, unattended work, and asking a built-in agent through MCP.
+
 ### MCP surface
+
+**As built in Milestone 1b,** 13 tools that change nothing real: `world_overview`, `world_search`, `thing_get`, `access_explain`, `world_show`, `human_request`, `human_answers`, `item_suggest`, `names_list`, `project_detect`, `project_import`, `project_refresh`, `project_compare`. Built-in agents do not get the two that take a folder. The rest of this list is the plan for Milestones 2 to 5, and the built names replace the older ones.
 
 Targets specification `2026-07-28`, which is **stateless**: no session, no handshake, and state passes through explicit handles. Our change id is such a handle.
 

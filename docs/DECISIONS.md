@@ -38,6 +38,8 @@
 | D-32 | No AI has a special place. Known agents and models are offered as an equal list, plus any compatible one | Decided by the owner, 2026-12-26 |
 | D-33 | Four menu entries: World, Changes, Agents, Settings | Decided by the owner, 2026-12-26 |
 | D-34 | Trust names one connection per provider at most, instead of one AWS profile (replaces that part of D-27) | Chosen by Claude, easy to change |
+| D-35 | Built-in agents speak the three HTTP formats directly, without a provider's library. Replaces the planned `anthropic-sdk-go`, which would have given one provider a path of its own | Chosen by Claude, easy to change |
+| D-36 | The limit of a built-in agent is a number of tokens a month, not a price, because prices per model are not known yet | Chosen by Claude, easy to change |
 
 D-12, D-19 and D-20 are slightly **stricter than the brief's table** in Full access. Approving the documents accepts that.
 
@@ -100,14 +102,21 @@ A **place** has one parent and any number of children, with no fixed list of lev
 
 **External agents** use the MCP standard or the CLI. The app lists known programs alphabetically, with nothing chosen in advance, plus "Other".
 
-**Built-in agents** speak three common formats, so a new provider rarely needs new code. Checked in the official documentation on 2026-12-26, **none run yet**:
+**Built-in agents** speak three common formats, so a new provider rarely needs new code. Checked in the official documentation on 2026-12-26. The three formats are built and tested with a stand-in; **no provider was tried with a real key**:
 
-| Provider | Format planned | Source |
+| Provider | Format | Source |
 |---|---|---|
 | Claude | Anthropic Messages | Existing design |
-| DeepSeek | Responses or Anthropic Messages; both documented with tools | [Models](https://api-docs.deepseek.com/quick_start/pricing/), [tools](https://api-docs.deepseek.com/guides/tool_calls/) |
+| DeepSeek | Chat Completions, documented with tools | [Models](https://api-docs.deepseek.com/quick_start/pricing/), [tools](https://api-docs.deepseek.com/guides/tool_calls/) |
 | Gemini | Chat Completions, which Google calls beta | [Compatibility](https://ai.google.dev/gemini-api/docs/openai) |
 | GPT | Responses. From GPT-5.4, Chat Completions refuses tools when reasoning is on | [Migration](https://developers.openai.com/api/docs/guides/migrate-to-responses) |
 | Other, also on the user's own computer | Chat Completions at the address the user gives | |
 
-Model names change every few months, so the app asks the provider for its list rather than shipping one. Each provider's terms must be read before its entry is shown. The list says which providers were really tested.
+Model names change every few months, so the app asks the provider for its list rather than shipping one. The list says which providers were really tested.
+
+The terms of each were read on 2026-12-26. None forbids a person from using their own key in a program on their own computer. What matters to the person is said beside each choice:
+
+- Claude: a key from the Claude Console, never a subscription.
+- DeepSeek: terms under the law of China; its privacy policy must be read before sending company data.
+- Gemini: the free service may be read by people and used for improvement; in the European Economic Area, Switzerland and the United Kingdom only the paid service is allowed here.
+- GPT: what is sent this way is not used for training unless accepted.

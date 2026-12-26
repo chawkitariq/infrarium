@@ -8,7 +8,7 @@
 |---|---|
 | 0 Design | Approved 2026-12-26 |
 | 1 Import and view | Built and tested on Linux. Waiting for the owner to try it on Windows, run the performance test there, and approve |
-| 1b One world, read-only agents | Parts 1 to 4 of 6 done: neutral base, nested places, one world in the app, first launch and adding things, external agents |
+| 1b One world, read-only agents | Built and tested on Linux. Waiting for the owner |
 | 2 Simulate and cost | Not started |
 | 3 Apply, revisions, destroy, rollback | Not started |
 | 4 MCP, CLI, autonomy, rules | Not started |
@@ -76,6 +76,23 @@
 | Connect, ask, point, answer and remove in the real app | `desktop/e2e/app.test.ts` |
 
 Tried by hand on Linux with the real programs and a stand-in for the AI: Claude Code 2.1.358, Codex 0.180.0 and Gemini CLI 0.74.1 each took the command, started Infrarium and used a tool. Antigravity CLI is not tried: its download is blocked here. None was tried on Windows or macOS, or with a real AI.
+
+## Milestone 1b, part 5
+
+- A person gives an AI address and their own key, and asks questions beside the world. The answer names things with numbers that are also on the blocks.
+- Claude, DeepSeek, Gemini, GPT and "Other" (any compatible address, also on this computer) are offered in alphabetical order. No provider and no model is chosen in advance. The models come from the provider's own list, or are typed.
+- The agent has the same tools as others, minus the two that take a folder. It runs in its own process, and stops at a monthly limit.
+- The key goes to the system's store. On the command line: `connect-ai`, `ask-ai`, `models`, `save-key`, `forget-key`.
+
+| Proof | Test |
+|---|---|
+| The same conversation in the three formats, with the reasoning given back | `TestTheSameConversationInEachFormat` |
+| The key is never in the data folder, the page, the output or a prompt | `TestABuiltInAgentKeepsItsKeyToItself`, `desktop/e2e/app.test.ts` |
+| The key does not follow a redirection, and only goes to its own address | `TestProblemsAreSaidWithoutTheKey`, `TestAKeyOnlyGoesWhereItWasGivenFor` |
+| It stops at its limit, when asked, or when it turns in circles | `engine/internal/agent/agent_test.go` |
+| A tool that was not offered is refused | `TestAToolThatWasNotOfferedIsRefused` |
+
+**No provider was tried with a real key.** The system's key store was used for real on Linux with GNOME Keyring, not on Windows or macOS. Answers arrive in one piece, not word by word. The limit counts what the provider reports, so a limit at the provider is the only certain one.
 
 Not tested: a real Azure account, or a comparison with the real Azure provider. Azure subscriptions are found from the names Azure CLI saved.
 

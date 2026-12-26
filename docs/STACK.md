@@ -15,8 +15,10 @@ License column: "OK" means usable whether Infrarium later chooses a permissive o
 | `coder/websocket` | 1.8.17 | ISC | OK |
 | `hashicorp/hcl/v2` | 2.26.0 | MPL-2.0 | Static import. OK with conditions, below |
 | `hashicorp/terraform-json` | 0.29.0 | MPL-2.0 | Reads plan and state JSON. OK with conditions, below |
-| `anthropics/anthropic-sdk-go` | 1.84.0 | MIT | Built-in agents, Milestone 5. Behind our provider adapter. Recheck then |
-| `zalando/go-keyring` | 0.2.9 | MIT | System credential store on the three systems, Milestone 5. On Linux it needs a Secret Service such as GNOME Keyring |
+| `google/jsonschema-go` | 0.4.4 | MIT | Describes the agents' tools. Comes with the MCP SDK, along with `uritemplate` (BSD-3), `segmentio/encoding` (MIT), `golang.org/x/oauth2` and `x/time` (BSD-3) |
+| No AI provider library | | | Built-in agents speak three HTTP formats directly, so every provider is treated the same ([D-35](DECISIONS.md)) |
+| `golang.org/x/term` | 0.49.0 | BSD-3 | Hides a key typed on the command line |
+| `zalando/go-keyring` | 0.2.9 | MIT | System credential store on the three systems. Brings `godbus/dbus` (BSD-2) and `danieljoos/wincred` (MIT). Used for real on Linux only. On Linux it needs a Secret Service such as GNOME Keyring |
 
 MPL-2.0 is copyleft per file: changes to *those files* must be published, our own files are unaffected. It works with permissive and GPL projects.
 
