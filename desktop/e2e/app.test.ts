@@ -75,7 +75,7 @@ test("a block can be picked in the picture itself", async () => {
     const label = (await block("Web server 2").boundingBox())!; // a selected label sits on its block
     await block("Internet").click();
     await expect(page.locator("aside h2").first()).toHaveText("Internet");
-    await page.mouse.click(label.x + label.width / 2, label.y + label.height + 5);
+    await page.mouse.click(label.x + label.width / 2, label.y + label.height + 2);
     await expect(page.locator("aside h2").first(), view).toHaveText("Web server 2");
   }
 });

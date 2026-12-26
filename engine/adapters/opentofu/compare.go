@@ -198,7 +198,10 @@ func adoptBackend(from, to, project string) (workspace string, err error) {
 			return "", err
 		}
 	}
-	typ, path, dirs := codeBackend(from)
+	typ, path, dirs, err := codeBackend(from)
+	if err != nil {
+		return "", fmt.Errorf("where this project keeps its state cannot be read: %w", err)
+	}
 	if saved.Backend != nil {
 		typ = saved.Backend.Type
 		path, _ = saved.Backend.Config["path"].(string)
@@ -225,10 +228,13 @@ func adoptBackend(from, to, project string) (workspace string, err error) {
 }
 
 // codeBackend reads where the code says its state is kept.
-func codeBackend(dir string) (typ, path, workspaces string) {
+func codeBackend(dir string) (typ, path, workspaces string, err error) {
+	if dir, err = filepath.EvalSymlinks(dir); err != nil {
+		return "", "", "", err
+	}
 	files, err := newReader(dir).parse(dir)
 	if err != nil {
-		return "", "", "" // the tool will explain it
+		return "", "", "", err
 	}
 	text := func(b *hclsyntax.Body, name string) string {
 		if a := b.Attributes[name]; a != nil {
@@ -245,7 +251,7 @@ func codeBackend(dir string) (typ, path, workspaces string) {
 			}
 			for _, b := range t.Body.Blocks {
 				if b.Type == "cloud" {
-					return "cloud", "", ""
+					return "cloud", "", "", nil
 				}
 				if b.Type == "backend" && len(b.Labels) == 1 {
 					typ, path, workspaces = b.Labels[0], text(b.Body, "path"), text(b.Body, "workspace_dir")
@@ -253,7 +259,7 @@ func codeBackend(dir string) (typ, path, workspaces string) {
 			}
 		}
 	}
-	return typ, path, workspaces
+	return typ, path, workspaces, nil
 }
 
 var errorLine = regexp.MustCompile(`(?m)^(?:│ )?Error: (.+?)\r?$`)

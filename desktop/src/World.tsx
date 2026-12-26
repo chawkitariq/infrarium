@@ -235,7 +235,11 @@ function Labels({ layout, paths, selected, onSelect, host, limit = 50 }: {
         if (l.or) {
           v.copy(l.or).project(camera); // the other corner of the zone
           [left, top] = [(v.x + 1) * cx, (1 - v.y) * cy - h / 2];
-        } else top += free(left, top - h) ? -h : h; // just above the block, else just below
+        } else {
+          // The nearest free place around the block: above, below, then beside.
+          const near = [[0, -h], [0, h], [w / 2, 0], [-w / 2, 0], [w / 2, -h], [-w / 2, -h], [w / 2, h], [-w / 2, h], [0, -2 * h], [0, 2 * h]].find(([dx, dy]) => free(left + dx!, top + dy!));
+          if (near) [left, top] = [left + near[0]!, top + near[1]!];
+        }
         if (!free(left, top)) continue;
       }
       taken.push([left, top, left + w, top + h]);

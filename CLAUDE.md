@@ -45,8 +45,10 @@ Policy is enforced in the engine, never by instructions to an agent. When an eff
 | Real app, end to end | `desktop/` | `npm run build && npm run e2e` (Linux without a screen: `xvfb-run -a`) |
 | Run the app | `desktop/` | `npm start` |
 | 3D performance | `desktop/` | `npm run perf` (add `-- --short` for a quick look) |
-| Windows folder that runs without installing | `desktop/` | `npm run portable` |
+| Windows folder that runs without installing, from any system | `desktop/` | `npm run portable -- windows` |
 
 `api/openapi.yaml` is the contract. After changing it: `go generate ./...` in `engine/`, and `npm run generate` in `api/`. CI rejects stale generated code.
+
+**Do not start GitHub Actions without the owner's go-ahead.** The workflow has no automatic trigger; keep it that way.
 
 An operation only a human may do is marked `x-human-only` in the contract and listed in `engine/internal/policy`; a test keeps them equal.

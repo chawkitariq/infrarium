@@ -337,5 +337,13 @@ func TestStateThatCannotBeFoundIsRefused(t *testing.T) {
 		if (err == nil) != (want == "") || (err != nil && !strings.Contains(err.Error(), want)) {
 			t.Errorf("%s: %v", code, err)
 		}
+		// The same through a link, as temporary folders are on macOS.
+		link := filepath.Join(t.TempDir(), "link")
+		if os.Symlink(dir, link) != nil {
+			continue // needs a right on Windows
+		}
+		if _, linked := adoptBackend(link, to, to); (linked == nil) != (want == "") {
+			t.Errorf("%s through a link: %v", code, linked)
+		}
 	}
 }

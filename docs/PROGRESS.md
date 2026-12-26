@@ -7,7 +7,7 @@
 | Milestone | State |
 |---|---|
 | 0 Design | Approved 2026-12-26 |
-| 1 Import and view | Built. Waiting for the performance test on Windows and the owner's approval |
+| 1 Import and view | Built and tested on Linux. Waiting for the owner to try it on Windows, run the performance test there, and approve |
 | 2 Simulate and cost | Not started |
 | 3 Apply, revisions, destroy, rollback | Not started |
 | 4 MCP, CLI, autonomy, rules | Not started |
@@ -16,7 +16,7 @@
 
 ## Needed from the owner
 
-1. Run the performance test on the Windows computer.
+1. Try the portable folder on the Windows computer, and run `Performance test.cmd` in it.
 
 ## What Milestone 1 can do
 
@@ -39,6 +39,11 @@
 | The page cannot trust a project by itself | "no way out" in `desktop/e2e/app.test.ts` |
 
 ## Not built, simulated or untested
+
+- **The app on Windows and macOS is unconfirmed.** The owner chose to leave GitHub Actions out of this milestone. In the last run before that, the engine passed on both except one test, and the app test stopped early on both. The two causes were reproduced and fixed on Linux: a temporary folder reached through a link, and names hidden in a small window. The fixes have not run on Windows or macOS.
+- The same run could not take a screenshot on GitHub's Linux machine. That cause is not known; it does not happen in our own Linux environment.
+- The real AWS provider test last ran on GitHub before the review fixes, on all three systems, and again on Linux after them. It cannot run in our own environment, which cannot reach the provider registry.
+- The portable Windows folder is made on Linux and has never been opened on Windows.
 
 - Health, cost, history, agents, changes and the timeline are not built. The app says so where they will appear.
 - "Exists" comes from OpenTofu's comparison. It is as old as that comparison, not live.
@@ -65,6 +70,8 @@
 - Performance thresholds are proposals.
 - Infracost v2: what a scan sends is not confirmed.
 
+- GitHub Actions starts by hand only, with the owner's go-ahead. It must be on the main branch before the button appears.
+
 ## Log
 
 - 2026-12-26: Milestone 0 documents written; stack versions and licenses checked.
@@ -72,5 +79,5 @@
 - 2026-12-26: owner decided D-07, built-in estimator with Infracost optional, then the four price sources in order.
 - 2026-12-26: independent review by a fresh subagent, 15 findings, all addressed in the documents. The main ones: Git and ordinary code could bypass protected mode, repairs without code change were impossible, backups were not enforced. The corrected version has not had a second review.
 - 2026-12-26: owner approved the design and the desktop wireframes; Milestone 1 started.
-- 2026-12-26: Milestone 1 built: engine, command line, desktop app, tests on three systems.
+- 2026-12-26: Milestone 1 built: engine, command line, desktop app, tests on Linux.
 - 2026-12-26: independent review of Milestone 1 by a fresh subagent: 20 confirmed findings. The main ones: the page could trust a project without the system's question, comparing could miss the real state or create a workspace, some unknown values were shown as facts, and sensitive values could leak through `for_each`. All fixed, each with a test in `review_test.go`, `server_test.go` or `app.test.ts`, except switching off Electron's unused features (Milestone 6) and absolute paths, both listed above. The corrected version has not had a second review.
