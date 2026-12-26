@@ -50,8 +50,10 @@ type Resource struct {
 	Uses []string
 	// ZoneHint is set when the availability zone is picked by position from an unknown list.
 	ZoneHint string
-	File     string
-	Line     int
+	// Region is where the provider was told to work, when the files say so.
+	Region string
+	File   string
+	Line   int
 
 	// Set only by a comparison with what exists.
 	Lifecycle string
@@ -88,11 +90,13 @@ type module struct {
 	res     []*block
 	data    []*block
 	calls   map[string]*hclsyntax.Block
+	setups  map[string]*hclsyntax.Body // provider blocks, by name or name.alias
 	outputs map[string]hclsyntax.Expression
 	hidden  map[string]bool // outputs declared sensitive
 	attrs   map[string]bool
 	above   []string // folders of the modules that contain this one
 
+	regions  map[string]string // of each provider setup, own or received
 	inputs   map[string]cty.Value
 	localV   map[string]cty.Value
 	resV     map[string]map[string]cty.Value // type -> name -> value
@@ -298,7 +302,7 @@ func (r *reader) load(dir, prefix string, above []string) (*module, error) {
 	}
 	m := &module{reader: r, prefix: prefix, dir: dir, above: append(slices.Clone(above), filepath.Clean(dir)),
 		vars: map[string]*hclsyntax.Block{}, locals: map[string]hclsyntax.Expression{},
-		calls: map[string]*hclsyntax.Block{}, outputs: map[string]hclsyntax.Expression{}, hidden: map[string]bool{},
+		calls: map[string]*hclsyntax.Block{}, setups: map[string]*hclsyntax.Body{}, outputs: map[string]hclsyntax.Expression{}, hidden: map[string]bool{},
 		attrs:  map[string]bool{"id": true, "arn": true, "name": true},
 		inputs: map[string]cty.Value{}, localV: map[string]cty.Value{}, resV: map[string]map[string]cty.Value{},
 		outV: map[string]cty.Value{}, children: map[string]map[string]*module{},
@@ -319,6 +323,14 @@ func (r *reader) load(dir, prefix string, above []string) (*module, error) {
 				m.data = append(m.data, &block{typ: b.Labels[0], name: b.Labels[1], body: b.Body, file: f.path})
 			case b.Type == "module" && len(b.Labels) == 1:
 				m.calls[b.Labels[0]] = b
+			case b.Type == "provider" && len(b.Labels) == 1:
+				name := b.Labels[0]
+				if a := b.Body.Attributes["alias"]; a != nil {
+					if v, _ := open(value(a.Expr, nil)); v.Type() == cty.String && v.IsKnown() && !v.IsNull() {
+						name += "." + v.AsString()
+					}
+				}
+				m.setups[name] = b.Body
 			case b.Type == "output" && len(b.Labels) == 1:
 				if a := b.Body.Attributes["value"]; a != nil {
 					m.hidden[b.Labels[0]] = isTrue(b.Body.Attributes["sensitive"])
@@ -617,6 +629,19 @@ func (m *module) evaluate() {
 	m.evaluateLocals()
 	ctx := m.scope()
 
+	regions := maps.Clone(m.regions)
+	if regions == nil {
+		regions = map[string]string{}
+	}
+	for name, body := range m.setups {
+		regions[name] = ""
+		if a := body.Attributes["region"]; a != nil {
+			if v, secret := open(value(a.Expr, ctx)); !secret && v.Type() == cty.String && v.IsKnown() && !v.IsNull() {
+				regions[name] = v.AsString()
+			}
+		}
+	}
+
 	m.found = nil
 	next := map[string]map[string]cty.Value{}
 	for _, b := range m.res {
@@ -624,9 +649,13 @@ func (m *module) evaluate() {
 		var list []cty.Value
 		byKey := map[string]cty.Value{}
 		insts := m.instances(address, b.body, ctx)
+		setup, _, _ := strings.Cut(b.typ, "_")
+		if a := b.body.Attributes["provider"]; a != nil {
+			setup = setupName(a.Expr)
+		}
 		for _, in := range insts {
 			ictx := child(ctx, in.vars)
-			r := Resource{Address: address + in.suffix, Type: b.typ, Name: b.name, File: b.file, Line: b.body.SrcRange.Start.Line}
+			r := Resource{Address: address + in.suffix, Type: b.typ, Name: b.name, Region: regions[setup], File: b.file, Line: b.body.SrcRange.Start.Line}
 			uses := map[string]bool{}
 			r.Attrs = m.body(b.body, ictx, uses)
 			for _, meta := range []string{"count", "for_each", "provider", "depends_on", "lifecycle", "provisioner", "connection"} {
@@ -683,7 +712,7 @@ func (m *module) evaluate() {
 
 	ctx = m.scope()
 	for name, call := range m.calls {
-		m.evaluateCall(name, call, ctx)
+		m.evaluateCall(name, call, ctx, regions)
 	}
 	ctx = m.scope()
 	for n, e := range m.outputs {
@@ -696,7 +725,7 @@ func (m *module) evaluate() {
 	}
 }
 
-func (m *module) evaluateCall(name string, call *hclsyntax.Block, ctx *hcl.EvalContext) {
+func (m *module) evaluateCall(name string, call *hclsyntax.Block, ctx *hcl.EvalContext, regions map[string]string) {
 	address := m.prefix + "module." + name
 	src := cty.NilVal
 	if a := call.Body.Attributes["source"]; a != nil {
@@ -712,6 +741,24 @@ func (m *module) evaluateCall(name string, call *hclsyntax.Block, ctx *hcl.EvalC
 	if slices.Contains(m.above, dir) {
 		m.reader.note("%s contains itself, so it was not read.", address)
 		return
+	}
+	// A module receives the plain setups, and the ones it is given by name.
+	given := map[string]string{}
+	for name, region := range regions {
+		if !strings.Contains(name, ".") {
+			given[name] = region
+		}
+	}
+	if a := call.Body.Attributes["providers"]; a != nil {
+		if o, ok := a.Expr.(*hclsyntax.ObjectConsExpr); ok {
+			for _, item := range o.Items {
+				key := item.KeyExpr
+				if k, ok := key.(*hclsyntax.ObjectConsKeyExpr); ok {
+					key = k.Wrapped
+				}
+				given[setupName(key)] = regions[setupName(item.ValueExpr)]
+			}
+		}
 	}
 	kids := map[string]*module{}
 	for _, in := range m.instances(address, call.Body, ctx) {
@@ -732,10 +779,26 @@ func (m *module) evaluateCall(name string, call *hclsyntax.Block, ctx *hcl.EvalC
 				c.inputs[n] = v
 			}
 		}
+		c.regions = given
 		c.evaluate()
 		kids[in.suffix] = c
 	}
 	m.children[name] = kids
+}
+
+// setupName reads a mention of a provider setup, such as aws or aws.paris.
+func setupName(e hclsyntax.Expression) string {
+	t, d := hcl.AbsTraversalForExpr(e)
+	if d.HasErrors() {
+		return ""
+	}
+	name := t.RootName()
+	if len(t) > 1 {
+		if a, ok := t[1].(hcl.TraverseAttr); ok {
+			name += "." + a.Name
+		}
+	}
+	return name
 }
 
 func (m *module) collect() []Resource {

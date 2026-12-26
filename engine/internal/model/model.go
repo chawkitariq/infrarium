@@ -42,6 +42,15 @@ type Thing struct {
 	File       string     `json:"file,omitempty"`
 	Line       int        `json:"line,omitempty"`
 	Facts      []Fact     `json:"facts"`
+	// Location says where it is, from the widest place to the narrowest.
+	Location []Step `json:"location,omitempty"`
+}
+
+// Step is one level of a location, such as a cloud, a region or a site.
+type Step struct {
+	Kind     string `json:"kind"`
+	Name     string `json:"name"`
+	Provider string `json:"provider,omitempty"`
 }
 
 type Link struct {

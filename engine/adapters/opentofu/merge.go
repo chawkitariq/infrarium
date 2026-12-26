@@ -93,6 +93,11 @@ func merge(static []Resource, plan *tfjson.Plan, now time.Time) ([]Resource, []s
 		if r.Lifecycle == "delete" {
 			values, secret, unknown = before, asMap(c.Change.BeforeSensitive), nil
 		}
+		for _, k := range []string{"region", "location"} { // where it is, for a place
+			if s, ok := values[k].(string); ok && !hidden(secret[k]) && r.Attrs[k] == nil {
+				r.Attrs[k] = s
+			}
+		}
 		r.Changing = map[string]bool{}
 		for k, v := range values {
 			if hidden(secret[k]) || v == nil {

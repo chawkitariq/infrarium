@@ -39,20 +39,17 @@ func BuildGraph(rs []Resource, notes []string) model.Graph {
 	for _, a := range b.order {
 		b.things[a] = b.thing(b.byAddr[a])
 	}
-	b.tiers()
-	for _, a := range b.order {
-		if r := b.byAddr[a]; r.Type == "aws_subnet" { // before what they contain
-			if v := b.refs(r.Attrs["vpc_id"], "aws_vpc"); len(v) == 1 {
-				b.things[a].Parent = v[0]
-			}
-		}
+	for _, d := range dialects {
+		d.zones(b) // before what they contain
 	}
 	for _, a := range b.order {
 		b.place(b.byAddr[a])
 	}
 	b.owners()
-	b.traffic()
-	b.access()
+	for _, d := range dialects {
+		d.traffic(b)
+		d.access(b)
+	}
 
 	g := model.Graph{Resources: len(rs), Things: []model.Thing{}, Links: []model.Link{}, Notes: slices.AppendSeq([]string{}, maps.Keys(b.notes)), ReadAt: time.Now().UTC()}
 	touched := false
@@ -102,9 +99,9 @@ func (b *builder) text(v any) (string, bool) {
 
 func (b *builder) thing(r *Resource) *model.Thing {
 	e := lookup(r.Type)
-	provider, _, _ := strings.Cut(r.Type, "_")
+	provider, location := locate(r)
 	t := &model.Thing{ID: r.Address, Address: r.Address, Kind: e.kind, Provider: provider, Type: r.Type, Label: e.label,
-		Name: b.name(r), DataClass: e.data, Lifecycle: "declared", Prominence: e.prominence, Provenance: model.Declared,
+		Name: b.name(r), DataClass: e.data, Lifecycle: "declared", Prominence: e.prominence, Provenance: model.Declared, Location: location,
 		File: r.File, Line: r.Line, Facts: []model.Fact{}}
 	if r.Lifecycle != "" {
 		t.Lifecycle = r.Lifecycle
@@ -188,77 +185,6 @@ func list(v any) []any {
 	return []any{v}
 }
 
-// tiers decides which subnets reach the internet, from the routes alone.
-func (b *builder) tiers() {
-	tableTier := map[string]string{}
-	consider := func(table string, route map[string]any) {
-		dest := first(route, "destination_cidr_block", "cidr_block", "destination_ipv6_cidr_block", "ipv6_cidr_block")
-		if dest == nil {
-			return // a prefix list or a local route
-		}
-		if s, ok := b.text(dest); ok && !everyone(s) {
-			return
-		}
-		switch {
-		case len(b.refs(route["gateway_id"], "aws_internet_gateway")) > 0:
-			tableTier[table] = "public"
-		case tableTier[table] == "public":
-		case len(b.refs(route["nat_gateway_id"], "aws_nat_gateway")) > 0:
-			tableTier[table] = "private"
-		case tableTier[table] != "private":
-			tableTier[table] = "unknown" // it leads somewhere we do not understand
-		}
-	}
-	lost := false // a route whose table is not known could belong to any of them
-	for _, a := range b.order {
-		r := b.byAddr[a]
-		switch r.Type {
-		case "aws_route_table":
-			if tableTier[a] == "" {
-				tableTier[a] = "isolated"
-			}
-			for _, x := range list(r.Attrs["route"]) {
-				if m, ok := x.(map[string]any); ok {
-					consider(a, m)
-				} else {
-					tableTier[a] = "unknown"
-				}
-			}
-		case "aws_route":
-			tables := b.refs(r.Attrs["route_table_id"], "aws_route_table")
-			for _, t := range tables {
-				consider(t, r.Attrs)
-			}
-			lost = lost || len(tables) == 0
-		}
-	}
-	for _, a := range b.order {
-		if b.byAddr[a].Type == "aws_subnet" {
-			b.things[a].Tier = "unknown"
-		}
-	}
-	for _, a := range b.order {
-		r := b.byAddr[a]
-		if r.Type != "aws_route_table_association" {
-			continue
-		}
-		for _, s := range b.refs(r.Attrs["subnet_id"], "aws_subnet") {
-			for _, t := range b.refs(r.Attrs["route_table_id"], "aws_route_table") {
-				b.things[s].Tier = tableTier[t]
-				if lost && tableTier[t] == "isolated" {
-					b.things[s].Tier = "unknown"
-				}
-			}
-		}
-	}
-	names := map[string]string{"public": "Public subnet", "private": "Private subnet", "isolated": "Isolated subnet"}
-	for _, a := range b.order {
-		if t := b.things[a]; t.Type == "aws_subnet" && names[t.Tier] != "" {
-			t.Label = names[t.Tier]
-		}
-	}
-}
-
 func first(m map[string]any, keys ...string) any {
 	for _, k := range keys {
 		if v, ok := m[k]; ok && v != nil && v != "" {
@@ -274,21 +200,8 @@ func everyone(cidr string) bool {
 	return err == nil && p.Bits() <= 1
 }
 
-// Where AWS resources say which subnets, groups and networks they use. Any other
-// mention, such as an environment variable, says nothing about placement.
-var (
-	subnetAttrs = []string{"subnet_id", "subnet_ids", "subnets", "vpc_zone_identifier", "vpc_config", "vpc_options", "network_configuration",
-		"network_interface", "network_interfaces", "subnet_mapping", "db_subnet_group_name", "subnet_group_name"}
-	groupAttrs = []string{"vpc_security_group_ids", "security_groups", "security_group_ids", "vpc_config", "vpc_options", "network_configuration",
-		"network_interfaces"}
-	// These always live in a network, even when the code does not say which.
-	networked = map[string]bool{"aws_instance": true, "aws_spot_instance_request": true, "aws_autoscaling_group": true, "aws_ecs_service": true,
-		"aws_eks_cluster": true, "aws_eks_node_group": true, "aws_db_instance": true, "aws_rds_cluster": true, "aws_rds_cluster_instance": true,
-		"aws_elasticache_cluster": true, "aws_elasticache_replication_group": true, "aws_lb": true, "aws_alb": true, "aws_elb": true,
-		"aws_nat_gateway": true}
-)
-
-// place finds the zone that contains a resource.
+// place finds the zone that contains a resource. Which zones it uses is said
+// by the dialect of its provider.
 func (b *builder) place(r *Resource) {
 	t := b.things[r.Address]
 	for _, u := range r.Uses {
@@ -296,49 +209,74 @@ func (b *builder) place(r *Resource) {
 			b.link(r.Address, u, "depends_on", "")
 		}
 	}
-	if t.Prominence != block_ {
+	d := dialectOf(r.Type)
+	if t.Prominence != block_ || d == nil {
 		return
 	}
-	subnets := map[string]bool{}
-	said := false
-	for _, n := range subnetAttrs {
-		v, has := r.Attrs[n]
-		said = said || (has && v != nil)
-		for _, s := range b.refs(v, "aws_subnet") {
-			subnets[s] = true
-		}
-		for _, g := range b.refs(v, "aws_db_subnet_group", "aws_elasticache_subnet_group") {
-			for _, s := range b.refs(b.byAddr[g].Attrs["subnet_ids"], "aws_subnet") {
-				subnets[s] = true
-			}
-		}
-	}
-	keys := slices.Sorted(maps.Keys(subnets))
+	subnets, network, expected := d.networkOf(b, r)
 	switch {
-	case len(keys) == 1:
-		t.Parent = keys[0]
-	case len(keys) > 1:
-		vpcs := map[string]bool{}
-		for _, s := range keys {
+	case len(subnets) == 1:
+		t.Parent = subnets[0]
+	case len(subnets) > 1:
+		networks := map[string]bool{}
+		for _, s := range subnets {
 			b.link(r.Address, s, "attached_to", "")
 			if p := b.things[s].Parent; p != "" {
-				vpcs[p] = true
+				networks[p] = true
 			}
 		}
-		if len(vpcs) == 1 {
-			t.Parent = slices.Collect(maps.Keys(vpcs))[0]
+		if len(networks) == 1 {
+			t.Parent = slices.Collect(maps.Keys(networks))[0]
 		}
 	default:
-		if v := b.refs(r.Attrs["vpc_id"], "aws_vpc"); len(v) == 1 {
-			t.Parent = v[0]
-		}
+		t.Parent = network
 	}
-	if t.Parent == "" && (said || networked[r.Type]) {
+	if t.Parent == "" && expected {
 		t.Tier = "unknown"
 		b.note("%s: the network it is in is not known from the files.", r.Address)
 	}
 	if t.Parent != "" {
 		b.link(t.Parent, r.Address, "contains", "")
+	}
+}
+
+// rule says who may reach the members of a group, in words common to all
+// providers.
+type rule struct {
+	origin  string   // the resource that says so
+	port    string   // "443", "1-1024", "every port" or "port not known"
+	from    []string // things
+	ranges  []string // addresses or named networks, as written
+	unclear bool
+}
+
+// allow draws a rule for the things it protects.
+func (b *builder) allow(members []string, r rule) {
+	from := slices.Clone(r.from)
+	for _, s := range r.ranges {
+		if everyone(s) {
+			from = append(from, InternetID)
+			continue
+		}
+		for _, t := range members {
+			f := model.Fact{Name: "Also open to", Value: s + " on " + portName(r.port), Provenance: b.things[r.origin].Provenance}
+			if x := b.things[t]; !slices.Contains(x.Facts, f) {
+				x.Facts = append(x.Facts, f)
+			}
+		}
+	}
+	if r.unclear {
+		b.note("%s: who may use %s is not fully known from the files.", r.origin, portName(r.port))
+	}
+	n := 0
+	for _, f := range from {
+		for _, t := range members {
+			if n++; n > maxPairs {
+				b.note("%s connects more than %d pairs. Only the first are drawn.", r.origin, maxPairs)
+				return
+			}
+			b.link(f, t, "allows", r.port)
+		}
 	}
 }
 
@@ -392,181 +330,6 @@ func (b *builder) owners() {
 }
 
 func isFalse(v any) bool { x, ok := bare(v).(bool); return v == nil || (ok && !x) }
-
-// traffic follows load balancers to what they serve.
-func (b *builder) traffic() {
-	targets := map[string][]string{}
-	for _, a := range b.order {
-		r := b.byAddr[a]
-		switch r.Type {
-		case "aws_lb_target_group_attachment":
-			for _, g := range b.refs(r.Attrs["target_group_arn"], "aws_lb_target_group") {
-				targets[g] = append(targets[g], b.refs(r.Attrs["target_id"])...)
-			}
-		case "aws_autoscaling_group", "aws_ecs_service":
-			v := []any{r.Attrs["target_group_arns"], r.Attrs["load_balancer"]}
-			for _, g := range b.refs(v, "aws_lb_target_group") {
-				targets[g] = append(targets[g], a)
-			}
-		case "aws_autoscaling_attachment":
-			for _, g := range b.refs(r.Attrs["lb_target_group_arn"], "aws_lb_target_group") {
-				targets[g] = append(targets[g], b.refs(r.Attrs["autoscaling_group_name"], "aws_autoscaling_group")...)
-			}
-		}
-	}
-	balancers := []string{"aws_lb", "aws_alb", "aws_elb"}
-	send := func(lb string, actions any) {
-		for _, g := range b.refs(actions, "aws_lb_target_group") {
-			for _, t := range targets[g] {
-				port, _ := b.text(b.byAddr[g].Attrs["port"])
-				b.link(lb, t, "routes_to", port)
-			}
-		}
-	}
-	listenerLB := map[string]string{}
-	for _, a := range b.order {
-		r := b.byAddr[a]
-		if slices.Contains(balancers, r.Type) && isFalse(r.Attrs["internal"]) {
-			b.link(InternetID, a, "routes_to", "")
-		}
-		if r.Type == "aws_elb" {
-			for _, t := range b.refs(r.Attrs["instances"]) {
-				b.link(a, t, "routes_to", "")
-			}
-		}
-		if r.Type == "aws_lb_listener" {
-			for _, lb := range b.refs(r.Attrs["load_balancer_arn"], balancers...) {
-				listenerLB[a] = lb
-				send(lb, r.Attrs["default_action"])
-			}
-		}
-	}
-	for _, a := range b.order {
-		if r := b.byAddr[a]; r.Type == "aws_lb_listener_rule" {
-			for _, l := range b.refs(r.Attrs["listener_arn"], "aws_lb_listener") {
-				if listenerLB[l] != "" {
-					send(listenerLB[l], r.Attrs["action"])
-				}
-			}
-		}
-	}
-}
-
-func (b *builder) ports(m map[string]any) string {
-	proto, _ := b.text(first(m, "protocol", "ip_protocol"))
-	if proto == "-1" || proto == "all" {
-		return "every port"
-	}
-	from, ok1 := b.text(m["from_port"])
-	to, ok2 := b.text(m["to_port"])
-	switch {
-	case !ok1 || !ok2:
-		return "port not known"
-	case from == to:
-		return from
-	}
-	return from + "-" + to
-}
-
-// access reads security groups to say who may reach what.
-func (b *builder) access() {
-	for _, a := range b.order {
-		r := b.byAddr[a]
-		if b.things[a].Prominence != block_ || r.Type == "aws_security_group" {
-			continue
-		}
-		sources := []*Resource{r}
-		for _, n := range []string{"launch_template", "launch_configuration", "mixed_instances_policy"} {
-			for _, l := range b.refs(r.Attrs[n], "aws_launch_template", "aws_launch_configuration") {
-				sources = append(sources, b.byAddr[l])
-			}
-		}
-		groups := map[string]bool{}
-		for _, src := range sources {
-			for _, n := range groupAttrs {
-				v := src.Attrs[n]
-				found := b.refs(v, "aws_security_group")
-				for _, sg := range found {
-					groups[sg] = true
-				}
-				if len(found) == 0 && hasUnknown(v) {
-					b.note("%s: which security rules apply to it is not known from the files.", a)
-				}
-			}
-		}
-		for sg := range groups {
-			b.members[sg] = append(b.members[sg], a)
-		}
-	}
-	allow := func(to, origin string, rule map[string]any) {
-		port := b.ports(rule)
-		unclear := false
-		var from []string
-		for _, k := range []string{"security_groups", "source_security_group_id", "referenced_security_group_id"} {
-			found := b.refs(rule[k], "aws_security_group")
-			for _, sg := range found {
-				from = append(from, b.members[sg]...)
-			}
-			unclear = unclear || (len(found) == 0 && rule[k] != nil && hasUnknown(rule[k]))
-		}
-		if self, _ := bare(rule["self"]).(bool); self {
-			from = append(from, b.members[to]...)
-		}
-		for _, k := range []string{"cidr_blocks", "ipv6_cidr_blocks", "cidr_ipv4", "cidr_ipv6"} {
-			for _, c := range list(rule[k]) {
-				switch s, ok := b.text(c); {
-				case !ok:
-					unclear = true
-				case everyone(s):
-					from = append(from, InternetID)
-				default:
-					for _, t := range b.members[to] {
-						f := model.Fact{Name: "Also open to", Value: s + " on " + portName(port), Provenance: b.things[origin].Provenance}
-						if x := b.things[t]; !slices.Contains(x.Facts, f) {
-							x.Facts = append(x.Facts, f)
-						}
-					}
-				}
-			}
-		}
-		if len(list(rule["prefix_list_ids"])) > 0 || rule["prefix_list_id"] != nil {
-			unclear = true
-		}
-		if unclear {
-			b.note("%s: who may use %s is not fully known from the files.", origin, portName(port))
-		}
-		n := 0
-		for _, f := range from {
-			for _, t := range b.members[to] {
-				if n++; n > maxPairs {
-					b.note("%s connects more than %d pairs. Only the first are drawn.", origin, maxPairs)
-					return
-				}
-				b.link(f, t, "allows", port)
-			}
-		}
-	}
-	for _, a := range b.order {
-		r := b.byAddr[a]
-		switch r.Type {
-		case "aws_security_group":
-			for _, x := range list(r.Attrs["ingress"]) {
-				if m, ok := x.(map[string]any); ok {
-					allow(a, a, m)
-				} else {
-					b.note("%s: some of its rules are not known from the files.", a)
-				}
-			}
-		case "aws_security_group_rule", "aws_vpc_security_group_ingress_rule":
-			if typ, _ := bare(r.Attrs["type"]).(string); r.Type == "aws_security_group_rule" && typ != "ingress" {
-				continue
-			}
-			for _, to := range b.refs(r.Attrs["security_group_id"], "aws_security_group") {
-				allow(to, a, r.Attrs)
-			}
-		}
-	}
-}
 
 // Drawing every pair of a large group helps nobody and costs a lot.
 const maxPairs = 400
