@@ -4,8 +4,8 @@ import type { World } from "./nest";
 import { T, type Lang } from "./text";
 import type { Seen } from "./WorldPage";
 
-export function Settings({ world, status, lang, onLang, onSee }: {
-  world: World; status?: Schemas["Status"]; lang: Lang; onLang(l: Lang): void; onSee(change: Partial<Seen>): void;
+export function Settings({ world, status, lang, onLang, onAgain, onSee }: {
+  world: World; status?: Schemas["Status"]; lang: Lang; onLang(l: Lang): void; onAgain(): void; onSee(change: Partial<Seen>): void;
 }) {
   const [names, setNames] = useState<Schemas["Discovery"]>();
   useEffect(() => void call<Schemas["Discovery"]>("GET", "/discover").then(setNames, () => undefined), []);
@@ -19,6 +19,7 @@ export function Settings({ world, status, lang, onLang, onSee }: {
             <option value="fr">Français</option>
           </select>
         </label>
+        <div className="row"><button onClick={onAgain}>{T.again}</button></div>
       </section>
       <section className="card">
         <h2>{T.sources}</h2>

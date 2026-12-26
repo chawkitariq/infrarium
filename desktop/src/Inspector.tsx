@@ -41,7 +41,7 @@ export function ThingDetails({ tree, id, shown, onSelect, onOpen }: { tree: Tree
     return <button key={x} className="link" onClick={() => onSelect(x)}>{t ? called(t) : tree.name(x)}</button>;
   };
   const ends = (kind: Link["kind"], side: "from" | "to") => tree.world.links.filter((l) => l.kind === kind && l[side === "from" ? "to" : "from"] === id);
-  const sent = [...new Set((["routes_to", "connects"] as const).flatMap((k) => [...ends(k, "from").map((l) => l.from), ...ends(k, "to").map((l) => l.to)]))];
+  const sent = [...new Set((["routes_to"] as const).flatMap((k) => [...ends(k, "from").map((l) => l.from), ...ends(k, "to").map((l) => l.to)]))];
   const open = ends("allows", "from");
   const details = tree.world.things.filter((t) => t.owner === id);
   const source = tree.world.sources.find((s) => s.id === thing.source);
@@ -59,6 +59,7 @@ export function ThingDetails({ tree, id, shown, onSelect, onOpen }: { tree: Tree
       <dl>
         <div><dt>{T.role}</dt><dd>{word(thing.label)}</dd></div>
         {id !== INTERNET && called(thing) !== thing.name && <div><dt>{T.name}</dt><dd>{thing.name}</dd></div>}
+        {thing.host && <div><dt>{T.sshName}</dt><dd>{thing.host}</dd></div>}
         {thing.address && <div><dt>{T.state}</dt><dd>{T.life[thing.lifecycle]}</dd></div>}
         {source && <div><dt>{T.environment}</dt><dd>{source.name} / {source.environment}</dd></div>}
         {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="stack">{v}</dd></div>)}

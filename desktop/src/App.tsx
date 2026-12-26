@@ -1,22 +1,26 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Add } from "./Add";
 import { call, type Schemas } from "./client";
-import type { World } from "./nest";
+import { Tree, type World } from "./nest";
 import { Settings } from "./Settings";
 import { speak, T, type Lang } from "./text";
+import { Welcome, type Step } from "./Welcome";
 import { WorldPage, type Seen } from "./WorldPage";
 
+const Example = lazy(() => import("./Example"));
+
 export type Page = "world" | "settings" | "add";
-interface Kept { page: Page; lang: Lang; seen: Seen }
+/** start is the step of the first launch that comes next, until it is over. */
+interface Kept { page: Page; lang: Lang; seen: Seen; start?: Step }
 
 const KEY = "infrarium.view";
-const START: Kept = { page: "world", lang: navigator.language.startsWith("fr") ? "fr" : "en", seen: { level: "", view: "3d", access: false, filter: {} } };
+const START: Kept = { page: "world", lang: navigator.language.startsWith("fr") ? "fr" : "en", seen: { level: "", view: "3d", access: false, filter: {} }, start: "welcome" };
 
 /** The app opens as it was left. */
 function kept(): Kept {
   try {
     const k = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Kept>;
-    return { page: k.page === "settings" ? "settings" : "world", lang: k.lang === "fr" || k.lang === "en" ? k.lang : START.lang, seen: { ...START.seen, ...k.seen } };
+    return { page: k.page === "settings" ? "settings" : "world", lang: k.lang === "fr" || k.lang === "en" ? k.lang : START.lang, seen: { ...START.seen, ...k.seen }, start: "seen" in k ? k.start : START.start };
   } catch {
     return START;
   }
@@ -32,7 +36,9 @@ export function App() {
   const [status, setStatus] = useState<Schemas["Status"]>();
   const [world, setWorld] = useState<World>();
   const [problem, setProblem] = useState<string>();
-  const { page, lang, seen } = state;
+  const [example, setExample] = useState(false);
+  const tree = useMemo(() => world && new Tree(world), [world]);
+  const { page, lang, seen, start } = state;
   speak(lang);
 
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(state)), [state]);
@@ -67,6 +73,23 @@ export function App() {
       <svg viewBox="0 0 24 24" aria-hidden>{ICON[p]}</svg><span>{T[p]}</span>
     </button>
   );
+  const adding = tree && <Add tree={tree} reload={async () => {
+    await load();
+    // What was just added is seen on the way back.
+    setState((s) => ({ ...s, seen: { ...s.seen, level: "", selected: undefined, filter: {} } }));
+  }} />;
+  const empty = world && !world.places.length && !world.things.length && !world.sources.length;
+  const step = (s?: Step) => setState((x) => ({ ...x, page: "world", start: s }));
+  if (example) return <Suspense><Example onLeave={() => { setExample(false); step("infrastructure"); }} /></Suspense>;
+  if (!world || !tree) return problem ? <p role="alert" className="alert">{problem}</p> : null;
+  // Someone who already has a world does not start again, unless they ask to.
+  if (start && (start !== "welcome" || empty)) return (
+    <div className="page">
+      <Welcome step={start} onStep={step} onExample={() => setExample(true)} onDone={() => step(undefined)}>
+        {{ infrastructure: { title: T.whereIs, text: T.whereText, body: adding, done: !empty } }}
+      </Welcome>
+    </div>
+  );
   return (
     <div className="app">
       <nav aria-label={T.menu}>
@@ -78,12 +101,15 @@ export function App() {
       </nav>
       <div className="page">
         {problem && <p role="alert" className="alert">{problem}</p>}
-        {world && page === "settings" && <Settings world={world} status={status} lang={lang} onLang={(l) => setState((s) => ({ ...s, lang: l }))} onSee={see} />}
-        {world && page === "add" && <Add onBack={() => go("world")} onAdded={async (source) => {
-          await load();
-          see({ level: "", filter: {}, selected: undefined, source });
-        }} />}
-        {world && page === "world" && <WorldPage world={world} seen={seen} see={see} status={status} reload={load} onAdd={() => go("add")} />}
+        {page === "settings" && <Settings world={world} status={status} lang={lang} onLang={(l) => setState((s) => ({ ...s, lang: l }))} onAgain={() => step("infrastructure")} onSee={see} />}
+        {page === "add" && (
+          <main className="sheet">
+            <button className="link" onClick={() => go("world")}>‹ {T.back}</button>
+            <h1>{T.addTitle}</h1>
+            {adding}
+          </main>
+        )}
+        {page === "world" && <WorldPage world={world} seen={seen} see={see} status={status} reload={load} onAdd={() => go("add")} />}
       </div>
     </div>
   );

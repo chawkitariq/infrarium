@@ -12,6 +12,7 @@
     "build": "npm run build:engine && vite build && vite build -c vite.main.config.ts",
     "start": "npm run build && electron .",
     "test": "vitest run",
+    "example": "npm run build:engine && node scripts/example.js",
     "e2e": "playwright test",
     "perf": "npm run build && electron . --perf",
     "portable": "npm run build && node scripts/portable.js"

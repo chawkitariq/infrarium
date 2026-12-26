@@ -13,6 +13,7 @@ type Environment struct {
 	Directory string // relative to the project, with forward slashes
 	VarFile   string // relative to Directory
 	Resources int
+	Problem   string // why it cannot be read
 }
 
 type Detection struct {
@@ -118,6 +119,8 @@ func Detect(path string) (Detection, error) {
 			env := Environment{Name: name, Directory: filepath.ToSlash(rel), VarFile: vars}
 			if res, err := ReadStatic(path, dir, vars); err == nil {
 				env.Resources = len(res.Resources)
+			} else {
+				env.Problem = err.Error()
 			}
 			d.Environments = append(d.Environments, env)
 		}

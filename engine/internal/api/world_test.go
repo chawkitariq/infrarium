@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -216,5 +217,62 @@ func TestOneUnreadableProjectHidesNothing(t *testing.T) {
 	_ = os.WriteFile(main, good, 0o644)
 	if code, _ := r.do(r.agent, "POST", "/v1/projects/"+office.ID+"/refresh", nil); code != 200 || r.world("").Summary.Unreadable != 0 {
 		t.Error("the problem stayed")
+	}
+}
+
+func TestServersAreAskedOnlyByAHuman(t *testing.T) {
+	r := start(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	_ = os.MkdirAll(filepath.Join(home, ".ssh"), 0o700)
+	_ = os.WriteFile(filepath.Join(home, ".ssh", "config"), []byte("Host web\n"), 0o600)
+	// Stands for ssh, and answers as a server would. The real one is tested in adapters/ssh.
+	bin := t.TempDir()
+	reply := filepath.Join(bin, "reply")
+	_ = os.WriteFile(reply, []byte("infrarium-look-1\nsystem=\"Debian 13\"\nprocessors=2\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(bin, "ssh"), []byte("#!/bin/sh\n[ -f "+reply+" ] || { echo 'Permission denied (publickey) for secret-user' >&2; exit 255; }\ncat "+reply+"\n"), 0o700)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	server := NewItem{Sort: "thing", Kind: p("compute"), Name: p("Website"), Host: p("web")}
+	for _, bad := range []NewItem{{Sort: "thing", Kind: p("compute"), Name: p("x"), Host: p("other")}, {Sort: "place", Kind: p("site"), Name: p("x"), Host: p("web")}} {
+		if code, _ := r.do(r.human, "POST", "/v1/world/items", bad); code != 400 {
+			t.Error("accepted", bad)
+		}
+	}
+	i := r.add(r.agent, server)
+	path := "/v1/world/items/" + i.ID
+	if code, _ := r.do(r.agent, "POST", path+"/ask", nil); code != 403 {
+		t.Error("an agent may connect to a server")
+	}
+	if code, _ := r.do(r.human, "POST", path+"/ask", nil); code != 409 {
+		t.Error("a suggestion was connected to")
+	}
+	_, _ = r.do(r.human, "POST", path+"/confirm", nil)
+	if w := r.world(""); w.Things[0].AskedAt != nil || len(w.Things[0].Facts) != 0 {
+		t.Error("it was asked without being told to")
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in for ssh is a shell script")
+	}
+	if code, out := r.do(r.human, "POST", path+"/ask", nil); code != 200 || !strings.Contains(out, "Debian 13") {
+		t.Fatal(code, out)
+	}
+	if err := os.Remove(reply); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := r.do(r.human, "POST", path+"/ask", nil); code != 422 || !strings.Contains(out, "ssh_sign_in") || strings.Contains(out, "secret-user") {
+		t.Error(code, out)
+	}
+	if x := r.world("").Things[0]; x.Problem == nil || x.AskedAt == nil || len(x.Facts) != 2 || x.Facts[0].Provenance != "delayed" {
+		t.Errorf("the older answer was lost: %+v", x)
+	}
+}
+
+func TestABrokenFileIsExplainedBeforeImport(t *testing.T) {
+	r := start(t)
+	dir := copyOf(t, "back-office")
+	_ = os.WriteFile(filepath.Join(dir, "main.tf"), []byte("resource \"x\" \"y\" {\n"), 0o644)
+	if code, out := r.do(r.agent, "POST", "/v1/detect", DetectRequest{Path: dir}); code != 200 || !strings.Contains(out, `"problem":"`) || !strings.Contains(out, "main.tf") {
+		t.Error(code, out)
 	}
 }

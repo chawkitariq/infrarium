@@ -35,6 +35,8 @@ const usage = `Usage: infrarium [--data-dir DIR] <command> [--json]
   import FOLDER [ENVIRONMENT]   Import a project, read only
   world [PLACE]                 Show the whole infrastructure, or one part of it
   add place|thing KIND NAME [PLACE]    Declare something by hand
+  server ALIAS [PLACE]          Declare a server of your SSH configuration, without connecting
+  ask ITEM                      Connect to it by SSH and read what it is (human only)
   link FROM TO [NAME]           Declare a connection between two places or things
   confirm ITEM                  Accept a suggestion (human only)
   forget ITEM|PROJECT           Forget it. Nothing real is touched (human only)

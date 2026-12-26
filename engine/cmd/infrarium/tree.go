@@ -66,17 +66,27 @@ func (c client) tree(cmd string, a []string, w io.Writer) (bool, error) {
 			return true, err
 		}
 		return true, declare(api.NewItem{Sort: api.NewItemSort(a[0]), Kind: arg(1), Name: arg(2), Parent: arg(3)})
+	case "server":
+		if err := need(1, "a name of your SSH configuration, as shown by: infrarium discover"); err != nil {
+			return true, err
+		}
+		kind := "compute"
+		return true, declare(api.NewItem{Sort: "thing", Kind: &kind, Name: arg(0), Host: arg(0), Parent: arg(1)})
 	case "link":
 		if err := need(2, "two ends"); err != nil {
 			return true, err
 		}
 		kind := "connects"
 		return true, declare(api.NewItem{Sort: "link", Kind: &kind, From: arg(0), To: arg(1), Name: arg(2)})
-	case "confirm", "forget", "move":
+	case "confirm", "forget", "move", "ask":
 		if err := need(1, "an id, as shown by: infrarium world"); err != nil {
 			return true, err
 		}
-		if err := human("This changes what Infrarium shows, and nothing real.", cmd); err != nil {
+		what := "This changes what Infrarium shows, and nothing real."
+		if cmd == "ask" {
+			what = "This connects to the server with your ssh program, and only reads."
+		}
+		if err := human(what, cmd); err != nil {
 			return true, err
 		}
 		path, method, body := "/v1/world/items/"+url.PathEscape(a[0]), "DELETE", any(nil)
@@ -89,8 +99,8 @@ func (c client) tree(cmd string, a []string, w io.Writer) (bool, error) {
 			to = &top
 		}
 		switch {
-		case cmd == "confirm":
-			path, method = path+"/confirm", "POST"
+		case cmd == "confirm", cmd == "ask":
+			path, method = path+"/"+cmd, "POST"
 		case cmd == "move" && project:
 			path, method, body = path+"/place", "PUT", api.MoveRequest{Place: to}
 		case cmd == "move":

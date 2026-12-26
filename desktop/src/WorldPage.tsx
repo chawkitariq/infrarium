@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Schemas } from "./client";
 import { PlaceDetails, ThingDetails, Totals } from "./Inspector";
 import type { Block } from "./layout";
-import { filtered, find, INTERNET, nest, Tree, type Filter, type World } from "./nest";
+import { filtered, INTERNET, nest, Tree, type Filter, type World } from "./nest";
+import { HandLinks, ItemActions } from "./Item";
 import { SourceCard } from "./SourceCard";
+import { Finder } from "./Finder";
 import { language, T } from "./text";
 import { word } from "./words";
 import { WithoutWorld, World as Picture, type Eye, type View } from "./World";
@@ -11,8 +13,10 @@ import { WithoutWorld, World as Picture, type Eye, type View } from "./World";
 /** What a person is looking at. It is kept between visits. */
 export interface Seen { level: string; view: View | "list"; access: boolean; filter: Filter; selected?: string; source?: string }
 
-export function WorldPage({ world, seen, see, status, reload, onAdd }: {
+export function WorldPage({ world, seen, see, status, reload, onAdd, example }: {
   world: World; seen: Seen; see(change: Partial<Seen>): void; status?: Schemas["Status"]; reload(): Promise<void>; onAdd(): void;
+  /** The made-up world: everything can be looked at, and nothing changed. */
+  example?: { onLeave(): void };
 }) {
   const lang = language();
   const tree = useMemo(() => new Tree(world), [world]);
@@ -108,11 +112,13 @@ export function WorldPage({ world, seen, see, status, reload, onAdd }: {
       <div className="row"><button className="main" onClick={onAdd}>{T.add}</button></div>
     </main>
   );
+  const picked = selected ? tree.places.get(selected) ?? tree.things.get(selected) : undefined;
   const list = seen.view === "list";
   const nothing = !layout.blocks.length && !layout.zones.length;
   return (
     <div className="project">
       <main>
+        {example && <div className="banner"><span><b>{T.example}</b> {T.exampleText}</span><button className="main" onClick={example.onLeave}>{T.exampleLeave}</button></div>}
         <div className="bar">
           <nav className="crumbs" aria-label={T.path}>
             {level && <button className="link" onClick={() => see({ level: "", selected: undefined })}>{T.all}</button>}
@@ -135,7 +141,7 @@ export function WorldPage({ world, seen, see, status, reload, onAdd }: {
           <div className="switch" role="group" aria-label={T.view}>
             {(["3d", "2d", "list"] as const).map((v) => <button key={v} aria-pressed={seen.view === v} onClick={() => see({ view: v })}>{v === "list" ? T.list : v.toUpperCase()}</button>)}
           </div>
-          <button onClick={onAdd}>{T.add}</button>
+          {!example && <button onClick={onAdd}>{T.add}</button>}
         </div>
         {list ? (
           <div className="list">
@@ -181,6 +187,8 @@ export function WorldPage({ world, seen, see, status, reload, onAdd }: {
             {tree.places.has(selected)
               ? <PlaceDetails tree={tree} id={selected} onOpen={open} onSelect={goTo} />
               : <ThingDetails tree={tree} id={selected} shown={layout.shows(selected)} onOpen={open} onSelect={goTo} />}
+            {!example && picked?.origin === "hand" && <ItemActions key={selected} tree={tree} id={selected} suggested={picked.suggested} reload={reload} onGone={() => select(undefined)} />}
+            {picked && selected !== INTERNET && !(picked as { owner?: string }).owner && <HandLinks key={`${selected} links`} tree={tree} id={selected} readOnly={!!example} reload={reload} onSelect={goTo} />}
           </>
         ) : (
           <>
@@ -188,11 +196,11 @@ export function WorldPage({ world, seen, see, status, reload, onAdd }: {
               <h2>{level ? tree.name(level) : T.all}</h2>
               <Totals of={summary} />
             </section>
-            {nearSources.length > 0 && (
+            {!example && nearSources.length > 0 && (
               <section>
                 <h2>{T.sourcesHere}</h2>
                 {nearSources.map((s) => (
-                  <SourceCard key={s.id} source={s} providers={[...(providersOf.get(s.id) ?? [])].sort()} tools={status?.tools ?? []} reload={reload}
+                  <SourceCard key={s.id} tree={tree} source={s} providers={[...(providersOf.get(s.id) ?? [])].sort()} tools={status?.tools ?? []} reload={reload}
                     open={seen.source === s.id} onOpen={(o) => see({ source: o ? s.id : undefined })} />
                 ))}
               </section>
@@ -200,45 +208,6 @@ export function WorldPage({ world, seen, see, status, reload, onAdd }: {
           </>
         )}
       </aside>
-    </div>
-  );
-}
-
-/** Finds anything, at every level. The arrows and Enter are enough. */
-function Finder({ tree, onPick, input }: { tree: Tree; onPick(id: string): void; input: React.RefObject<HTMLInputElement | null> }) {
-  const [text, setText] = useState("");
-  const [at, setAt] = useState(0);
-  const hits = useMemo(() => find(tree, text, (t) => word(t.label)), [tree, text]);
-  const pick = (id: string) => {
-    onPick(id);
-    setText("");
-    input.current?.blur();
-  };
-  return (
-    <div className="finder">
-      <input ref={input} type="search" role="combobox" aria-expanded={!!text} aria-controls="hits" aria-activedescendant={hits[at] && `hit${at}`} aria-label={T.search} placeholder={T.search} value={text}
-        onChange={(e) => { setText(e.target.value); setAt(0); }}
-        onBlur={(e) => !e.relatedTarget?.closest(".finder") && setText("")}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-            e.preventDefault();
-            setAt((at + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % Math.max(hits.length, 1));
-          } else if (e.key === "Enter" && hits[at]) pick(hits[at].id);
-          else if (e.key === "Escape") {
-            setText("");
-            e.currentTarget.blur();
-          }
-        }} />
-      {text && (
-        <ul id="hits" role="listbox" aria-label={T.search}>
-          {hits.map((h, i) => (
-            <li key={h.id} id={`hit${i}`} role="option" aria-selected={i === at} tabIndex={-1} onClick={() => pick(h.id)}>
-              <b>{h.name}</b><small>{[h.what, h.where].filter(Boolean).join(" · ")}</small>
-            </li>
-          ))}
-          {!hits.length && <li className="none">{T.searchNone}</li>}
-        </ul>
-      )}
     </div>
   );
 }

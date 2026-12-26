@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { call, type Schemas } from "./client";
 import type { Scene } from "./layout";
-import { T, time } from "./text";
+import { language, T, time } from "./text";
+import { PlacePicker } from "./Place";
+import type { Tree } from "./nest";
 
 const names = (list: Schemas["Connection"][]) => list.map((c) => `${c.provider}:${c.name}`).sort().join("\n");
 
 /** One project and environment: how fresh it is, and what a person can ask of it. */
-export function SourceCard({ source, providers, tools, open, onOpen, reload }: {
-  source: Schemas["Project"]; providers: string[]; tools: Schemas["Tool"][]; open: boolean; onOpen(open: boolean): void; reload(): Promise<void>;
+export function SourceCard({ tree, source, providers, tools, open, onOpen, reload }: {
+  tree: Tree;  source: Schemas["Project"]; providers: string[]; tools: Schemas["Tool"][]; open: boolean; onOpen(open: boolean): void; reload(): Promise<void>;
 }) {
   const [scene, setScene] = useState<Scene>();
   const [chosen, setChosen] = useState(source.connections);
@@ -43,7 +45,7 @@ export function SourceCard({ source, providers, tools, open, onOpen, reload }: {
   const ready = tools.some((t) => t.found && /tofu|terraform/i.test(t.name));
   const compare = () => attempt(T.comparing, async () => {
     if (!trusted) {
-      const refused = await window.infrarium.trust(source.id, chosen);
+      const refused = await window.infrarium.trust(source.id, chosen, language());
       if (refused) throw new Error(refused);
     }
     return call<Scene>("POST", `${path}/compare`);
@@ -74,6 +76,7 @@ export function SourceCard({ source, providers, tools, open, onOpen, reload }: {
             </>
           ) : <p className="later">{T.toolMissing}</p>}
           <button disabled={!!busy} onClick={() => attempt(T.reading, () => call<Scene>("POST", `${path}/refresh`))}>{T.reread}</button>
+          <PlacePicker tree={tree} label={T.filedIn} value={source.place ?? ""} own onChange={(place) => attempt("…", () => call<void>("PUT", `${path}/place`, { place }).then(() => undefined))} />
           {asking ? (
             <div className="ask">
               <p>{T.removeText}</p>

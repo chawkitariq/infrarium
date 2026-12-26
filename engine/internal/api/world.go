@@ -5,10 +5,13 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
+	"github.com/chawkitariq/infrarium/engine/adapters/ssh"
 	"github.com/chawkitariq/infrarium/engine/internal/model"
 	"github.com/chawkitariq/infrarium/engine/internal/store"
 	"github.com/chawkitariq/infrarium/engine/internal/world"
@@ -44,8 +47,13 @@ func (s *Server) everything() (world.World, []world.Source, []store.Project, err
 			places = append(places, model.Place{ID: i.ID, Parent: i.Parent, Kind: i.Kind, Name: i.Name, Provider: i.Provider, Origin: "hand", Suggested: suggested})
 		case "thing":
 			label := thingWords[i.Kind]
-			rest = append(rest, world.Item{Suggested: suggested, Thing: &model.Thing{ID: i.ID, Parent: i.Parent, Kind: i.Kind, Provider: i.Provider,
-				Label: label, Name: i.Name, DataClass: "unknown", Lifecycle: "declared", Prominence: "block", Provenance: model.Declared, Facts: []model.Fact{}}})
+			facts := []model.Fact{}
+			reach := world.Reach{Host: i.Host, Problem: i.Problem}
+			if !i.AskedAt.IsZero() {
+				facts, reach.AskedAt = i.Facts, &i.AskedAt
+			}
+			rest = append(rest, world.Item{Suggested: suggested, Reach: reach, Thing: &model.Thing{ID: i.ID, Parent: i.Parent, Kind: i.Kind, Provider: i.Provider,
+				Label: label, Name: i.Name, DataClass: "unknown", Lifecycle: "declared", Prominence: "block", Provenance: model.Declared, Facts: facts}})
 		case "link":
 			rest = append(rest, world.Item{ID: i.ID, Suggested: suggested, Link: &model.Link{From: i.From, To: i.To, Kind: i.Kind, Label: i.Name, Provenance: model.Declared}})
 		}
@@ -98,7 +106,7 @@ func (s *Server) GetWorld(_ context.Context, r GetWorldRequestObject) (GetWorldR
 
 var (
 	placeKinds = []string{"cloud", "account", "region", "site", "host", "network", "group", "service"}
-	linkKinds  = []string{"connects", "depends_on", "routes_to", "attached_to", "backs_up"}
+	linkKinds  = []string{"connects", "depends_on", "routes_to", "attached_to", "backs_up", "same_as"}
 	thingWords = map[string]string{"compute": "Server", "database": "Database", "storage": "Storage", "network": "Network device",
 		"gateway": "Gateway", "balancer": "Load balancer", "policy": "Firewall", "identity": "Identity", "other": "Other"}
 )
@@ -136,7 +144,7 @@ func item(i store.Item) Item {
 	for _, f := range []struct {
 		to   **string
 		from string
-	}{{&out.Provider, i.Provider}, {&out.Parent, i.Parent}, {&out.From, i.From}, {&out.To, i.To}} {
+	}{{&out.Provider, i.Provider}, {&out.Parent, i.Parent}, {&out.From, i.From}, {&out.To, i.To}, {&out.Host, i.Host}} {
 		if f.from != "" {
 			*f.to = &f.from
 		}
@@ -184,6 +192,14 @@ func (s *Server) AddItem(ctx context.Context, r AddItemRequestObject) (AddItemRe
 	if i.Parent != "" && !holds(w, i.Parent) {
 		return nil, problem{400, "unknown_place", "The place that should hold it was not found."}
 	}
+	if i.Host = text(b.Host); i.Host != "" {
+		if i.Sort != "thing" || i.Kind != "compute" {
+			return nil, problem{400, "invalid", "Only a server can have a name in the SSH configuration."}
+		}
+		if !slices.Contains(ssh.Hosts(), i.Host) {
+			return nil, problem{400, "unknown_host", "That name was not found in your SSH configuration."}
+		}
+	}
 	known, err := s.Store.Items()
 	if err != nil {
 		return nil, err
@@ -193,7 +209,7 @@ func (s *Server) AddItem(ctx context.Context, r AddItemRequestObject) (AddItemRe
 	}
 	c := who(ctx)
 	for _, k := range known { // asking twice declares it once
-		if k.Sort == i.Sort && k.Parent == i.Parent && k.Kind == i.Kind && k.Name == i.Name && k.Provider == i.Provider && k.From == i.From && k.To == i.To {
+		if k.Sort == i.Sort && k.Parent == i.Parent && k.Kind == i.Kind && k.Name == i.Name && k.Provider == i.Provider && k.From == i.From && k.To == i.To && k.Host == i.Host {
 			if k.ConfirmedBy == "" && c.Actor == "human" {
 				return s.confirm(ctx, k)
 			}
@@ -392,4 +408,62 @@ func (s *Server) moving(change func(world.World) error) error {
 		return nil
 	}
 	return s.Store.Renamed(renamed)
+}
+
+// AskItem connects to a server the human chose. A failure is kept beside it,
+// so that everyone sees why what is shown is older.
+func (s *Server) AskItem(ctx context.Context, r AskItemRequestObject) (AskItemResponseObject, error) {
+	i, err := s.Store.Item(r.ItemID)
+	if err != nil {
+		return nil, err
+	}
+	if i.Host == "" {
+		return nil, problem{400, "no_host", "This has no name in the SSH configuration."}
+	}
+	if i.ConfirmedBy == "" {
+		return nil, problem{409, "not_confirmed", "Confirm this suggestion first."}
+	}
+	look, asked := ssh.Ask(ctx, i.Host)
+	if asked != nil {
+		if err := s.Store.Answered(i.ID, nil, asked.Error()); err != nil {
+			return nil, err
+		}
+		if err := s.record(ctx, "item.unanswered", ""); err != nil {
+			return nil, err
+		}
+		return nil, problem{422, askCode(asked), strings.ToUpper(asked.Error()[:1]) + asked.Error()[1:] + "."}
+	}
+	now := time.Now()
+	facts := []model.Fact{}
+	for _, f := range [][2]string{{"System", look.System}, {"Processors", look.Processors}, {"Memory", look.Memory}, {"Disk", look.Disk}, {"Running for (days)", look.Running}} {
+		if f[1] != "" {
+			facts = append(facts, model.Fact{Name: f[0], Value: f[1], Provenance: model.Delayed, ObservedAt: &now})
+		}
+	}
+	if err := s.Store.Answered(i.ID, facts, ""); err != nil {
+		return nil, err
+	}
+	if err := s.record(ctx, "item.answered", ""); err != nil {
+		return nil, err
+	}
+	out, err := s.world("")
+	return AskItem200JSONResponse(out), err
+}
+
+func askCode(err error) string {
+	switch {
+	case errors.Is(err, ssh.ErrNoSSH):
+		return "ssh_missing"
+	case errors.Is(err, ssh.ErrUnknown):
+		return "unknown_host"
+	case errors.Is(err, ssh.ErrKey):
+		return "ssh_key"
+	case errors.Is(err, ssh.ErrSignIn):
+		return "ssh_sign_in"
+	case errors.Is(err, ssh.ErrTime):
+		return "ssh_time"
+	case errors.Is(err, ssh.ErrNotUnderst):
+		return "ssh_answer"
+	}
+	return "ssh_no_answer"
 }

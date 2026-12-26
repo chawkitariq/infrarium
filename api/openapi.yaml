@@ -151,6 +151,16 @@ paths:
       responses:
         "200": { description: Confirmed, content: { application/json: { schema: { $ref: "#/components/schemas/Item" } } } }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/world/items/{itemId}/ask:
+    parameters: [{ $ref: "#/components/parameters/itemId" }]
+    post:
+      operationId: askItem
+      x-human-only: true
+      summary: Connect to a declared server by SSH and read what it is
+      description: Runs one fixed command that only reads, with the user's own ssh program and keys.
+      responses:
+        "200": { description: What it answered, content: { application/json: { schema: { $ref: "#/components/schemas/World" } } } }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/events:
     get:
       operationId: streamEvents
@@ -218,6 +228,7 @@ components:
         directory: { type: string, description: Relative to the project folder }
         varFile: { type: string, description: Relative to the directory }
         resources: { type: integer }
+        problem: { type: string, description: "Why it cannot be read, with the file and line" }
     Detection:
       type: object
       required: [path, tool, environments]
@@ -291,7 +302,7 @@ components:
       properties:
         from: { type: string }
         to: { type: string }
-        kind: { type: string, enum: [contains, depends_on, routes_to, allows, attached_to, backs_up, acts_on, connects] }
+        kind: { type: string, enum: [contains, depends_on, routes_to, allows, attached_to, backs_up, acts_on, connects, same_as] }
         label: { type: string }
         provenance: { $ref: "#/components/schemas/Provenance" }
     Scene:
@@ -323,6 +334,7 @@ components:
         parent: { type: string, description: "The place or network that holds it. Without it, the top" }
         from: { type: string }
         to: { type: string }
+        host: { type: string, description: "For a server: its name in the SSH configuration. Nothing connects to it until a human asks" }
     ItemChange:
       type: object
       properties:
@@ -340,6 +352,7 @@ components:
         parent: { type: string }
         from: { type: string }
         to: { type: string }
+        host: { type: string }
         suggested: { type: boolean }
     Summary:
       type: object
@@ -371,6 +384,9 @@ components:
           required: [origin, suggested]
           properties:
             source: { type: string, description: The project it was read from }
+            host: { type: string, description: Its name in the SSH configuration }
+            askedAt: { type: string, format: date-time, description: When it last answered by SSH }
+            problem: { type: string, description: Why it did not answer the last time }
             origin: { type: string, enum: [code, hand] }
             suggested: { type: boolean }
     WorldLink:

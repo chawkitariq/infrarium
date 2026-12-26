@@ -90,6 +90,7 @@ const (
 	LinkKindContains   LinkKind = "contains"
 	LinkKindDependsOn  LinkKind = "depends_on"
 	LinkKindRoutesTo   LinkKind = "routes_to"
+	LinkKindSameAs     LinkKind = "same_as"
 )
 
 // Valid indicates whether the value is a known member of the LinkKind enum.
@@ -110,6 +111,8 @@ func (e LinkKind) Valid() bool {
 	case LinkKindDependsOn:
 		return true
 	case LinkKindRoutesTo:
+		return true
+	case LinkKindSameAs:
 		return true
 	default:
 		return false
@@ -420,6 +423,7 @@ const (
 	WorldLinkKindContains   WorldLinkKind = "contains"
 	WorldLinkKindDependsOn  WorldLinkKind = "depends_on"
 	WorldLinkKindRoutesTo   WorldLinkKind = "routes_to"
+	WorldLinkKindSameAs     WorldLinkKind = "same_as"
 )
 
 // Valid indicates whether the value is a known member of the WorldLinkKind enum.
@@ -440,6 +444,8 @@ func (e WorldLinkKind) Valid() bool {
 	case WorldLinkKindDependsOn:
 		return true
 	case WorldLinkKindRoutesTo:
+		return true
+	case WorldLinkKindSameAs:
 		return true
 	default:
 		return false
@@ -658,7 +664,10 @@ type Environment struct {
 	// Directory Relative to the project folder
 	Directory string `json:"directory"`
 	Name      string `json:"name"`
-	Resources int    `json:"resources"`
+
+	// Problem Why it cannot be read, with the file and line
+	Problem   *string `json:"problem,omitempty"`
+	Resources int     `json:"resources"`
 
 	// VarFile Relative to the directory
 	VarFile *string `json:"varFile,omitempty"`
@@ -697,6 +706,7 @@ type ImportRequest struct {
 // Item defines model for Item.
 type Item struct {
 	From      *string  `json:"from,omitempty"`
+	Host      *string  `json:"host,omitempty"`
 	ID        string   `json:"id"`
 	Kind      string   `json:"kind"`
 	Name      string   `json:"name"`
@@ -739,6 +749,9 @@ type MoveRequest struct {
 // NewItem defines model for NewItem.
 type NewItem struct {
 	From *string `json:"from,omitempty"`
+
+	// Host For a server: its name in the SSH configuration. Nothing connects to it until a human asks
+	Host *string `json:"host,omitempty"`
 
 	// Kind A place: PlaceKind. A thing or a link: the same words as in Thing and Link
 	Kind *string `json:"kind,omitempty"`
@@ -952,12 +965,18 @@ type WorldLinkOrigin string
 
 // WorldThing defines model for WorldThing.
 type WorldThing struct {
-	Address   string              `json:"address"`
+	Address string `json:"address"`
+
+	// AskedAt When it last answered by SSH
+	AskedAt   *time.Time          `json:"askedAt,omitempty"`
 	DataClass WorldThingDataClass `json:"dataClass"`
 	Facts     []Fact              `json:"facts"`
 	File      *string             `json:"file,omitempty"`
-	ID        string              `json:"id"`
-	Kind      WorldThingKind      `json:"kind"`
+
+	// Host Its name in the SSH configuration
+	Host *string        `json:"host,omitempty"`
+	ID   string         `json:"id"`
+	Kind WorldThingKind `json:"kind"`
 
 	// Label What it is, in plain words
 	Label     string              `json:"label"`
@@ -967,8 +986,11 @@ type WorldThing struct {
 	Origin    WorldThingOrigin    `json:"origin"`
 
 	// Owner For a detail, the thing it belongs to
-	Owner      *string              `json:"owner,omitempty"`
-	Parent     *string              `json:"parent,omitempty"`
+	Owner  *string `json:"owner,omitempty"`
+	Parent *string `json:"parent,omitempty"`
+
+	// Problem Why it did not answer the last time
+	Problem    *string              `json:"problem,omitempty"`
 	Prominence WorldThingProminence `json:"prominence"`
 	Provenance Provenance           `json:"provenance"`
 	Provider   string               `json:"provider"`
@@ -1086,6 +1108,9 @@ type ServerInterface interface {
 	// ChangeItem Rename or move something declared by hand
 	// (PATCH /v1/world/items/{itemId})
 	ChangeItem(w http.ResponseWriter, r *http.Request, itemID ItemID)
+	// AskItem Connect to a declared server by SSH and read what it is
+	// (POST /v1/world/items/{itemId}/ask)
+	AskItem(w http.ResponseWriter, r *http.Request, itemID ItemID)
 	// ConfirmItem Accept what an agent suggested
 	// (POST /v1/world/items/{itemId}/confirm)
 	ConfirmItem(w http.ResponseWriter, r *http.Request, itemID ItemID)
@@ -1458,6 +1483,32 @@ func (siw *ServerInterfaceWrapper) ChangeItem(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// AskItem operation middleware
+func (siw *ServerInterfaceWrapper) AskItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemID ItemID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AskItem(w, r, itemID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ConfirmItem operation middleware
 func (siw *ServerInterfaceWrapper) ConfirmItem(w http.ResponseWriter, r *http.Request) {
 
@@ -1620,6 +1671,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/world/items/{itemId}", wrapper.RemoveItem)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/world/items/{itemId}", wrapper.ChangeItem)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/world/items/{itemId}/confirm", wrapper.ConfirmItem)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/world/items/{itemId}/ask", wrapper.AskItem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/events", wrapper.StreamEvents)
 
 	return m
@@ -2245,6 +2297,45 @@ func (response ChangeItemdefaultJSONResponse) VisitChangeItemResponse(w http.Res
 	return err
 }
 
+type AskItemRequestObject struct {
+	ItemID ItemID `json:"itemId"`
+}
+
+type AskItemResponseObject interface {
+	VisitAskItemResponse(w http.ResponseWriter) error
+}
+
+type AskItem200JSONResponse World
+
+func (response AskItem200JSONResponse) VisitAskItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskItemdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AskItemdefaultJSONResponse) VisitAskItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ConfirmItemRequestObject struct {
 	ItemID ItemID `json:"itemId"`
 }
@@ -2334,6 +2425,9 @@ type StrictServerInterface interface {
 	// ChangeItem Rename or move something declared by hand
 	// (PATCH /v1/world/items/{itemId})
 	ChangeItem(ctx context.Context, request ChangeItemRequestObject) (ChangeItemResponseObject, error)
+	// AskItem Connect to a declared server by SSH and read what it is
+	// (POST /v1/world/items/{itemId}/ask)
+	AskItem(ctx context.Context, request AskItemRequestObject) (AskItemResponseObject, error)
 	// ConfirmItem Accept what an agent suggested
 	// (POST /v1/world/items/{itemId}/confirm)
 	ConfirmItem(ctx context.Context, request ConfirmItemRequestObject) (ConfirmItemResponseObject, error)
@@ -2823,6 +2917,32 @@ func (sh *strictHandler) ChangeItem(w http.ResponseWriter, r *http.Request, item
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeItemResponseObject); ok {
 		if err := validResponse.VisitChangeItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AskItem operation middleware
+func (sh *strictHandler) AskItem(w http.ResponseWriter, r *http.Request, itemID ItemID) {
+	var request AskItemRequestObject
+
+	request.ItemID = itemID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AskItem(ctx, request.(AskItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AskItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AskItemResponseObject); ok {
+		if err := validResponse.VisitAskItemResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

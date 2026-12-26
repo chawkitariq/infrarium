@@ -30,6 +30,7 @@ type Item struct {
 	Link      *model.Link
 	Suggested bool
 	ID        string // of a link
+	Reach     Reach  // of a thing
 }
 
 type Thing struct {
@@ -37,6 +38,14 @@ type Thing struct {
 	Source    string `json:"source,omitempty"` // the project it was read from
 	Origin    string `json:"origin"`
 	Suggested bool   `json:"suggested"`
+	Reach
+}
+
+// Reach says how a server declared by hand can be asked, and how that went.
+type Reach struct {
+	Host    string     `json:"host,omitempty"`
+	AskedAt *time.Time `json:"askedAt,omitempty"`
+	Problem string     `json:"problem,omitempty"`
 }
 
 type Link struct {
@@ -140,7 +149,7 @@ func Compose(places []model.Place, items []Item, sources []Source) World {
 	}
 	for _, i := range items {
 		if i.Thing != nil {
-			w.Things = append(w.Things, Thing{Thing: *i.Thing, Origin: "hand", Suggested: i.Suggested})
+			w.Things = append(w.Things, Thing{Thing: *i.Thing, Origin: "hand", Suggested: i.Suggested, Reach: i.Reach})
 		}
 	}
 	known := map[string]bool{}

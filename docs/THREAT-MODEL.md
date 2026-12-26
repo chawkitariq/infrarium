@@ -93,6 +93,8 @@ Text from the infrastructure (tags, logs, names, SSH output) is wrapped and labe
 
 Built-in agents have no terminal, no file access outside the change they are drafting, and no web access in v1. That removes the direct bypass of A1 for them, even in simple mode. They can still write infrastructure code, so part B applies fully.
 
+**Reading a server by SSH (Milestone 1b).** Only a human can start it, after the app's system question. The host is a name from the SSH configuration, never typed text. The command is fixed and only reads. Passwords, unknown host keys, forwarding and local commands are refused. The answer is limited in size, read as data, and what `ssh` itself printed is never shown or stored. A `ProxyCommand` in the person's own configuration still runs, as it does in their terminal.
+
 ### F. Integrity and availability
 
 | # | Threat | Answer |

@@ -258,6 +258,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/world/items/{itemId}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["itemId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect to a declared server by SSH and read what it is
+         * @description Runs one fixed command that only reads, with the user's own ssh program and keys.
+         */
+        post: operations["askItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events": {
         parameters: {
             query?: never;
@@ -317,6 +339,8 @@ export interface components {
             /** @description Relative to the directory */
             varFile?: string;
             resources: number;
+            /** @description Why it cannot be read, with the file and line */
+            problem?: string;
         };
         Detection: {
             path: string;
@@ -393,7 +417,7 @@ export interface components {
             from: string;
             to: string;
             /** @enum {string} */
-            kind: "contains" | "depends_on" | "routes_to" | "allows" | "attached_to" | "backs_up" | "acts_on" | "connects";
+            kind: "contains" | "depends_on" | "routes_to" | "allows" | "attached_to" | "backs_up" | "acts_on" | "connects" | "same_as";
             label?: string;
             provenance: components["schemas"]["Provenance"];
         };
@@ -431,6 +455,8 @@ export interface components {
             parent?: string;
             from?: string;
             to?: string;
+            /** @description For a server: its name in the SSH configuration. Nothing connects to it until a human asks */
+            host?: string;
         };
         ItemChange: {
             name?: string;
@@ -447,6 +473,7 @@ export interface components {
             parent?: string;
             from?: string;
             to?: string;
+            host?: string;
             suggested: boolean;
         };
         /** @description What a place holds, at every depth */
@@ -478,6 +505,15 @@ export interface components {
         WorldThing: components["schemas"]["Thing"] & {
             /** @description The project it was read from */
             source?: string;
+            /** @description Its name in the SSH configuration */
+            host?: string;
+            /**
+             * Format: date-time
+             * @description When it last answered by SSH
+             */
+            askedAt?: string;
+            /** @description Why it did not answer the last time */
+            problem?: string;
             /** @enum {string} */
             origin: "code" | "hand";
             suggested: boolean;
@@ -908,6 +944,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Item"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    askItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["itemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What it answered */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["World"];
                 };
             };
             default: components["responses"]["Problem"];

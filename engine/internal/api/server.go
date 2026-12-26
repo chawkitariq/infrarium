@@ -209,6 +209,9 @@ func (s *Server) Detect(ctx context.Context, r DetectRequestObject) (DetectRespo
 		if e.VarFile != "" {
 			x.VarFile = &e.VarFile
 		}
+		if e.Problem != "" {
+			x.Problem = &e.Problem
+		}
 		out.Environments = append(out.Environments, x)
 	}
 	return Detect200JSONResponse(out), nil

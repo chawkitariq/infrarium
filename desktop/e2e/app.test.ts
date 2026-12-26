@@ -1,6 +1,6 @@
 import { _electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mixed } from "./mixed";
@@ -27,7 +27,12 @@ test.beforeAll(async () => {
   data = mkdtempSync(join(tmpdir(), "infrarium-data-"));
   // The sandbox cannot run as root, which only happens in containers.
   const args = process.getuid?.() === 0 ? [root, "--no-sandbox"] : [root];
-  app = await _electron.launch({ args, env: { ...process.env, INFRARIUM_USER_DATA: data } as Record<string, string> });
+  // Its own home, so that nobody's real SSH configuration is read. Port 1 of this computer answers nobody.
+  const home = mkdtempSync(join(tmpdir(), "infrarium-home-"));
+  mkdirSync(join(home, ".ssh"));
+  writeFileSync(join(home, ".ssh", "config"), "Host lyon-server\n  HostName 127.0.0.1\n  Port 1\n");
+  // Where ssh ignores that home, the name does not exist anywhere either.
+  app = await _electron.launch({ args, env: { ...process.env, HOME: home, USERPROFILE: home, INFRARIUM_USER_DATA: data } as Record<string, string> });
   page = await app.firstWindow();
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(e.message));
@@ -40,12 +45,17 @@ const block = (name: string) => page.locator(".label.block", { hasText: name });
 test("imports the shop and shows the world the code describes", async () => {
   const before = contents(folder);
   await answer(folder, 0);
-  await expect(page.getByRole("heading", { name: "Your world is empty" })).toBeVisible();
+  await page.getByRole("button", { name: "Look at an example first" }).click();
+  await expect(page.getByText("This company is made up.")).toBeVisible();
+  await expect(page.locator(".label.zone", { hasText: "Site: Paris office" })).toBeVisible();
+  await page.screenshot({ path: join(shots, "example.png") });
+  await page.getByRole("button", { name: "Add my own infrastructure" }).click();
+  await expect(page.getByRole("heading", { name: "Where is your infrastructure?" })).toBeVisible();
   await page.screenshot({ path: join(shots, "start.png") });
-  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("button", { name: "Choose a folder" }).click();
   await expect(page.getByText("33", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add, read only" }).click();
+  await page.getByRole("button", { name: "See my world" }).click();
   await expect(page.getByLabel("Details")).toContainText("33 resources in code");
   for (const name of ["Internet", "Web server 1", "Web server 2", "NAT gateway", "Load balancer", "Database", "shop-production-images"])
     await expect(block(name)).toBeVisible();
@@ -103,7 +113,7 @@ test("the page has no Node, no token and no way out", async () => {
     });
     return { node: typeof (globalThis as { require?: unknown }).require + typeof (globalThis as { process?: unknown }).process, bridge: Object.keys(window.infrarium), outside, inline, opened: window.open("https://example.com") };
   });
-  expect(seen).toEqual({ node: "undefinedundefined", bridge: ["pickFolder", "trust", "onEvent"], outside: "blocked", inline: false, opened: null });
+  expect(seen).toEqual({ node: "undefinedundefined", bridge: ["pickFolder", "trust", "ask", "onEvent"], outside: "blocked", inline: false, opened: null });
   const ways = await page.evaluate(async () => {
     const [{ id }] = await (await fetch("/api/v1/projects")).json();
     const paths = [`/projects/${id}/trust`, `/projects/${id}/%74rust`, `/projects//${id}/trust`, `/projects/${id}/trust/`, `/projects/${id}/x/../trust`];
@@ -128,6 +138,9 @@ test("trust needs the person, and comparing changes nothing", async () => {
   await answer(project, 0);
   await page.getByRole("button", { name: "Choose a folder" }).click();
   await page.getByRole("button", { name: "Add, read only" }).click();
+  await expect(page.getByText("small-project / default was added.")).toBeVisible();
+  await page.getByRole("button", { name: "Back to the world" }).click();
+  await page.locator("details.source summary", { hasText: "small-project" }).click();
   const compare = page.getByRole("button", { name: "I trust this project, compare" });
   await compare.click();
   await expect(page.getByRole("alert")).toContainText("not trusted");
@@ -180,6 +193,53 @@ test("many places make one world, one level at a time", async () => {
   await expect(page.locator(".label.zone", { hasText: "Cloud: AWS" })).toBeHidden();
   await expect(page.locator(".label.zone", { hasText: "Cloud: Azure" })).toBeVisible();
   await page.getByLabel("Show").selectOption({ index: 0 });
+});
+
+test("a person adds, files and links things by hand, and a server is only asked after the system's question", async () => {
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const hand = page.locator("form.card");
+  await hand.getByLabel("Name").fill("Lyon office");
+  await hand.getByRole("button", { name: "Add" }).click();
+  await expect(hand.getByText("Lyon office was added.")).toBeVisible();
+  const servers = page.locator("section.card", { hasText: "Servers by SSH" });
+  await expect(servers.getByRole("checkbox", { name: "lyon-server" })).not.toBeChecked();
+  await servers.getByRole("checkbox", { name: "lyon-server" }).check();
+  await servers.getByLabel("Inside").selectOption({ label: "Lyon office" });
+  await servers.getByRole("button", { name: "Add 1" }).click();
+  await expect(servers.getByText("lyon-server was added.")).toBeVisible();
+  await page.screenshot({ path: join(shots, "add.png"), fullPage: true });
+  await page.getByRole("button", { name: "Back to the world" }).click();
+
+  await block("lyon-server").click();
+  const panel = page.locator("aside");
+  await expect(panel).toContainText("Infrarium has never connected to it");
+  await answer("", 0);
+  await panel.getByRole("button", { name: "Connect and read what it is" }).click();
+  await expect(panel.getByRole("button", { name: "Connect and read what it is" })).toBeEnabled();
+  await expect(panel).toContainText("Infrarium has never connected to it");
+  await answer("", 1);
+  await panel.getByRole("button", { name: "Connect and read what it is" }).click();
+  await expect(panel.getByRole("alert")).toContainText("could not be reached"); // the address goes nowhere
+
+  await panel.getByText("Link to something else").click();
+  await panel.getByRole("combobox", { name: "Find the other end" }).fill("company website");
+  await panel.getByRole("combobox", { name: "Find the other end" }).press("Enter");
+  await expect(panel.locator(".line")).toContainText("Connected to Company website");
+  await panel.getByText("Rename, move or remove").click();
+  await panel.getByRole("button", { name: "Remove from Infrarium" }).click();
+  await panel.getByRole("button", { name: "Remove it" }).click();
+  await expect(block("lyon-server")).toBeHidden();
+});
+
+test("a broken file is explained before it is added", async () => {
+  const broken = mkdtempSync(join(tmpdir(), "infrarium-broken-"));
+  writeFileSync(join(broken, "main.tf"), 'resource "a" "b" {\n');
+  await answer(broken, 0);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "Choose a folder" }).click();
+  await expect(page.getByRole("alert")).toContainText("main.tf");
+  await expect(page.getByRole("button", { name: "Add, read only" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Back to the world" }).click();
 });
 
 test("the view can always be found again", async () => {

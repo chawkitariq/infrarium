@@ -21,12 +21,12 @@ let window: BrowserWindow | undefined;
 
 const refuse = (status: number, message: string) => Response.json({ code: "app", message }, { status });
 
-const ID = "prj_[0-9a-f]{16}";
-// Everything the page may ask for. Trusting a project is not here: see "trust".
+const ID = "prj_[0-9a-f]{16}", ITEM = "(plc|thg|lnk)_[0-9a-f]{16}";
+// Everything the page may ask for. Trusting a project and connecting to a server are not here: see below.
 const ROUTES = ["GET /status", "GET /discover", "POST /detect", "GET /projects", "POST /projects",
   `GET /projects/${ID}/scene`, `POST /projects/${ID}/refresh`, `POST /projects/${ID}/compare`,
   // These change what Infrarium shows, and nothing real.
-  "GET /world", `DELETE /projects/${ID}`].map((r) => new RegExp(`^${r}$`));
+  "GET /world", `DELETE /projects/${ID}`, `PUT /projects/${ID}/place`, "POST /world/items", `(PATCH|DELETE) /world/items/${ITEM}`, `POST /world/items/${ITEM}/confirm`].map((r) => new RegExp(`^${r}$`));
 
 const ask = (method: string, path: string, body?: string) => fetch(`${engine!.url}/v1${path}`, {
   method,
@@ -48,24 +48,52 @@ async function api(request: Request, url: URL): Promise<Response> {
 }
 
 /** Asked by the system, not by the page, so the page cannot answer for the person. */
-async function trust(id: unknown, chosen: unknown): Promise<string | undefined> {
+async function trust(id: unknown, chosen: unknown, lang: unknown): Promise<string | undefined> {
   const connections = Array.isArray(chosen) ? chosen.map((c: Partial<Record<string, unknown>> | null) => ({ provider: c?.provider, name: c?.name })) : undefined;
   if (!engine || typeof id !== "string" || !new RegExp(`^${ID}$`).test(id) || !connections?.every((c) => typeof c.provider === "string" && typeof c.name === "string")) return "Unknown project.";
+  const fr = lang === "fr";
   const projects = (await (await ask("GET", "/projects")).json()) as { id: string; name: string; environment: string; path: string }[];
   const project = projects.find((p) => p.id === id);
   if (!project) return "Unknown project.";
   const { response } = await dialog.showMessageBox(window!, {
     type: "warning",
-    message: `Trust ${project.name} / ${project.environment}?`,
-    detail: `${project.path}\n\nComparing runs OpenTofu or Terraform with this project's code, on this computer, with ${connections.length ? connections.map((c) => `the connection "${c.name}" (${c.provider})`).join(" and ") : "the sign-ins the project chooses"}. Continue only if you know where the code comes from.\n\nInfrarium only asks for a plan and applies nothing. You are asked again when the providers, modules or programs that the code runs change, but not when a script it calls changes.`,
-    buttons: ["Cancel", "Trust this project"],
+    message: fr ? `Faire confiance à ${project.name} / ${project.environment} ?` : `Trust ${project.name} / ${project.environment}?`,
+    detail: fr
+      ? `${project.path}\n\nComparer lance OpenTofu ou Terraform avec le code de ce projet, sur cet ordinateur, avec ${connections.length ? connections.map((c) => `la connexion « ${c.name} » (${c.provider})`).join(" et ") : "les connexions que le projet choisit"}. Continue seulement si tu sais d’où vient ce code.\n\nInfrarium demande seulement un plan et n’applique rien. La question revient quand les connecteurs, modules ou programmes lancés par le code changent, mais pas quand un script qu’il appelle change.`
+      : `${project.path}\n\nComparing runs OpenTofu or Terraform with this project's code, on this computer, with ${connections.length ? connections.map((c) => `the connection "${c.name}" (${c.provider})`).join(" and ") : "the sign-ins the project chooses"}. Continue only if you know where the code comes from.\n\nInfrarium only asks for a plan and applies nothing. You are asked again when the providers, modules or programs that the code runs change, but not when a script it calls changes.`,
+    buttons: fr ? ["Annuler", "Faire confiance à ce projet"] : ["Cancel", "Trust this project"],
     defaultId: 0,
     cancelId: 0,
     noLink: true,
   });
-  if (response !== 1) return "The project was not trusted.";
+  if (response !== 1) return fr ? "Le projet n’a pas reçu ta confiance." : "The project was not trusted.";
   const answer = await ask("POST", `/projects/${id}/trust`, JSON.stringify({ connections }));
   return answer.ok ? undefined : ((await answer.json()) as { message: string }).message;
+}
+
+/** The first connection to a server is also asked by the system. */
+async function askServer(id: unknown, lang: unknown): Promise<{ code: string; message: string } | undefined> {
+  if (!engine || typeof id !== "string" || !new RegExp(`^${ITEM}$`).test(id)) return { code: "app", message: "Unknown server." };
+  const { things } = (await (await ask("GET", "/world")).json()) as { things: { id: string; name: string; host?: string; askedAt?: string }[] };
+  const server = things.find((t) => t.id === id);
+  if (!server?.host) return { code: "app", message: "Unknown server." };
+  const fr = lang === "fr";
+  if (!server.askedAt) {
+    const { response } = await dialog.showMessageBox(window!, {
+      type: "question",
+      message: fr ? `Se connecter à « ${server.host} » ?` : `Connect to "${server.host}"?`,
+      detail: fr
+        ? "Infrarium utilise ton programme ssh et tes clés, sans les lire. Ta configuration SSH s’applique, y compris un intermédiaire qu’elle lancerait.\n\nUne seule commande de lecture est envoyée : système, processeurs, mémoire, disque et durée de fonctionnement. Rien n’est modifié sur le serveur."
+        : "Infrarium uses your ssh program and your keys, without reading them. Your SSH configuration applies, including any proxy program it starts.\n\nOne command that only reads is sent: system, processors, memory, disk and running time. Nothing is changed on the server.",
+      buttons: fr ? ["Annuler", "Se connecter"] : ["Cancel", "Connect"],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    });
+    if (response !== 1) return { code: "cancelled", message: "" };
+  }
+  const answer = await ask("POST", `/world/items/${id}/ask`);
+  return answer.ok ? undefined : ((await answer.json()) as { code: string; message: string });
 }
 
 async function page(url: URL): Promise<Response> {
@@ -137,7 +165,8 @@ else {
       const { filePaths } = await dialog.showOpenDialog(window!, { properties: ["openDirectory"] });
       return filePaths[0];
     });
-    ipcMain.handle("trust", (e, id, profile) => (ours(e) ? trust(id, profile) : "Unknown project."));
+    ipcMain.handle("trust", (e, id, connections, lang) => (ours(e) ? trust(id, connections, lang) : "Unknown project."));
+    ipcMain.handle("ask", (e, id, lang) => (ours(e) ? askServer(id, lang) : { code: "app", message: "Unknown server." }));
     if (process.platform !== "darwin") Menu.setApplicationMenu(null);
     if (perf) await runPerf();
     else {

@@ -8,7 +8,7 @@
 |---|---|
 | 0 Design | Approved 2026-12-26 |
 | 1 Import and view | Built and tested on Linux. Waiting for the owner to try it on Windows, run the performance test there, and approve |
-| 1b One world, read-only agents | Parts 1 and 2 of 6 done: neutral base, nested places, and one world in the app with menu, search, filter and settings |
+| 1b One world, read-only agents | Parts 1 to 3 of 6 done: neutral base, nested places, one world in the app, first launch and adding things |
 | 2 Simulate and cost | Not started |
 | 3 Apply, revisions, destroy, rollback | Not started |
 | 4 MCP, CLI, autonomy, rules | Not started |
@@ -47,6 +47,19 @@
 | Things stay inside their places at every level, and links end at the edge | `desktop/src/nest.test.ts` |
 | Four places, going in and up, search, filter, language, forgetting a source, in the real app | `desktop/e2e/app.test.ts` |
 | Thousands of blocks with many places still take 2 draw calls | `npm run perf` |
+
+## Milestone 1b, part 3
+
+- First launch: what Infrarium is, an example that opens with one click and saves nothing, then "Where is your infrastructure?".
+- Three ways to add, side by side: a folder of code, servers from the SSH configuration, and anything else by hand. Unreadable code is explained, with its file and line, before it is added.
+- A server is added without connecting. A human may then ask it what it is; the app shows the system's own question first. One fixed command that only reads is sent, through the computer's own `ssh`.
+- Things added by hand can be renamed, moved, linked and removed from the panel.
+
+| Proof | Test |
+|---|---|
+| Reading a server, against a real SSH server on this computer | `engine/adapters/ssh/look_test.go` |
+| Only a human may connect, a refusal is explained, and the older answer is kept | `TestServersAreAskedOnlyByAHuman` |
+| First launch, example, adding, linking and removing in the real app | `desktop/e2e/app.test.ts` |
 
 Not tested: a real Azure account, or a comparison with the real Azure provider. Azure subscriptions are found from the names Azure CLI saved.
 

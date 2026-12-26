@@ -46,6 +46,10 @@ type Item struct {
 	Provider             string
 	From, To             string // of a link
 	ConfirmedBy, AddedBy string
+	Host                 string // an alias in the SSH configuration
+	Facts                []model.Fact
+	AskedAt              time.Time
+	Problem              string // why it did not answer the last time
 }
 
 type Event struct {
@@ -88,7 +92,8 @@ ALTER TABLE project ADD COLUMN place TEXT NOT NULL DEFAULT '';
 ALTER TABLE project ADD COLUMN problem TEXT NOT NULL DEFAULT '';
 CREATE TABLE item (
   id TEXT PRIMARY KEY, sort TEXT NOT NULL, parent TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, provider TEXT NOT NULL,
-  from_id TEXT NOT NULL, to_id TEXT NOT NULL,
+  from_id TEXT NOT NULL, to_id TEXT NOT NULL, host TEXT NOT NULL DEFAULT '',
+  facts TEXT NOT NULL DEFAULT '[]', asked_at INTEGER NOT NULL DEFAULT 0, problem TEXT NOT NULL DEFAULT '',
   added_by TEXT NOT NULL REFERENCES person(id), confirmed_by TEXT REFERENCES person(id), added_at INTEGER NOT NULL);
 `}
 
@@ -249,15 +254,37 @@ func (s *Store) RemoveProject(id string) error {
 	return tx.Commit()
 }
 
-const itemColumns = "id, sort, parent, kind, name, provider, from_id, to_id, added_by, coalesce(confirmed_by, '')"
+const itemColumns = "id, sort, parent, kind, name, provider, from_id, to_id, added_by, coalesce(confirmed_by, ''), host, facts, asked_at, problem"
 
 func scanItem(row interface{ Scan(...any) error }) (Item, error) {
 	var i Item
-	err := row.Scan(&i.ID, &i.Sort, &i.Parent, &i.Kind, &i.Name, &i.Provider, &i.From, &i.To, &i.AddedBy, &i.ConfirmedBy)
+	var facts string
+	var asked int64
+	err := row.Scan(&i.ID, &i.Sort, &i.Parent, &i.Kind, &i.Name, &i.Provider, &i.From, &i.To, &i.AddedBy, &i.ConfirmedBy, &i.Host, &facts, &asked, &i.Problem)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}
+	if err == nil {
+		err = json.Unmarshal([]byte(facts), &i.Facts)
+	}
+	if asked > 0 {
+		i.AskedAt = time.UnixMilli(asked)
+	}
 	return i, err
+}
+
+// Answered keeps what a server said about itself. A failure keeps the older answer.
+func (s *Store) Answered(id string, facts []model.Fact, problem string) error {
+	if problem != "" {
+		_, err := s.db.Exec("UPDATE item SET problem = ? WHERE id = ?", problem, id)
+		return err
+	}
+	b, err := json.Marshal(facts)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec("UPDATE item SET facts = ?, asked_at = ?, problem = '' WHERE id = ?", string(b), time.Now().UnixMilli(), id)
+	return err
 }
 
 func (s *Store) Items() ([]Item, error) {
@@ -282,8 +309,8 @@ func (s *Store) Item(id string) (Item, error) {
 }
 
 func (s *Store) AddItem(i Item) error {
-	_, err := s.db.Exec("INSERT INTO item (id, sort, parent, kind, name, provider, from_id, to_id, added_by, confirmed_by, added_at) VALUES (?,?,?,?,?,?,?,?,?,nullif(?,''),?)",
-		i.ID, i.Sort, i.Parent, i.Kind, i.Name, i.Provider, i.From, i.To, i.AddedBy, i.ConfirmedBy, time.Now().UnixMilli())
+	_, err := s.db.Exec("INSERT INTO item (id, sort, parent, kind, name, provider, from_id, to_id, added_by, confirmed_by, added_at, host) VALUES (?,?,?,?,?,?,?,?,?,nullif(?,''),?,?)",
+		i.ID, i.Sort, i.Parent, i.Kind, i.Name, i.Provider, i.From, i.To, i.AddedBy, i.ConfirmedBy, time.Now().UnixMilli(), i.Host)
 	return err
 }
 
