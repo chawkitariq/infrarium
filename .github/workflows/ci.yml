@@ -1,7 +1,7 @@
 name: CI
+# Started by hand only, and only with the owner's go-ahead: a push must not run anything.
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
