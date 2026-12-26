@@ -46,22 +46,23 @@ async function api(request: Request, url: URL): Promise<Response> {
 }
 
 /** Asked by the system, not by the page, so the page cannot answer for the person. */
-async function trust(id: unknown, awsProfile: unknown): Promise<string | undefined> {
-  if (!engine || typeof id !== "string" || !new RegExp(`^${ID}$`).test(id) || (awsProfile !== undefined && typeof awsProfile !== "string")) return "Unknown project.";
+async function trust(id: unknown, chosen: unknown): Promise<string | undefined> {
+  const connections = Array.isArray(chosen) ? chosen.map((c: Partial<Record<string, unknown>> | null) => ({ provider: c?.provider, name: c?.name })) : undefined;
+  if (!engine || typeof id !== "string" || !new RegExp(`^${ID}$`).test(id) || !connections?.every((c) => typeof c.provider === "string" && typeof c.name === "string")) return "Unknown project.";
   const projects = (await (await ask("GET", "/projects")).json()) as { id: string; name: string; environment: string; path: string }[];
   const project = projects.find((p) => p.id === id);
   if (!project) return "Unknown project.";
   const { response } = await dialog.showMessageBox(window!, {
     type: "warning",
     message: `Trust ${project.name} / ${project.environment}?`,
-    detail: `${project.path}\n\nComparing runs OpenTofu or Terraform with this project's code, on this computer, with ${awsProfile ? `the AWS profile "${awsProfile}"` : "the AWS sign-in the project chooses"}. Continue only if you know where the code comes from.\n\nInfrarium only asks for a plan and applies nothing. You are asked again when the providers, modules or programs that the code runs change, but not when a script it calls changes.`,
+    detail: `${project.path}\n\nComparing runs OpenTofu or Terraform with this project's code, on this computer, with ${connections.length ? connections.map((c) => `the connection "${c.name}" (${c.provider})`).join(" and ") : "the sign-ins the project chooses"}. Continue only if you know where the code comes from.\n\nInfrarium only asks for a plan and applies nothing. You are asked again when the providers, modules or programs that the code runs change, but not when a script it calls changes.`,
     buttons: ["Cancel", "Trust this project"],
     defaultId: 0,
     cancelId: 0,
     noLink: true,
   });
   if (response !== 1) return "The project was not trusted.";
-  const answer = await ask("POST", `/projects/${id}/trust`, JSON.stringify({ awsProfile }));
+  const answer = await ask("POST", `/projects/${id}/trust`, JSON.stringify({ connections }));
   return answer.ok ? undefined : ((await answer.json()) as { message: string }).message;
 }
 

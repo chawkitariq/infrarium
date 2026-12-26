@@ -71,3 +71,18 @@ type Graph struct {
 	ReadAt     time.Time  `json:"readAt"`
 	ComparedAt *time.Time `json:"comparedAt,omitempty"`
 }
+
+// Place is one level of the whole infrastructure: a cloud, an account, a
+// region, a site, or a group with any name. Places hold places, to any depth.
+type Place struct {
+	ID       string `json:"id"`
+	Parent   string `json:"parent,omitempty"` // empty at the top
+	Kind     string `json:"kind"`
+	Name     string `json:"name"`
+	Provider string `json:"provider,omitempty"`
+	// Origin is "hand" for what a person or an agent declared, "code" for what
+	// was read from a project.
+	Origin string `json:"origin"`
+	// Suggested is true until a human confirms what an agent declared.
+	Suggested bool `json:"suggested"`
+}

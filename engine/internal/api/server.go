@@ -20,7 +20,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
-	"github.com/chawkitariq/infrarium/engine/adapters/aws"
+	"github.com/chawkitariq/infrarium/engine/adapters/connections"
 	"github.com/chawkitariq/infrarium/engine/adapters/opentofu"
 	"github.com/chawkitariq/infrarium/engine/adapters/ssh"
 	"github.com/chawkitariq/infrarium/engine/internal/model"
@@ -40,6 +40,8 @@ type Server struct {
 
 	mu   sync.Mutex
 	busy map[string]bool // projects being compared
+
+	items sync.Mutex // one change of the tree at a time
 }
 
 func NewServer(s *store.Store, workDir string) *Server {
@@ -175,7 +177,11 @@ func (s *Server) GetStatus(ctx context.Context, _ GetStatusRequestObject) (GetSt
 }
 
 func (s *Server) Discover(context.Context, DiscoverRequestObject) (DiscoverResponseObject, error) {
-	return Discover200JSONResponse{AwsProfiles: aws.Profiles(), SSHHosts: ssh.Hosts()}, nil
+	out := Discover200JSONResponse{Connections: []Connection{}, SSHHosts: ssh.Hosts()}
+	for _, c := range connections.All() {
+		out.Connections = append(out.Connections, Connection{Provider: c.Provider, Name: c.Name})
+	}
+	return out, nil
 }
 
 func detect(ctx context.Context, path string) (opentofu.Detection, error) {
@@ -210,12 +216,18 @@ func (s *Server) Detect(ctx context.Context, r DetectRequestObject) (DetectRespo
 
 func project(p store.Project) Project {
 	out := Project{ID: p.ID, Name: p.Name, Environment: p.Environment, Path: p.Path, Directory: p.Directory,
-		Tool: ProjectTool(p.Tool), Trusted: p.TrustedBy != "", ImportedAt: p.ImportedAt}
+		Tool: ProjectTool(p.Tool), Trusted: p.TrustedBy != "", Connections: []Connection{}, ImportedAt: p.ImportedAt}
 	if p.VarFile != "" {
 		out.VarFile = &p.VarFile
 	}
-	if p.AWSProfile != "" {
-		out.AwsProfile = &p.AWSProfile
+	for _, c := range p.Connections {
+		out.Connections = append(out.Connections, Connection{Provider: c.Provider, Name: c.Name})
+	}
+	if p.Place != "" {
+		out.Place = &p.Place
+	}
+	if p.Problem != "" {
+		out.Problem = &p.Problem
 	}
 	return out
 }
@@ -314,6 +326,16 @@ func (s *Server) current(ctx context.Context, id string) (store.Project, opentof
 		return p, opentofu.StaticResult{}, model.Graph{}, err
 	}
 	res, g, err := read(ctx, p)
+	trouble := ""
+	if err != nil {
+		trouble = err.Error()
+	}
+	if trouble != p.Problem { // kept, so that the world can say that what it shows is older
+		p.Problem = trouble
+		if e := s.Store.SetProblem(p.ID, trouble); e != nil {
+			return p, res, g, e
+		}
+	}
 	if err == nil && p.TrustedBy != "" && p.TrustedCode != res.Runs {
 		p.TrustedBy = ""
 		if err = s.Store.EndTrust(p.ID); err == nil {
@@ -343,15 +365,21 @@ func (s *Server) TrustProject(ctx context.Context, r TrustProjectRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	profile := ""
-	if r.Body != nil && r.Body.AwsProfile != nil {
-		profile = *r.Body.AwsProfile
+	chosen := []store.Connection{}
+	if r.Body != nil && r.Body.Connections != nil {
+		for _, c := range *r.Body.Connections {
+			if !connections.Exists(connections.Connection{Provider: c.Provider, Name: c.Name}) {
+				return nil, problem{400, "unknown_connection", "That connection was not found on this computer."}
+			}
+			if slices.ContainsFunc(chosen, func(x store.Connection) bool { return x.Provider == c.Provider }) {
+				return nil, problem{400, "two_connections", "Choose one connection for each provider."}
+			}
+			chosen = append(chosen, store.Connection{Provider: c.Provider, Name: c.Name})
+		}
 	}
-	if profile != "" && !slices.Contains(aws.Profiles(), profile) {
-		return nil, problem{400, "unknown_profile", "That AWS profile was not found on this computer."}
-	}
-	if p.TrustedBy == "" || p.AWSProfile != profile {
-		if err := s.Store.Trust(p.ID, who(ctx).Person, res.Runs, profile); err != nil {
+	slices.SortFunc(chosen, func(a, b store.Connection) int { return strings.Compare(a.Provider, b.Provider) })
+	if p.TrustedBy == "" || !slices.Equal(p.Connections, chosen) {
+		if err := s.Store.Trust(p.ID, who(ctx).Person, res.Runs, chosen); err != nil {
 			return nil, err
 		}
 		if err := s.record(ctx, "project.trusted", p.ID); err != nil {
@@ -381,7 +409,15 @@ func (s *Server) CompareProject(ctx context.Context, r CompareProjectRequestObje
 	s.mu.Unlock()
 	defer func() { s.mu.Lock(); delete(s.busy, p.ID); s.mu.Unlock() }()
 
-	opts := opentofu.CompareOptions{Root: p.Path, Directory: p.Directory, VarFile: p.VarFile, Tool: p.Tool, AWSProfile: p.AWSProfile, WorkDir: s.WorkDir}
+	var with []connections.Connection
+	for _, c := range p.Connections {
+		x := connections.Connection{Provider: c.Provider, Name: c.Name}
+		if !connections.Exists(x) { // never fall back on another sign-in
+			return nil, problem{422, "connection_gone", "The connection " + c.Name + " is no longer on this computer. Choose another one."}
+		}
+		with = append(with, x)
+	}
+	opts := opentofu.CompareOptions{Root: p.Path, Directory: p.Directory, VarFile: p.VarFile, Tool: p.Tool, Variables: connections.Variables(with), WorkDir: s.WorkDir}
 	if err := s.record(ctx, "compare.started", p.ID); err != nil {
 		return nil, err
 	}

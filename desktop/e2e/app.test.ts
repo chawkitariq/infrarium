@@ -68,10 +68,19 @@ test("the panel, the 2D view, the rules and the list agree", async () => {
   await page.getByRole("button", { name: "Show who can reach what" }).click();
 });
 
+test("the keyboard stays on the name it chose", async () => {
+  const name = page.getByRole("button", { name: "Database", exact: true });
+  await name.focus();
+  await page.keyboard.press("Enter");
+  await expect(name).toHaveAttribute("aria-pressed", "true");
+  await expect(name).toBeFocused();
+});
+
 test("a block can be picked in the picture itself", async () => {
   for (const view of ["2D", "3D"]) {
     await page.getByRole("button", { name: view }).click();
     await block("Web server 2").click();
+    await expect(block("Web server 2")).toHaveAttribute("aria-pressed", "true");
     const label = (await block("Web server 2").boundingBox())!; // a selected label sits on its block
     await block("Internet").click();
     await expect(page.locator("aside h2").first()).toHaveText("Internet");

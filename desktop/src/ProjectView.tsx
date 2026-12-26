@@ -15,14 +15,16 @@ export const STATE: Record<Schemas["Thing"]["lifecycle"], string> = {
 
 const time = (t: string) => new Date(t).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
+const names = (list: Schemas["Connection"][]) => list.map((c) => `${c.provider}:${c.name}`).sort().join("\n");
+
 export function ProjectView({ project }: { project: Schemas["Project"] }) {
   const [scene, setScene] = useState<Scene>();
   const [view, setView] = useState<View>("3d");
   const [access, setAccess] = useState(false);
   const [list, setList] = useState(false);
   const [selected, setSelected] = useState<string>();
-  const [profile, setProfile] = useState(project.awsProfile ?? "");
-  const [profiles, setProfiles] = useState<string[]>([]);
+  const [chosen, setChosen] = useState(project.connections);
+  const [connections, setConnections] = useState<Schemas["Connection"][]>([]);
   const [busy, setBusy] = useState<string>();
   const [problem, setProblem] = useState<string>();
   const path = `/projects/${project.id}`;
@@ -39,7 +41,7 @@ export function ProjectView({ project }: { project: Schemas["Project"] }) {
     setBusy(undefined);
   }, []);
   useEffect(() => void attempt("Opening", () => call<Scene>("GET", `${path}/scene`)), [attempt, path]);
-  useEffect(() => void call<Schemas["Discovery"]>("GET", "/discover").then((d) => setProfiles(d.awsProfiles), () => undefined), []);
+  useEffect(() => void call<Schemas["Discovery"]>("GET", "/discover").then((d) => setConnections(d.connections), () => undefined), []);
   useEffect(() => window.infrarium.onEvent((e) => {
     const { type, projectId } = e as Schemas["Event"];
     if (projectId === project.id && (type === "compare.finished" || type === "project.read"))
@@ -47,11 +49,12 @@ export function ProjectView({ project }: { project: Schemas["Project"] }) {
   }), [path, project.id]);
 
   const layout = useMemo(() => scene && arrange(scene), [scene]);
-  // Another AWS profile is another permission, so it is asked for again.
-  const trusted = project.trusted && (project.awsProfile ?? "") === profile;
+  // Another connection is another permission, so it is asked for again.
+  const trusted = project.trusted && names(project.connections) === names(chosen);
+  const providers = [...new Set([...connections, ...chosen].map((c) => c.provider))];
   const compare = () => attempt("Comparing. The first time, this downloads your project’s providers.", async () => {
     if (!trusted) {
-      const refused = await window.infrarium.trust(project.id, profile || undefined);
+      const refused = await window.infrarium.trust(project.id, chosen);
       if (refused) throw new Error(refused);
     }
     return call<Scene>("POST", `${path}/compare`);
@@ -113,14 +116,17 @@ export function ProjectView({ project }: { project: Schemas["Project"] }) {
           <h2>Your code and what exists</h2>
           <p>{scene.comparedAt ? `Compared ${time(scene.comparedAt)}.` : `Read from your files ${time(scene.readAt)}. Not compared with what exists.`}</p>
           {scene.notes.length > 0 && <details><summary>{scene.notes.length} {scene.notes.length === 1 ? "note" : "notes"} about what could not be read</summary><ul>{scene.notes.map((n) => <li key={n}>{n}</li>)}</ul></details>}
-          {profiles.length > 0 && (
-            <label>AWS profile
-              <select value={profile} onChange={(e) => setProfile(e.target.value)}>
+          {providers.map((provider) => (
+            <label key={provider}>Connection ({provider})
+              <select
+                value={chosen.find((c) => c.provider === provider)?.name ?? ""}
+                onChange={(e) => setChosen([...chosen.filter((c) => c.provider !== provider), ...(e.target.value ? [{ provider, name: e.target.value }] : [])])}
+              >
                 <option value="">The project’s own setting</option>
-                {profiles.map((p) => <option key={p}>{p}</option>)}
+                {connections.filter((c) => c.provider === provider).map((c) => <option key={c.name}>{c.name}</option>)}
               </select>
             </label>
-          )}
+          ))}
           <button className="main" disabled={!!busy} onClick={compare}>{trusted ? "Compare with what exists" : "I trust this project, compare"}</button>
           <button disabled={!!busy} onClick={() => attempt("Reading", () => call<Scene>("POST", `${path}/refresh`))}>Read the files again</button>
           <p role="status">{busy ? `${busy}…`.replace(".…", ".") : ""}</p>

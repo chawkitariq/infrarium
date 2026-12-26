@@ -225,9 +225,9 @@ function Labels({ layout, paths, selected, onSelect, host, limit = 50 }: {
     }
     seen.sort((a, b) => a.rank - b.rank);
     const taken: [number, number, number, number][] = [];
-    let n = 0;
+    const shown: { l: Label; left: number; top: number }[] = [];
     for (const { l, x, y } of seen) {
-      if (n === pool.current.length) break;
+      if (shown.length === pool.current.length) break;
       const w = l.text.length * 7.4 + 20, h = l.kind === "zone" ? 18 : 28;
       const free = (left: number, top: number) => !taken.some(([a, b, c, d]) => left < c && a < left + w && top < d && b < top + h);
       let left = l.kind === "zone" ? x : x - w / 2, top = y - h / 2;
@@ -243,7 +243,14 @@ function Labels({ layout, paths, selected, onSelect, host, limit = 50 }: {
         if (!free(left, top)) continue;
       }
       taken.push([left, top, left + w, top + h]);
-      const b = pool.current[n++]!;
+      shown.push({ l, left, top });
+    }
+    // A name keeps its button, so that the keyboard stays on it when another is chosen.
+    const mine = new Map(pool.current.map((b) => [b.dataset.id, b]));
+    const kept = new Set(shown.map(({ l }) => mine.get(l.id)));
+    const spare = pool.current.filter((b) => !kept.has(b));
+    for (const { l, left, top } of shown) {
+      const b = mine.get(l.id) ?? spare.pop()!;
       b.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
       if (b.dataset.id !== l.id || b.textContent !== l.text) {
         b.textContent = l.text;
@@ -255,7 +262,7 @@ function Labels({ layout, paths, selected, onSelect, host, limit = 50 }: {
       b.setAttribute("aria-pressed", String(l.id === selected));
       b.hidden = false;
     }
-    for (; n < pool.current.length; n++) pool.current[n]!.hidden = true;
+    for (const b of spare) b.hidden = true;
   });
   return null;
 }

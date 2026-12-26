@@ -28,7 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Names of AWS profiles and SSH hosts. Never their keys */
+        /** Names of the user's connections to providers, and of SSH hosts. Never their keys */
         get: operations["discover"];
         put?: never;
         post?: never;
@@ -66,6 +66,44 @@ export interface paths {
         put?: never;
         /** Import by reading files only. Changes nothing and runs no project code */
         post: operations["importProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget a project. Its files, and what it manages, stay as they are */
+        delete: operations["removeProject"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Put a project inside a place, or at the top. Only the view changes */
+        put: operations["moveProject"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -120,7 +158,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Allow the project's own code to run with the chosen AWS profile. Trust ends when the providers, modules, external programs or provisioners in the code change */
+        /** Allow the project's own code to run with the chosen connections. Trust ends when the providers, modules, external programs or provisioners in the code change */
         post: operations["trustProject"];
         delete?: never;
         options?: never;
@@ -141,6 +179,79 @@ export interface paths {
         put?: never;
         /** Plan in a private copy, to compare the code with what exists. Applies nothing */
         post: operations["compareProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/world": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The whole infrastructure, from every source, as places inside places */
+        get: operations["getWorld"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/world/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Declare a place, a thing or a link by hand. From an agent, it is a suggestion until a human confirms it. Creates nothing real */
+        post: operations["addItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/world/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["itemId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget something declared by hand. What it held moves up one level */
+        delete: operations["removeItem"];
+        options?: never;
+        head?: never;
+        /** Rename or move something declared by hand */
+        patch: operations["changeItem"];
+        trace?: never;
+    };
+    "/v1/world/items/{itemId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["itemId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept what an agent suggested */
+        post: operations["confirmItem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -188,8 +299,13 @@ export interface components {
             tools: components["schemas"]["Tool"][];
         };
         Discovery: {
-            awsProfiles: string[];
+            connections: components["schemas"]["Connection"][];
             sshHosts: string[];
+        };
+        /** @description A sign-in the user already has, by name only */
+        Connection: {
+            provider: string;
+            name: string;
         };
         DetectRequest: {
             path: string;
@@ -223,14 +339,18 @@ export interface components {
             /** @enum {string} */
             tool: "opentofu" | "terraform" | "unknown";
             trusted: boolean;
-            /** @description The profile a human chose when trusting */
-            awsProfile?: string;
+            /** @description Chosen by a human when trusting, at most one for each provider */
+            connections: components["schemas"]["Connection"][];
+            /** @description The place a human put it in */
+            place?: string;
+            /** @description Why it could not be read the last time. What is shown is older */
+            problem?: string;
             /** Format: date-time */
             importedAt: string;
         };
         TrustRequest: {
-            /** @description Name of an existing profile. Without it the project's own setting is used */
-            awsProfile?: string;
+            /** @description At most one for each provider. Without one, the project's own setting is used */
+            connections?: components["schemas"]["Connection"][];
         };
         /** @enum {string} */
         Provenance: "live" | "delayed" | "declared" | "planned" | "simulated" | "estimated";
@@ -273,7 +393,7 @@ export interface components {
             from: string;
             to: string;
             /** @enum {string} */
-            kind: "contains" | "depends_on" | "routes_to" | "allows" | "attached_to" | "backs_up" | "acts_on";
+            kind: "contains" | "depends_on" | "routes_to" | "allows" | "attached_to" | "backs_up" | "acts_on" | "connects";
             label?: string;
             provenance: components["schemas"]["Provenance"];
         };
@@ -292,6 +412,91 @@ export interface components {
              * @description Last comparison with what exists
              */
             comparedAt?: string;
+        };
+        MoveRequest: {
+            /** @description Without it, the project goes to the top */
+            place?: string;
+        };
+        /** @enum {string} */
+        PlaceKind: "cloud" | "account" | "region" | "site" | "host" | "network" | "group" | "service" | "code";
+        NewItem: {
+            /** @enum {string} */
+            sort: "place" | "thing" | "link";
+            /** @description Of a place or a thing. The label of a link */
+            name?: string;
+            /** @description A place: PlaceKind. A thing or a link: the same words as in Thing and Link */
+            kind?: string;
+            provider?: string;
+            /** @description The place or network that holds it. Without it, the top */
+            parent?: string;
+            from?: string;
+            to?: string;
+        };
+        ItemChange: {
+            name?: string;
+            /** @description Empty for the top */
+            parent?: string;
+        };
+        Item: {
+            id: string;
+            /** @enum {string} */
+            sort: "place" | "thing" | "link";
+            name: string;
+            kind: string;
+            provider?: string;
+            parent?: string;
+            from?: string;
+            to?: string;
+            suggested: boolean;
+        };
+        /** @description What a place holds, at every depth */
+        Summary: {
+            places: number;
+            /** @description Without the details and the networks */
+            things: number;
+            /** @description Managed by code */
+            resources: number;
+            /** @description Waiting for a human to confirm */
+            suggested: number;
+            /** @description Sources that could not be read the last time */
+            unreadable: number;
+            /** Format: date-time */
+            oldestRead?: string;
+        };
+        Place: {
+            id: string;
+            /** @description The place, or the network, that holds it. Any number of levels */
+            parent?: string;
+            kind: components["schemas"]["PlaceKind"];
+            name: string;
+            provider?: string;
+            /** @enum {string} */
+            origin: "code" | "hand";
+            suggested: boolean;
+            summary: components["schemas"]["Summary"];
+        };
+        WorldThing: components["schemas"]["Thing"] & {
+            /** @description The project it was read from */
+            source?: string;
+            /** @enum {string} */
+            origin: "code" | "hand";
+            suggested: boolean;
+        };
+        WorldLink: components["schemas"]["Link"] & {
+            /** @description Of an item declared by hand */
+            id?: string;
+            /** @enum {string} */
+            origin: "code" | "hand";
+            suggested: boolean;
+        };
+        World: {
+            places: components["schemas"]["Place"][];
+            things: components["schemas"]["WorldThing"][];
+            links: components["schemas"]["WorldLink"][];
+            sources: components["schemas"]["Project"][];
+            summary: components["schemas"]["Summary"];
+            /** @description Links between this part and the rest of the world */
+            crossing: number;
         };
         Event: {
             /** Format: int64 */
@@ -318,6 +523,7 @@ export interface components {
         };
     };
     parameters: {
+        itemId: string;
         projectId: string;
     };
     requestBodies: never;
@@ -439,6 +645,56 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    removeProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["World"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    moveProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveRequest"];
+            };
+        };
+        responses: {
+            /** @description Moved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["World"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     getScene: {
         parameters: {
             query?: never;
@@ -530,6 +786,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Scene"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getWorld: {
+        parameters: {
+            query?: {
+                /** @description Only this place, or this network, and what it holds */
+                within?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The world */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["World"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    addItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewItem"];
+            };
+        };
+        responses: {
+            /** @description Declared */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    removeItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["itemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["World"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    changeItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["itemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemChange"];
+            };
+        };
+        responses: {
+            /** @description Changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    confirmItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["itemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
                 };
             };
             default: components["responses"]["Problem"];

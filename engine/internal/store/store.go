@@ -23,8 +23,29 @@ var ErrNotFound = errors.New("not found")
 
 type Project struct {
 	ID, Name, Environment, Path, Directory, VarFile, Tool string
-	TrustedBy, TrustedCode, AWSProfile                    string
+	TrustedBy, TrustedCode                                string
+	Connections                                           []Connection // chosen by a human when trusting
+	Place                                                 string       // where a person put it, or ""
+	Problem                                               string       // why the last reading failed, or ""
 	TrustedAt, ImportedAt                                 time.Time
+}
+
+// Connection is a sign-in the user already has with a provider. Only its name
+// is kept.
+type Connection struct {
+	Provider string `json:"provider"`
+	Name     string `json:"name"`
+}
+
+// Item is a place, a thing or a link declared by hand. ConfirmedBy is empty
+// while it is only the suggestion of an agent.
+type Item struct {
+	ID, Sort             string // Sort is "place", "thing" or "link"
+	Parent               string // of a place or a thing
+	Kind, Name           string
+	Provider             string
+	From, To             string // of a link
+	ConfirmedBy, AddedBy string
 }
 
 type Event struct {
@@ -59,6 +80,16 @@ CREATE TABLE scene (project_id TEXT PRIMARY KEY REFERENCES project(id), graph TE
 CREATE TABLE event (
   seq INTEGER PRIMARY KEY AUTOINCREMENT, time INTEGER NOT NULL, project_id TEXT,
   type TEXT NOT NULL, actor TEXT NOT NULL, person_id TEXT NOT NULL REFERENCES person(id));
+`, `
+ALTER TABLE project ADD COLUMN connections TEXT NOT NULL DEFAULT '[]';
+UPDATE project SET connections = json_array(json_object('provider', 'aws', 'name', aws_profile)) WHERE aws_profile <> '';
+ALTER TABLE project DROP COLUMN aws_profile;
+ALTER TABLE project ADD COLUMN place TEXT NOT NULL DEFAULT '';
+ALTER TABLE project ADD COLUMN problem TEXT NOT NULL DEFAULT '';
+CREATE TABLE item (
+  id TEXT PRIMARY KEY, sort TEXT NOT NULL, parent TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, provider TEXT NOT NULL,
+  from_id TEXT NOT NULL, to_id TEXT NOT NULL,
+  added_by TEXT NOT NULL REFERENCES person(id), confirmed_by TEXT REFERENCES person(id), added_at INTEGER NOT NULL);
 `}
 
 func Open(dir string) (*Store, error) {
@@ -73,7 +104,7 @@ func Open(dir string) (*Store, error) {
 	}
 	db.SetMaxOpenConns(1)
 	s := &Store{db: db, subs: map[chan struct{}]bool{}}
-	if err := s.migrate(); err != nil {
+	if err := s.migrate(path); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -83,13 +114,23 @@ func Open(dir string) (*Store, error) {
 
 func (s *Store) Close() error { return s.db.Close() }
 
-func (s *Store) migrate() error {
+func (s *Store) migrate(path string) error {
 	var v int
 	if err := s.db.QueryRow("PRAGMA user_version").Scan(&v); err != nil {
 		return err
 	}
 	if v > len(migrations) {
 		return errors.New("this data was written by a newer version of Infrarium")
+	}
+	if v > 0 && v < len(migrations) {
+		// Kept, so that a mistake here never costs the user their data.
+		backup := fmt.Sprintf("%s.version-%d", path, v)
+		if _, err := os.Stat(backup); errors.Is(err, os.ErrNotExist) {
+			if _, err := s.db.Exec("VACUUM INTO ?", backup); err != nil {
+				return fmt.Errorf("the data could not be copied before updating it: %w", err)
+			}
+			_ = os.Chmod(backup, 0o600)
+		}
 	}
 	for ; v < len(migrations); v++ {
 		tx, err := s.db.Begin()
@@ -120,14 +161,18 @@ func (s *Store) Owner(name string) (Person, error) {
 	return p, err
 }
 
-const projectColumns = "id, name, environment, path, directory, var_file, tool, coalesce(trusted_by, ''), coalesce(trusted_at, 0), trusted_code, aws_profile, imported_at"
+const projectColumns = "id, name, environment, path, directory, var_file, tool, coalesce(trusted_by, ''), coalesce(trusted_at, 0), trusted_code, connections, place, problem, imported_at"
 
 func scanProject(row interface{ Scan(...any) error }) (Project, error) {
 	var p Project
 	var trusted, imported int64
-	err := row.Scan(&p.ID, &p.Name, &p.Environment, &p.Path, &p.Directory, &p.VarFile, &p.Tool, &p.TrustedBy, &trusted, &p.TrustedCode, &p.AWSProfile, &imported)
+	var connections string
+	err := row.Scan(&p.ID, &p.Name, &p.Environment, &p.Path, &p.Directory, &p.VarFile, &p.Tool, &p.TrustedBy, &trusted, &p.TrustedCode, &connections, &p.Place, &p.Problem, &imported)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, ErrNotFound
+	}
+	if err == nil {
+		err = json.Unmarshal([]byte(connections), &p.Connections)
 	}
 	p.TrustedAt, p.ImportedAt = time.UnixMilli(trusted).UTC(), time.UnixMilli(imported).UTC()
 	return p, err
@@ -167,11 +212,126 @@ func (s *Store) AddProject(p Project) (Project, bool, error) {
 	return out, n == 1, err
 }
 
-// Trust allows exactly this code to run, with this profile.
-func (s *Store) Trust(id, person, code, profile string) error {
-	_, err := s.db.Exec("UPDATE project SET trusted_by = ?, trusted_at = ?, trusted_code = ?, aws_profile = ? WHERE id = ?",
-		person, time.Now().UnixMilli(), code, profile, id)
+// Trust allows exactly this code to run, with these connections.
+func (s *Store) Trust(id, person, code string, with []Connection) error {
+	b, err := json.Marshal(append([]Connection{}, with...))
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec("UPDATE project SET trusted_by = ?, trusted_at = ?, trusted_code = ?, connections = ? WHERE id = ?",
+		person, time.Now().UnixMilli(), code, string(b), id)
 	return err
+}
+
+func (s *Store) SetProblem(id, problem string) error {
+	_, err := s.db.Exec("UPDATE project SET problem = ? WHERE id = ?", problem, id)
+	return err
+}
+
+func (s *Store) MoveProject(id, place string) error {
+	_, err := s.db.Exec("UPDATE project SET place = ? WHERE id = ?", place, id)
+	return err
+}
+
+// RemoveProject forgets a project. Nothing is touched outside the database, and
+// the events that name it stay.
+func (s *Store) RemoveProject(id string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []string{"DELETE FROM scene WHERE project_id = ?", "DELETE FROM project WHERE id = ?"} {
+		if _, err := tx.Exec(q, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+const itemColumns = "id, sort, parent, kind, name, provider, from_id, to_id, added_by, coalesce(confirmed_by, '')"
+
+func scanItem(row interface{ Scan(...any) error }) (Item, error) {
+	var i Item
+	err := row.Scan(&i.ID, &i.Sort, &i.Parent, &i.Kind, &i.Name, &i.Provider, &i.From, &i.To, &i.AddedBy, &i.ConfirmedBy)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrNotFound
+	}
+	return i, err
+}
+
+func (s *Store) Items() ([]Item, error) {
+	rows, err := s.db.Query("SELECT " + itemColumns + " FROM item ORDER BY added_at, id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Item
+	for rows.Next() {
+		i, err := scanItem(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, i)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) Item(id string) (Item, error) {
+	return scanItem(s.db.QueryRow("SELECT "+itemColumns+" FROM item WHERE id = ?", id))
+}
+
+func (s *Store) AddItem(i Item) error {
+	_, err := s.db.Exec("INSERT INTO item (id, sort, parent, kind, name, provider, from_id, to_id, added_by, confirmed_by, added_at) VALUES (?,?,?,?,?,?,?,?,?,nullif(?,''),?)",
+		i.ID, i.Sort, i.Parent, i.Kind, i.Name, i.Provider, i.From, i.To, i.AddedBy, i.ConfirmedBy, time.Now().UnixMilli())
+	return err
+}
+
+func (s *Store) ConfirmItem(id, person string) error {
+	_, err := s.db.Exec("UPDATE item SET confirmed_by = ? WHERE id = ? AND confirmed_by IS NULL", person, id)
+	return err
+}
+
+func (s *Store) ChangeItem(id, name, parent string) error {
+	_, err := s.db.Exec("UPDATE item SET name = ?, parent = ? WHERE id = ?", name, parent, id)
+	return err
+}
+
+// RemoveItem forgets one item. What it held moves up to where it was.
+func (s *Store) RemoveItem(id string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []string{
+		"UPDATE project SET place = (SELECT parent FROM item WHERE id = ?1) WHERE place = ?1",
+		"UPDATE item SET parent = (SELECT parent FROM item WHERE id = ?1) WHERE parent = ?1",
+		"DELETE FROM item WHERE id = ?1 OR from_id = ?1 OR to_id = ?1",
+	} {
+		if _, err := tx.Exec(q, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// Renamed updates what items refer to, after places read from code changed
+// their identifier because they moved.
+func (s *Store) Renamed(ids map[string]string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for old, now := range ids {
+		for _, column := range []string{"parent", "from_id", "to_id"} {
+			if _, err := tx.Exec("UPDATE item SET "+column+" = ? WHERE "+column+" = ?", now, old); err != nil {
+				return err
+			}
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *Store) EndTrust(id string) error {

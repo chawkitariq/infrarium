@@ -12,7 +12,7 @@ type Caller struct {
 
 // HumanOnly lists the operations refused to agents. A test keeps it equal to
 // the x-human-only marks of the API contract.
-var HumanOnly = []string{"trustProject"}
+var HumanOnly = []string{"removeProject", "moveProject", "trustProject", "changeItem", "removeItem", "confirmItem"}
 
 var allOperations = []string{"*"}
 

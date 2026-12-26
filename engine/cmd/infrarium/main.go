@@ -2,7 +2,6 @@
 package main
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -31,13 +30,19 @@ const usage = `Usage: infrarium [--data-dir DIR] <command> [--json]
 
   engine [--stay-with-parent]   Run the engine
   status                        Show the engine and the tools it found
-  discover                      List names of AWS profiles and SSH hosts
+  discover                      List names of your connections and SSH hosts
   detect FOLDER                 Look for projects in a folder
   import FOLDER [ENVIRONMENT]   Import a project, read only
+  world [PLACE]                 Show the whole infrastructure, or one part of it
+  add place|thing KIND NAME [PLACE]    Declare something by hand
+  link FROM TO [NAME]           Declare a connection between two places or things
+  confirm ITEM                  Accept a suggestion (human only)
+  forget ITEM|PROJECT           Forget it. Nothing real is touched (human only)
+  move ITEM|PROJECT [PLACE]     Put it in a place, or at the top (human only)
   projects                      List imported projects
   scene PROJECT                 Show what a project contains
   refresh PROJECT               Read the files again
-  trust PROJECT [PROFILE]       Allow the project's own code to run (human only)
+  trust PROJECT [CONNECTION...]  Allow the project's own code to run (human only)
   compare PROJECT               Compare the code with what exists; applies nothing
   version`
 
@@ -285,7 +290,12 @@ func (c client) run(cmd string, a []string) error {
 		if err := agent("GET", "/v1/discover", nil, &d); err != nil || c.json {
 			return err
 		}
-		fmt.Fprintf(w, "AWS profiles\t%s\nSSH hosts\t%s\n", strings.Join(d.AwsProfiles, ", "), strings.Join(d.SSHHosts, ", "))
+		for _, x := range d.Connections {
+			fmt.Fprintf(w, "%s\t%s:%s\n", "Connection", x.Provider, x.Name)
+		}
+		for _, h := range d.SSHHosts {
+			fmt.Fprintf(w, "SSH host\t%s\n", h)
+		}
 		return nil
 	case "detect", "import":
 		if err := need(1, "a folder"); err != nil {
@@ -340,6 +350,9 @@ func (c client) run(cmd string, a []string) error {
 		}
 		return nil
 	}
+	if done, err := c.tree(cmd, a, w); done {
+		return err
+	}
 	if err := need(1, "a project id"); err != nil {
 		return err
 	}
@@ -352,18 +365,19 @@ func (c client) run(cmd string, a []string) error {
 	case "compare":
 		return showScene("POST", base+"/compare", nil)
 	case "trust":
-		if st, err := os.Stdin.Stat(); err != nil || st.Mode()&os.ModeCharDevice == 0 {
-			return errors.New("only a human at a terminal can trust a project")
-		}
-		fmt.Fprint(os.Stderr, "The project's own code will run on this computer. Type \"trust\" to allow it: ")
-		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-		if strings.TrimSpace(line) != "trust" {
-			return errors.New("not trusted")
+		if err := human("The project's own code will run on this computer.", "trust"); err != nil {
+			return err
 		}
 		body := api.TrustRequest{}
-		if len(a) > 1 {
-			body.AwsProfile = &a[1]
+		var with []api.Connection
+		for _, x := range a[1:] {
+			provider, name, ok := strings.Cut(x, ":")
+			if !ok {
+				return errors.New("name a connection as shown by: infrarium discover")
+			}
+			with = append(with, api.Connection{Provider: provider, Name: name})
 		}
+		body.Connections = &with
 		var p api.Project
 		if err := c.call("human", "POST", base+"/trust", body, &p); err != nil || c.json {
 			return err

@@ -59,33 +59,135 @@ func (e EventActor) Valid() bool {
 	}
 }
 
+// Defines values for ItemSort.
+const (
+	ItemSortLink  ItemSort = "link"
+	ItemSortPlace ItemSort = "place"
+	ItemSortThing ItemSort = "thing"
+)
+
+// Valid indicates whether the value is a known member of the ItemSort enum.
+func (e ItemSort) Valid() bool {
+	switch e {
+	case ItemSortLink:
+		return true
+	case ItemSortPlace:
+		return true
+	case ItemSortThing:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LinkKind.
 const (
-	ActsOn     LinkKind = "acts_on"
-	Allows     LinkKind = "allows"
-	AttachedTo LinkKind = "attached_to"
-	BacksUp    LinkKind = "backs_up"
-	Contains   LinkKind = "contains"
-	DependsOn  LinkKind = "depends_on"
-	RoutesTo   LinkKind = "routes_to"
+	LinkKindActsOn     LinkKind = "acts_on"
+	LinkKindAllows     LinkKind = "allows"
+	LinkKindAttachedTo LinkKind = "attached_to"
+	LinkKindBacksUp    LinkKind = "backs_up"
+	LinkKindConnects   LinkKind = "connects"
+	LinkKindContains   LinkKind = "contains"
+	LinkKindDependsOn  LinkKind = "depends_on"
+	LinkKindRoutesTo   LinkKind = "routes_to"
 )
 
 // Valid indicates whether the value is a known member of the LinkKind enum.
 func (e LinkKind) Valid() bool {
 	switch e {
-	case ActsOn:
+	case LinkKindActsOn:
 		return true
-	case Allows:
+	case LinkKindAllows:
 		return true
-	case AttachedTo:
+	case LinkKindAttachedTo:
 		return true
-	case BacksUp:
+	case LinkKindBacksUp:
 		return true
-	case Contains:
+	case LinkKindConnects:
 		return true
-	case DependsOn:
+	case LinkKindContains:
 		return true
-	case RoutesTo:
+	case LinkKindDependsOn:
+		return true
+	case LinkKindRoutesTo:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NewItemSort.
+const (
+	NewItemSortLink  NewItemSort = "link"
+	NewItemSortPlace NewItemSort = "place"
+	NewItemSortThing NewItemSort = "thing"
+)
+
+// Valid indicates whether the value is a known member of the NewItemSort enum.
+func (e NewItemSort) Valid() bool {
+	switch e {
+	case NewItemSortLink:
+		return true
+	case NewItemSortPlace:
+		return true
+	case NewItemSortThing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlaceOrigin.
+const (
+	PlaceOriginCode PlaceOrigin = "code"
+	PlaceOriginHand PlaceOrigin = "hand"
+)
+
+// Valid indicates whether the value is a known member of the PlaceOrigin enum.
+func (e PlaceOrigin) Valid() bool {
+	switch e {
+	case PlaceOriginCode:
+		return true
+	case PlaceOriginHand:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlaceKind.
+const (
+	PlaceKindAccount PlaceKind = "account"
+	PlaceKindCloud   PlaceKind = "cloud"
+	PlaceKindCode    PlaceKind = "code"
+	PlaceKindGroup   PlaceKind = "group"
+	PlaceKindHost    PlaceKind = "host"
+	PlaceKindNetwork PlaceKind = "network"
+	PlaceKindRegion  PlaceKind = "region"
+	PlaceKindService PlaceKind = "service"
+	PlaceKindSite    PlaceKind = "site"
+)
+
+// Valid indicates whether the value is a known member of the PlaceKind enum.
+func (e PlaceKind) Valid() bool {
+	switch e {
+	case PlaceKindAccount:
+		return true
+	case PlaceKindCloud:
+		return true
+	case PlaceKindCode:
+		return true
+	case PlaceKindGroup:
+		return true
+	case PlaceKindHost:
+		return true
+	case PlaceKindNetwork:
+		return true
+	case PlaceKindRegion:
+		return true
+	case PlaceKindService:
+		return true
+	case PlaceKindSite:
 		return true
 	default:
 		return false
@@ -308,6 +410,228 @@ func (e ThingTier) Valid() bool {
 	}
 }
 
+// Defines values for WorldLinkKind.
+const (
+	WorldLinkKindActsOn     WorldLinkKind = "acts_on"
+	WorldLinkKindAllows     WorldLinkKind = "allows"
+	WorldLinkKindAttachedTo WorldLinkKind = "attached_to"
+	WorldLinkKindBacksUp    WorldLinkKind = "backs_up"
+	WorldLinkKindConnects   WorldLinkKind = "connects"
+	WorldLinkKindContains   WorldLinkKind = "contains"
+	WorldLinkKindDependsOn  WorldLinkKind = "depends_on"
+	WorldLinkKindRoutesTo   WorldLinkKind = "routes_to"
+)
+
+// Valid indicates whether the value is a known member of the WorldLinkKind enum.
+func (e WorldLinkKind) Valid() bool {
+	switch e {
+	case WorldLinkKindActsOn:
+		return true
+	case WorldLinkKindAllows:
+		return true
+	case WorldLinkKindAttachedTo:
+		return true
+	case WorldLinkKindBacksUp:
+		return true
+	case WorldLinkKindConnects:
+		return true
+	case WorldLinkKindContains:
+		return true
+	case WorldLinkKindDependsOn:
+		return true
+	case WorldLinkKindRoutesTo:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorldLinkOrigin.
+const (
+	WorldLinkOriginCode WorldLinkOrigin = "code"
+	WorldLinkOriginHand WorldLinkOrigin = "hand"
+)
+
+// Valid indicates whether the value is a known member of the WorldLinkOrigin enum.
+func (e WorldLinkOrigin) Valid() bool {
+	switch e {
+	case WorldLinkOriginCode:
+		return true
+	case WorldLinkOriginHand:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorldThingDataClass.
+const (
+	WorldThingDataClassStateful  WorldThingDataClass = "stateful"
+	WorldThingDataClassStateless WorldThingDataClass = "stateless"
+	WorldThingDataClassUnknown   WorldThingDataClass = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the WorldThingDataClass enum.
+func (e WorldThingDataClass) Valid() bool {
+	switch e {
+	case WorldThingDataClassStateful:
+		return true
+	case WorldThingDataClassStateless:
+		return true
+	case WorldThingDataClassUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorldThingKind.
+const (
+	WorldThingKindAgent    WorldThingKind = "agent"
+	WorldThingKindBalancer WorldThingKind = "balancer"
+	WorldThingKindCompute  WorldThingKind = "compute"
+	WorldThingKindDatabase WorldThingKind = "database"
+	WorldThingKindGateway  WorldThingKind = "gateway"
+	WorldThingKindIdentity WorldThingKind = "identity"
+	WorldThingKindNetwork  WorldThingKind = "network"
+	WorldThingKindOther    WorldThingKind = "other"
+	WorldThingKindPerson   WorldThingKind = "person"
+	WorldThingKindPolicy   WorldThingKind = "policy"
+	WorldThingKindStorage  WorldThingKind = "storage"
+	WorldThingKindZone     WorldThingKind = "zone"
+)
+
+// Valid indicates whether the value is a known member of the WorldThingKind enum.
+func (e WorldThingKind) Valid() bool {
+	switch e {
+	case WorldThingKindAgent:
+		return true
+	case WorldThingKindBalancer:
+		return true
+	case WorldThingKindCompute:
+		return true
+	case WorldThingKindDatabase:
+		return true
+	case WorldThingKindGateway:
+		return true
+	case WorldThingKindIdentity:
+		return true
+	case WorldThingKindNetwork:
+		return true
+	case WorldThingKindOther:
+		return true
+	case WorldThingKindPerson:
+		return true
+	case WorldThingKindPolicy:
+		return true
+	case WorldThingKindStorage:
+		return true
+	case WorldThingKindZone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorldThingLifecycle.
+const (
+	WorldThingLifecycleCreate   WorldThingLifecycle = "create"
+	WorldThingLifecycleDeclared WorldThingLifecycle = "declared"
+	WorldThingLifecycleDelete   WorldThingLifecycle = "delete"
+	WorldThingLifecyclePresent  WorldThingLifecycle = "present"
+	WorldThingLifecycleReplace  WorldThingLifecycle = "replace"
+	WorldThingLifecycleUpdate   WorldThingLifecycle = "update"
+)
+
+// Valid indicates whether the value is a known member of the WorldThingLifecycle enum.
+func (e WorldThingLifecycle) Valid() bool {
+	switch e {
+	case WorldThingLifecycleCreate:
+		return true
+	case WorldThingLifecycleDeclared:
+		return true
+	case WorldThingLifecycleDelete:
+		return true
+	case WorldThingLifecyclePresent:
+		return true
+	case WorldThingLifecycleReplace:
+		return true
+	case WorldThingLifecycleUpdate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorldThingOrigin.
+const (
+	WorldThingOriginCode WorldThingOrigin = "code"
+	WorldThingOriginHand WorldThingOrigin = "hand"
+)
+
+// Valid indicates whether the value is a known member of the WorldThingOrigin enum.
+func (e WorldThingOrigin) Valid() bool {
+	switch e {
+	case WorldThingOriginCode:
+		return true
+	case WorldThingOriginHand:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorldThingProminence.
+const (
+	WorldThingProminenceBlock  WorldThingProminence = "block"
+	WorldThingProminenceDetail WorldThingProminence = "detail"
+	WorldThingProminenceZone   WorldThingProminence = "zone"
+)
+
+// Valid indicates whether the value is a known member of the WorldThingProminence enum.
+func (e WorldThingProminence) Valid() bool {
+	switch e {
+	case WorldThingProminenceBlock:
+		return true
+	case WorldThingProminenceDetail:
+		return true
+	case WorldThingProminenceZone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorldThingTier.
+const (
+	WorldThingTierIsolated WorldThingTier = "isolated"
+	WorldThingTierPrivate  WorldThingTier = "private"
+	WorldThingTierPublic   WorldThingTier = "public"
+	WorldThingTierUnknown  WorldThingTier = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the WorldThingTier enum.
+func (e WorldThingTier) Valid() bool {
+	switch e {
+	case WorldThingTierIsolated:
+		return true
+	case WorldThingTierPrivate:
+		return true
+	case WorldThingTierPublic:
+		return true
+	case WorldThingTierUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Connection A sign-in the user already has, by name only
+type Connection struct {
+	Name     string `json:"name"`
+	Provider string `json:"provider"`
+}
+
 // DetectRequest defines model for DetectRequest.
 type DetectRequest struct {
 	Path string `json:"path"`
@@ -325,8 +649,8 @@ type DetectionTool string
 
 // Discovery defines model for Discovery.
 type Discovery struct {
-	AwsProfiles []string `json:"awsProfiles"`
-	SSHHosts    []string `json:"sshHosts"`
+	Connections []Connection `json:"connections"`
+	SSHHosts    []string     `json:"sshHosts"`
 }
 
 // Environment defines model for Environment.
@@ -370,6 +694,30 @@ type ImportRequest struct {
 	VarFile   *string `json:"varFile,omitempty"`
 }
 
+// Item defines model for Item.
+type Item struct {
+	From      *string  `json:"from,omitempty"`
+	ID        string   `json:"id"`
+	Kind      string   `json:"kind"`
+	Name      string   `json:"name"`
+	Parent    *string  `json:"parent,omitempty"`
+	Provider  *string  `json:"provider,omitempty"`
+	Sort      ItemSort `json:"sort"`
+	Suggested bool     `json:"suggested"`
+	To        *string  `json:"to,omitempty"`
+}
+
+// ItemSort defines model for Item.Sort.
+type ItemSort string
+
+// ItemChange defines model for ItemChange.
+type ItemChange struct {
+	Name *string `json:"name,omitempty"`
+
+	// Parent Empty for the top
+	Parent *string `json:"parent,omitempty"`
+}
+
 // Link defines model for Link.
 type Link struct {
 	From       string     `json:"from"`
@@ -382,6 +730,54 @@ type Link struct {
 // LinkKind defines model for Link.Kind.
 type LinkKind string
 
+// MoveRequest defines model for MoveRequest.
+type MoveRequest struct {
+	// Place Without it, the project goes to the top
+	Place *string `json:"place,omitempty"`
+}
+
+// NewItem defines model for NewItem.
+type NewItem struct {
+	From *string `json:"from,omitempty"`
+
+	// Kind A place: PlaceKind. A thing or a link: the same words as in Thing and Link
+	Kind *string `json:"kind,omitempty"`
+
+	// Name Of a place or a thing. The label of a link
+	Name *string `json:"name,omitempty"`
+
+	// Parent The place or network that holds it. Without it, the top
+	Parent   *string     `json:"parent,omitempty"`
+	Provider *string     `json:"provider,omitempty"`
+	Sort     NewItemSort `json:"sort"`
+	To       *string     `json:"to,omitempty"`
+}
+
+// NewItemSort defines model for NewItem.Sort.
+type NewItemSort string
+
+// Place defines model for Place.
+type Place struct {
+	ID     string      `json:"id"`
+	Kind   PlaceKind   `json:"kind"`
+	Name   string      `json:"name"`
+	Origin PlaceOrigin `json:"origin"`
+
+	// Parent The place, or the network, that holds it. Any number of levels
+	Parent    *string `json:"parent,omitempty"`
+	Provider  *string `json:"provider,omitempty"`
+	Suggested bool    `json:"suggested"`
+
+	// Summary What a place holds, at every depth
+	Summary Summary `json:"summary"`
+}
+
+// PlaceOrigin defines model for Place.Origin.
+type PlaceOrigin string
+
+// PlaceKind defines model for PlaceKind.
+type PlaceKind string
+
 // Problem defines model for Problem.
 type Problem struct {
 	Code    string `json:"code"`
@@ -390,17 +786,23 @@ type Problem struct {
 
 // Project defines model for Project.
 type Project struct {
-	// AwsProfile The profile a human chose when trusting
-	AwsProfile  *string     `json:"awsProfile,omitempty"`
-	Directory   string      `json:"directory"`
-	Environment string      `json:"environment"`
-	ID          string      `json:"id"`
-	ImportedAt  time.Time   `json:"importedAt"`
-	Name        string      `json:"name"`
-	Path        string      `json:"path"`
-	Tool        ProjectTool `json:"tool"`
-	Trusted     bool        `json:"trusted"`
-	VarFile     *string     `json:"varFile,omitempty"`
+	// Connections Chosen by a human when trusting, at most one for each provider
+	Connections []Connection `json:"connections"`
+	Directory   string       `json:"directory"`
+	Environment string       `json:"environment"`
+	ID          string       `json:"id"`
+	ImportedAt  time.Time    `json:"importedAt"`
+	Name        string       `json:"name"`
+	Path        string       `json:"path"`
+
+	// Place The place a human put it in
+	Place *string `json:"place,omitempty"`
+
+	// Problem Why it could not be read the last time. What is shown is older
+	Problem *string     `json:"problem,omitempty"`
+	Tool    ProjectTool `json:"tool"`
+	Trusted bool        `json:"trusted"`
+	VarFile *string     `json:"varFile,omitempty"`
 }
 
 // ProjectTool defines model for Project.Tool.
@@ -440,6 +842,24 @@ type Status struct {
 
 // StatusActor defines model for Status.Actor.
 type StatusActor string
+
+// Summary What a place holds, at every depth
+type Summary struct {
+	OldestRead *time.Time `json:"oldestRead,omitempty"`
+	Places     int        `json:"places"`
+
+	// Resources Managed by code
+	Resources int `json:"resources"`
+
+	// Suggested Waiting for a human to confirm
+	Suggested int `json:"suggested"`
+
+	// Things Without the details and the networks
+	Things int `json:"things"`
+
+	// Unreadable Sources that could not be read the last time
+	Unreadable int `json:"unreadable"`
+}
 
 // Thing defines model for Thing.
 type Thing struct {
@@ -493,9 +913,96 @@ type Tool struct {
 
 // TrustRequest defines model for TrustRequest.
 type TrustRequest struct {
-	// AwsProfile Name of an existing profile. Without it the project's own setting is used
-	AwsProfile *string `json:"awsProfile,omitempty"`
+	// Connections At most one for each provider. Without one, the project's own setting is used
+	Connections *[]Connection `json:"connections,omitempty"`
 }
+
+// World defines model for World.
+type World struct {
+	// Crossing Links between this part and the rest of the world
+	Crossing int         `json:"crossing"`
+	Links    []WorldLink `json:"links"`
+	Places   []Place     `json:"places"`
+	Sources  []Project   `json:"sources"`
+
+	// Summary What a place holds, at every depth
+	Summary Summary      `json:"summary"`
+	Things  []WorldThing `json:"things"`
+}
+
+// WorldLink defines model for WorldLink.
+type WorldLink struct {
+	From string `json:"from"`
+
+	// ID Of an item declared by hand
+	ID         *string         `json:"id,omitempty"`
+	Kind       WorldLinkKind   `json:"kind"`
+	Label      *string         `json:"label,omitempty"`
+	Origin     WorldLinkOrigin `json:"origin"`
+	Provenance Provenance      `json:"provenance"`
+	Suggested  bool            `json:"suggested"`
+	To         string          `json:"to"`
+}
+
+// WorldLinkKind defines model for WorldLink.Kind.
+type WorldLinkKind string
+
+// WorldLinkOrigin defines model for WorldLink.Origin.
+type WorldLinkOrigin string
+
+// WorldThing defines model for WorldThing.
+type WorldThing struct {
+	Address   string              `json:"address"`
+	DataClass WorldThingDataClass `json:"dataClass"`
+	Facts     []Fact              `json:"facts"`
+	File      *string             `json:"file,omitempty"`
+	ID        string              `json:"id"`
+	Kind      WorldThingKind      `json:"kind"`
+
+	// Label What it is, in plain words
+	Label     string              `json:"label"`
+	Lifecycle WorldThingLifecycle `json:"lifecycle"`
+	Line      *int                `json:"line,omitempty"`
+	Name      string              `json:"name"`
+	Origin    WorldThingOrigin    `json:"origin"`
+
+	// Owner For a detail, the thing it belongs to
+	Owner      *string              `json:"owner,omitempty"`
+	Parent     *string              `json:"parent,omitempty"`
+	Prominence WorldThingProminence `json:"prominence"`
+	Provenance Provenance           `json:"provenance"`
+	Provider   string               `json:"provider"`
+
+	// Source The project it was read from
+	Source    *string         `json:"source,omitempty"`
+	Suggested bool            `json:"suggested"`
+	Tier      *WorldThingTier `json:"tier,omitempty"`
+	Type      string          `json:"type"`
+
+	// Zone Availability zone
+	Zone *string `json:"zone,omitempty"`
+}
+
+// WorldThingDataClass defines model for WorldThing.DataClass.
+type WorldThingDataClass string
+
+// WorldThingKind defines model for WorldThing.Kind.
+type WorldThingKind string
+
+// WorldThingLifecycle defines model for WorldThing.Lifecycle.
+type WorldThingLifecycle string
+
+// WorldThingOrigin defines model for WorldThing.Origin.
+type WorldThingOrigin string
+
+// WorldThingProminence defines model for WorldThing.Prominence.
+type WorldThingProminence string
+
+// WorldThingTier defines model for WorldThing.Tier.
+type WorldThingTier string
+
+// ItemID defines model for itemId.
+type ItemID = string
 
 // ProjectID defines model for projectId.
 type ProjectID = string
@@ -505,21 +1012,36 @@ type StreamEventsParams struct {
 	After *int64 `form:"after,omitempty" json:"after,omitempty"`
 }
 
+// GetWorldParams defines parameters for GetWorld.
+type GetWorldParams struct {
+	// Within Only this place, or this network, and what it holds
+	Within *string `form:"within,omitempty" json:"within,omitempty"`
+}
+
 // DetectJSONRequestBody defines body for Detect for application/json ContentType.
 type DetectJSONRequestBody = DetectRequest
 
 // ImportProjectJSONRequestBody defines body for ImportProject for application/json ContentType.
 type ImportProjectJSONRequestBody = ImportRequest
 
+// MoveProjectJSONRequestBody defines body for MoveProject for application/json ContentType.
+type MoveProjectJSONRequestBody = MoveRequest
+
 // TrustProjectJSONRequestBody defines body for TrustProject for application/json ContentType.
 type TrustProjectJSONRequestBody = TrustRequest
+
+// AddItemJSONRequestBody defines body for AddItem for application/json ContentType.
+type AddItemJSONRequestBody = NewItem
+
+// ChangeItemJSONRequestBody defines body for ChangeItem for application/json ContentType.
+type ChangeItemJSONRequestBody = ItemChange
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// Detect Look for infrastructure projects in a folder, without running anything
 	// (POST /v1/detect)
 	Detect(w http.ResponseWriter, r *http.Request)
-	// Discover Names of AWS profiles and SSH hosts. Never their keys
+	// Discover Names of the user's connections to providers, and of SSH hosts. Never their keys
 	// (GET /v1/discover)
 	Discover(w http.ResponseWriter, r *http.Request)
 	// StreamEvents WebSocket. Each message is an Event, starting after the given sequence number
@@ -531,21 +1053,42 @@ type ServerInterface interface {
 	// ImportProject Import by reading files only. Changes nothing and runs no project code
 	// (POST /v1/projects)
 	ImportProject(w http.ResponseWriter, r *http.Request)
+	// RemoveProject Forget a project. Its files, and what it manages, stay as they are
+	// (DELETE /v1/projects/{projectId})
+	RemoveProject(w http.ResponseWriter, r *http.Request, projectID ProjectID)
 	// CompareProject Plan in a private copy, to compare the code with what exists. Applies nothing
 	// (POST /v1/projects/{projectId}/compare)
 	CompareProject(w http.ResponseWriter, r *http.Request, projectID ProjectID)
+	// MoveProject Put a project inside a place, or at the top. Only the view changes
+	// (PUT /v1/projects/{projectId}/place)
+	MoveProject(w http.ResponseWriter, r *http.Request, projectID ProjectID)
 	// RefreshProject Read the files again
 	// (POST /v1/projects/{projectId}/refresh)
 	RefreshProject(w http.ResponseWriter, r *http.Request, projectID ProjectID)
 
 	// (GET /v1/projects/{projectId}/scene)
 	GetScene(w http.ResponseWriter, r *http.Request, projectID ProjectID)
-	// TrustProject Allow the project's own code to run with the chosen AWS profile. Trust ends when the providers, modules, external programs or provisioners in the code change
+	// TrustProject Allow the project's own code to run with the chosen connections. Trust ends when the providers, modules, external programs or provisioners in the code change
 	// (POST /v1/projects/{projectId}/trust)
 	TrustProject(w http.ResponseWriter, r *http.Request, projectID ProjectID)
 	// GetStatus Engine version and tools found on this computer
 	// (GET /v1/status)
 	GetStatus(w http.ResponseWriter, r *http.Request)
+	// GetWorld The whole infrastructure, from every source, as places inside places
+	// (GET /v1/world)
+	GetWorld(w http.ResponseWriter, r *http.Request, params GetWorldParams)
+	// AddItem Declare a place, a thing or a link by hand. From an agent, it is a suggestion until a human confirms it. Creates nothing real
+	// (POST /v1/world/items)
+	AddItem(w http.ResponseWriter, r *http.Request)
+	// RemoveItem Forget something declared by hand. What it held moves up one level
+	// (DELETE /v1/world/items/{itemId})
+	RemoveItem(w http.ResponseWriter, r *http.Request, itemID ItemID)
+	// ChangeItem Rename or move something declared by hand
+	// (PATCH /v1/world/items/{itemId})
+	ChangeItem(w http.ResponseWriter, r *http.Request, itemID ItemID)
+	// ConfirmItem Accept what an agent suggested
+	// (POST /v1/world/items/{itemId}/confirm)
+	ConfirmItem(w http.ResponseWriter, r *http.Request, itemID ItemID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -646,6 +1189,32 @@ func (siw *ServerInterfaceWrapper) ImportProject(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// RemoveProject operation middleware
+func (siw *ServerInterfaceWrapper) RemoveProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectID ProjectID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveProject(w, r, projectID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CompareProject operation middleware
 func (siw *ServerInterfaceWrapper) CompareProject(w http.ResponseWriter, r *http.Request) {
 
@@ -663,6 +1232,32 @@ func (siw *ServerInterfaceWrapper) CompareProject(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CompareProject(w, r, projectID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveProject operation middleware
+func (siw *ServerInterfaceWrapper) MoveProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectID ProjectID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveProject(w, r, projectID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -755,6 +1350,131 @@ func (siw *ServerInterfaceWrapper) GetStatus(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWorld operation middleware
+func (siw *ServerInterfaceWrapper) GetWorld(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetWorldParams
+
+	// ------------- Optional query parameter "within" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "within", r.URL.Query(), &params.Within, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "within"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "within", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorld(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddItem operation middleware
+func (siw *ServerInterfaceWrapper) AddItem(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddItem(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveItem operation middleware
+func (siw *ServerInterfaceWrapper) RemoveItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemID ItemID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveItem(w, r, itemID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeItem operation middleware
+func (siw *ServerInterfaceWrapper) ChangeItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemID ItemID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeItem(w, r, itemID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmItem operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemID ItemID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmItem(w, r, itemID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -889,10 +1609,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/detect", wrapper.Detect)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/projects", wrapper.ListProjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects", wrapper.ImportProject)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/projects/{projectId}", wrapper.RemoveProject)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/projects/{projectId}/place", wrapper.MoveProject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/projects/{projectId}/scene", wrapper.GetScene)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects/{projectId}/refresh", wrapper.RefreshProject)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects/{projectId}/trust", wrapper.TrustProject)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects/{projectId}/compare", wrapper.CompareProject)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/world", wrapper.GetWorld)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/world/items", wrapper.AddItem)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/world/items/{itemId}", wrapper.RemoveItem)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/world/items/{itemId}", wrapper.ChangeItem)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/world/items/{itemId}/confirm", wrapper.ConfirmItem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/events", wrapper.StreamEvents)
 
 	return m
@@ -1087,6 +1814,45 @@ func (response ImportProjectdefaultJSONResponse) VisitImportProjectResponse(w ht
 	return err
 }
 
+type RemoveProjectRequestObject struct {
+	ProjectID ProjectID `json:"projectId"`
+}
+
+type RemoveProjectResponseObject interface {
+	VisitRemoveProjectResponse(w http.ResponseWriter) error
+}
+
+type RemoveProject200JSONResponse World
+
+func (response RemoveProject200JSONResponse) VisitRemoveProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveProjectdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RemoveProjectdefaultJSONResponse) VisitRemoveProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CompareProjectRequestObject struct {
 	ProjectID ProjectID `json:"projectId"`
 }
@@ -1115,6 +1881,46 @@ type CompareProjectdefaultJSONResponse struct {
 }
 
 func (response CompareProjectdefaultJSONResponse) VisitCompareProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveProjectRequestObject struct {
+	ProjectID ProjectID `json:"projectId"`
+	Body      *MoveProjectJSONRequestBody
+}
+
+type MoveProjectResponseObject interface {
+	VisitMoveProjectResponse(w http.ResponseWriter) error
+}
+
+type MoveProject200JSONResponse World
+
+func (response MoveProject200JSONResponse) VisitMoveProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveProjectdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response MoveProjectdefaultJSONResponse) VisitMoveProjectResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -1282,12 +2088,208 @@ func (response GetStatusdefaultJSONResponse) VisitGetStatusResponse(w http.Respo
 	return err
 }
 
+type GetWorldRequestObject struct {
+	Params GetWorldParams
+}
+
+type GetWorldResponseObject interface {
+	VisitGetWorldResponse(w http.ResponseWriter) error
+}
+
+type GetWorld200JSONResponse World
+
+func (response GetWorld200JSONResponse) VisitGetWorldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorlddefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetWorlddefaultJSONResponse) VisitGetWorldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddItemRequestObject struct {
+	Body *AddItemJSONRequestBody
+}
+
+type AddItemResponseObject interface {
+	VisitAddItemResponse(w http.ResponseWriter) error
+}
+
+type AddItem200JSONResponse Item
+
+func (response AddItem200JSONResponse) VisitAddItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddItemdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AddItemdefaultJSONResponse) VisitAddItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveItemRequestObject struct {
+	ItemID ItemID `json:"itemId"`
+}
+
+type RemoveItemResponseObject interface {
+	VisitRemoveItemResponse(w http.ResponseWriter) error
+}
+
+type RemoveItem200JSONResponse World
+
+func (response RemoveItem200JSONResponse) VisitRemoveItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveItemdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RemoveItemdefaultJSONResponse) VisitRemoveItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeItemRequestObject struct {
+	ItemID ItemID `json:"itemId"`
+	Body   *ChangeItemJSONRequestBody
+}
+
+type ChangeItemResponseObject interface {
+	VisitChangeItemResponse(w http.ResponseWriter) error
+}
+
+type ChangeItem200JSONResponse Item
+
+func (response ChangeItem200JSONResponse) VisitChangeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeItemdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ChangeItemdefaultJSONResponse) VisitChangeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmItemRequestObject struct {
+	ItemID ItemID `json:"itemId"`
+}
+
+type ConfirmItemResponseObject interface {
+	VisitConfirmItemResponse(w http.ResponseWriter) error
+}
+
+type ConfirmItem200JSONResponse Item
+
+func (response ConfirmItem200JSONResponse) VisitConfirmItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmItemdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ConfirmItemdefaultJSONResponse) VisitConfirmItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// Detect Look for infrastructure projects in a folder, without running anything
 	// (POST /v1/detect)
 	Detect(ctx context.Context, request DetectRequestObject) (DetectResponseObject, error)
-	// Discover Names of AWS profiles and SSH hosts. Never their keys
+	// Discover Names of the user's connections to providers, and of SSH hosts. Never their keys
 	// (GET /v1/discover)
 	Discover(ctx context.Context, request DiscoverRequestObject) (DiscoverResponseObject, error)
 	// StreamEvents WebSocket. Each message is an Event, starting after the given sequence number
@@ -1299,21 +2301,42 @@ type StrictServerInterface interface {
 	// ImportProject Import by reading files only. Changes nothing and runs no project code
 	// (POST /v1/projects)
 	ImportProject(ctx context.Context, request ImportProjectRequestObject) (ImportProjectResponseObject, error)
+	// RemoveProject Forget a project. Its files, and what it manages, stay as they are
+	// (DELETE /v1/projects/{projectId})
+	RemoveProject(ctx context.Context, request RemoveProjectRequestObject) (RemoveProjectResponseObject, error)
 	// CompareProject Plan in a private copy, to compare the code with what exists. Applies nothing
 	// (POST /v1/projects/{projectId}/compare)
 	CompareProject(ctx context.Context, request CompareProjectRequestObject) (CompareProjectResponseObject, error)
+	// MoveProject Put a project inside a place, or at the top. Only the view changes
+	// (PUT /v1/projects/{projectId}/place)
+	MoveProject(ctx context.Context, request MoveProjectRequestObject) (MoveProjectResponseObject, error)
 	// RefreshProject Read the files again
 	// (POST /v1/projects/{projectId}/refresh)
 	RefreshProject(ctx context.Context, request RefreshProjectRequestObject) (RefreshProjectResponseObject, error)
 
 	// (GET /v1/projects/{projectId}/scene)
 	GetScene(ctx context.Context, request GetSceneRequestObject) (GetSceneResponseObject, error)
-	// TrustProject Allow the project's own code to run with the chosen AWS profile. Trust ends when the providers, modules, external programs or provisioners in the code change
+	// TrustProject Allow the project's own code to run with the chosen connections. Trust ends when the providers, modules, external programs or provisioners in the code change
 	// (POST /v1/projects/{projectId}/trust)
 	TrustProject(ctx context.Context, request TrustProjectRequestObject) (TrustProjectResponseObject, error)
 	// GetStatus Engine version and tools found on this computer
 	// (GET /v1/status)
 	GetStatus(ctx context.Context, request GetStatusRequestObject) (GetStatusResponseObject, error)
+	// GetWorld The whole infrastructure, from every source, as places inside places
+	// (GET /v1/world)
+	GetWorld(ctx context.Context, request GetWorldRequestObject) (GetWorldResponseObject, error)
+	// AddItem Declare a place, a thing or a link by hand. From an agent, it is a suggestion until a human confirms it. Creates nothing real
+	// (POST /v1/world/items)
+	AddItem(ctx context.Context, request AddItemRequestObject) (AddItemResponseObject, error)
+	// RemoveItem Forget something declared by hand. What it held moves up one level
+	// (DELETE /v1/world/items/{itemId})
+	RemoveItem(ctx context.Context, request RemoveItemRequestObject) (RemoveItemResponseObject, error)
+	// ChangeItem Rename or move something declared by hand
+	// (PATCH /v1/world/items/{itemId})
+	ChangeItem(ctx context.Context, request ChangeItemRequestObject) (ChangeItemResponseObject, error)
+	// ConfirmItem Accept what an agent suggested
+	// (POST /v1/world/items/{itemId}/confirm)
+	ConfirmItem(ctx context.Context, request ConfirmItemRequestObject) (ConfirmItemResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -1494,6 +2517,32 @@ func (sh *strictHandler) ImportProject(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// RemoveProject operation middleware
+func (sh *strictHandler) RemoveProject(w http.ResponseWriter, r *http.Request, projectID ProjectID) {
+	var request RemoveProjectRequestObject
+
+	request.ProjectID = projectID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveProject(ctx, request.(RemoveProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveProjectResponseObject); ok {
+		if err := validResponse.VisitRemoveProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CompareProject operation middleware
 func (sh *strictHandler) CompareProject(w http.ResponseWriter, r *http.Request, projectID ProjectID) {
 	var request CompareProjectRequestObject
@@ -1513,6 +2562,39 @@ func (sh *strictHandler) CompareProject(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CompareProjectResponseObject); ok {
 		if err := validResponse.VisitCompareProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MoveProject operation middleware
+func (sh *strictHandler) MoveProject(w http.ResponseWriter, r *http.Request, projectID ProjectID) {
+	var request MoveProjectRequestObject
+
+	request.ProjectID = projectID
+
+	var body MoveProjectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MoveProject(ctx, request.(MoveProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MoveProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MoveProjectResponseObject); ok {
+		if err := validResponse.VisitMoveProjectResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1625,6 +2707,148 @@ func (sh *strictHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetStatusResponseObject); ok {
 		if err := validResponse.VisitGetStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWorld operation middleware
+func (sh *strictHandler) GetWorld(w http.ResponseWriter, r *http.Request, params GetWorldParams) {
+	var request GetWorldRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWorld(ctx, request.(GetWorldRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWorld")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWorldResponseObject); ok {
+		if err := validResponse.VisitGetWorldResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddItem operation middleware
+func (sh *strictHandler) AddItem(w http.ResponseWriter, r *http.Request) {
+	var request AddItemRequestObject
+
+	var body AddItemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddItem(ctx, request.(AddItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddItemResponseObject); ok {
+		if err := validResponse.VisitAddItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveItem operation middleware
+func (sh *strictHandler) RemoveItem(w http.ResponseWriter, r *http.Request, itemID ItemID) {
+	var request RemoveItemRequestObject
+
+	request.ItemID = itemID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveItem(ctx, request.(RemoveItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveItemResponseObject); ok {
+		if err := validResponse.VisitRemoveItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeItem operation middleware
+func (sh *strictHandler) ChangeItem(w http.ResponseWriter, r *http.Request, itemID ItemID) {
+	var request ChangeItemRequestObject
+
+	request.ItemID = itemID
+
+	var body ChangeItemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeItem(ctx, request.(ChangeItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeItemResponseObject); ok {
+		if err := validResponse.VisitChangeItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmItem operation middleware
+func (sh *strictHandler) ConfirmItem(w http.ResponseWriter, r *http.Request, itemID ItemID) {
+	var request ConfirmItemRequestObject
+
+	request.ItemID = itemID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConfirmItem(ctx, request.(ConfirmItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmItemResponseObject); ok {
+		if err := validResponse.VisitConfirmItemResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

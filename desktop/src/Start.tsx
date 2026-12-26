@@ -83,7 +83,7 @@ export function Start({ projects, onOpen }: { projects: Schemas["Project"][]; on
       <section className="card">
         <h2>Found on this computer</h2>
         <dl className="names">
-          <div><dt>AWS profiles</dt><dd>{names?.awsProfiles.join(", ") || "None found"}</dd></div>
+          <div><dt>Connections</dt><dd>{names?.connections.map((c) => `${c.name} (${c.provider})`).join(", ") || "None found"}</dd></div>
           <div><dt>SSH hosts</dt><dd>{names?.sshHosts.join(", ") || "None found"}</dd></div>
         </dl>
         <p>Infrarium uses the sign-ins you already have. It saves their names, never the keys.</p>

@@ -1,0 +1,380 @@
+// Package world puts every source together: one infrastructure, made of
+// infrastructures. It names no provider.
+package world
+
+import (
+	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/chawkitariq/infrarium/engine/internal/model"
+)
+
+// Internet is the one thing that is outside every place.
+const Internet = "internet"
+
+// Source is one project that was read, with what is known of it.
+type Source struct {
+	ID      string
+	Place   string // where a person put it, or ""
+	Problem string // why it could not be read the last time
+	Graph   model.Graph
+}
+
+// Item is a thing or a link that was declared by hand.
+type Item struct {
+	Thing     *model.Thing
+	Link      *model.Link
+	Suggested bool
+	ID        string // of a link
+}
+
+type Thing struct {
+	model.Thing
+	Source    string `json:"source,omitempty"` // the project it was read from
+	Origin    string `json:"origin"`
+	Suggested bool   `json:"suggested"`
+}
+
+type Link struct {
+	model.Link
+	ID        string `json:"id,omitempty"`
+	Origin    string `json:"origin"`
+	Suggested bool   `json:"suggested"`
+}
+
+// Summary counts what is in a place, at every depth.
+type Summary struct {
+	Places     int        `json:"places"`
+	Things     int        `json:"things"` // what is drawn, without details and zones
+	Resources  int        `json:"resources"`
+	Suggested  int        `json:"suggested"`
+	Unreadable int        `json:"unreadable"`           // sources that could not be read the last time
+	OldestRead *time.Time `json:"oldestRead,omitempty"` // of the sources involved
+}
+
+type Place struct {
+	model.Place
+	Summary Summary `json:"summary"`
+}
+
+type World struct {
+	Places  []Place  `json:"places"`
+	Things  []Thing  `json:"things"`
+	Links   []Link   `json:"links"`
+	Sources []string `json:"sources"`
+	Summary Summary  `json:"summary"`
+	// Crossing counts links between this part and the rest of the world.
+	Crossing int `json:"crossing"`
+}
+
+// id is the same each time for the same place, so that what refers to it lasts.
+func id(parent string, s model.Step) string {
+	h := sha256.Sum256([]byte(parent + "\x00" + s.Kind + "\x00" + s.Provider + "\x00" + s.Name))
+	return "plc_" + hex.EncodeToString(h[:8])
+}
+
+// ThingID keeps equal addresses of different projects apart.
+func ThingID(source, address string) string {
+	if address == "" || address == Internet {
+		return address
+	}
+	return source + ":" + address
+}
+
+// Compose never fails. Whatever a source lacks, the others are still shown.
+func Compose(places []model.Place, items []Item, sources []Source) World {
+	w := World{Places: []Place{}, Things: []Thing{}, Links: []Link{}, Sources: []string{}}
+	at := map[string]int{}
+	add := func(p model.Place) {
+		if _, there := at[p.ID]; !there {
+			at[p.ID] = len(w.Places)
+			w.Places = append(w.Places, Place{Place: p})
+		}
+	}
+	for _, p := range places {
+		add(p)
+	}
+	internet := false
+	for _, s := range sources {
+		w.Sources = append(w.Sources, s.ID)
+		start := s.Place
+		if _, there := at[start]; !there {
+			start = ""
+		}
+		for _, t := range s.Graph.Things {
+			if t.ID == Internet {
+				if !internet {
+					w.Things = append(w.Things, Thing{Thing: t, Origin: "code"})
+				}
+				internet = true
+				continue
+			}
+			steps := t.Location
+			if len(steps) == 0 { // read by an older version
+				steps = []model.Step{{Kind: "service", Name: t.Provider, Provider: t.Provider}}
+			}
+			here := start
+			for _, step := range steps {
+				if step.Provider != "" && w.inside(at, start, step) {
+					continue // someone already put it in a place that stands for that cloud or region
+				}
+				next := id(here, step)
+				add(model.Place{ID: next, Parent: here, Kind: step.Kind, Name: step.Name, Provider: step.Provider, Origin: "code"})
+				here = next
+			}
+			t.ID, t.Location = ThingID(s.ID, t.ID), nil
+			t.Owner = ThingID(s.ID, t.Owner)
+			if t.Parent = ThingID(s.ID, t.Parent); t.Parent == "" {
+				t.Parent = here
+			}
+			w.Things = append(w.Things, Thing{Thing: t, Source: s.ID, Origin: "code"})
+		}
+		for _, l := range s.Graph.Links {
+			l.From, l.To = ThingID(s.ID, l.From), ThingID(s.ID, l.To)
+			w.Links = append(w.Links, Link{Link: l, Origin: "code"})
+		}
+	}
+	for _, i := range items {
+		if i.Thing != nil {
+			w.Things = append(w.Things, Thing{Thing: *i.Thing, Origin: "hand", Suggested: i.Suggested})
+		}
+	}
+	known := map[string]bool{}
+	for _, p := range w.Places {
+		known[p.ID] = true
+	}
+	for _, t := range w.Things {
+		known[t.ID] = true
+	}
+	for _, i := range items { // a link to something that is gone waits, unseen, for its return
+		if i.Link != nil && known[i.Link.From] && known[i.Link.To] {
+			w.Links = append(w.Links, Link{Link: *i.Link, ID: i.ID, Origin: "hand", Suggested: i.Suggested})
+		}
+	}
+	for i := range w.Things {
+		if t := &w.Things[i]; t.Parent != "" && !known[t.Parent] {
+			t.Parent = ""
+		}
+	}
+	up := w.parents()
+	for i := range w.Places {
+		p := &w.Places[i]
+		if !known[p.Parent] || loops(up, p.ID) {
+			p.Parent, up[p.ID] = "", ""
+		}
+	}
+	slices.SortStableFunc(w.Places, func(a, b Place) int {
+		return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(a.ID, b.ID))
+	})
+	w.summarize(sources)
+	return w
+}
+
+// inside says whether a place, or one that holds it, already is this step.
+func (w *World) inside(at map[string]int, x string, s model.Step) bool {
+	seen := map[string]bool{}
+	for i, there := at[x]; there && !seen[x]; i, there = at[x] {
+		seen[x] = true
+		p := w.Places[i]
+		if p.Provider == s.Provider && p.Kind == s.Kind && (s.Kind != "region" || strings.EqualFold(p.Name, s.Name)) {
+			return true
+		}
+		x = p.Parent
+	}
+	return false
+}
+
+func loops(up map[string]string, from string) bool {
+	seen := map[string]bool{}
+	for x := from; x != ""; x = up[x] {
+		if seen[x] {
+			return true
+		}
+		seen[x] = true
+	}
+	return false
+}
+
+// parents says what holds what, for places and things together.
+func (w *World) parents() map[string]string {
+	up := map[string]string{}
+	for _, p := range w.Places {
+		up[p.ID] = p.Parent
+	}
+	for _, t := range w.Things {
+		up[t.ID] = t.Parent
+	}
+	return up
+}
+
+// Above lists what holds x, from the nearest to the widest.
+func (w *World) Above(x string) []string {
+	up := w.parents()
+	var out []string
+	for x = up[x]; x != "" && !slices.Contains(out, x); x = up[x] {
+		out = append(out, x)
+	}
+	return out
+}
+
+func (w *World) summarize(sources []Source) {
+	up := w.parents()
+	bySource := map[string]Source{}
+	for _, s := range sources {
+		bySource[s.ID] = s
+	}
+	found := map[string]*Summary{}
+	involved := map[string]map[string]bool{}
+	count := func(x string, change func(*Summary), source string) {
+		seen := map[string]bool{}
+		for {
+			if found[x] == nil {
+				found[x], involved[x] = &Summary{}, map[string]bool{}
+			}
+			change(found[x])
+			if source != "" {
+				involved[x][source] = true
+			}
+			if x == "" || seen[x] {
+				return
+			}
+			seen[x] = true
+			x = up[x]
+		}
+	}
+	for _, p := range w.Places {
+		count(p.Parent, func(s *Summary) {
+			s.Places++
+			if p.Suggested {
+				s.Suggested++
+			}
+		}, "")
+	}
+	for _, t := range w.Things {
+		if t.ID == Internet {
+			continue
+		}
+		count(t.Parent, func(s *Summary) {
+			if t.Source != "" {
+				s.Resources++
+			}
+			if t.Prominence == "block" {
+				s.Things++
+			}
+			if t.Suggested {
+				s.Suggested++
+			}
+		}, t.Source)
+	}
+	for _, s := range sources { // an empty source still counts for the whole
+		count("", func(*Summary) {}, s.ID)
+		if s.Place != "" && slices.ContainsFunc(w.Places, func(p Place) bool { return p.ID == s.Place }) {
+			count(s.Place, func(*Summary) {}, s.ID)
+		}
+	}
+	finish := func(x string) Summary {
+		s := found[x]
+		if s == nil {
+			return Summary{}
+		}
+		for src := range involved[x] {
+			g := bySource[src]
+			if g.Problem != "" {
+				s.Unreadable++
+			}
+			if at := g.Graph.ReadAt; !at.IsZero() && (s.OldestRead == nil || at.Before(*s.OldestRead)) {
+				s.OldestRead = &at
+			}
+		}
+		return *s
+	}
+	w.Summary = finish("")
+	for i := range w.Places {
+		w.Places[i].Summary = finish(w.Places[i].ID)
+	}
+	for _, l := range w.Links {
+		if l.Suggested {
+			w.Summary.Suggested++
+		}
+	}
+}
+
+// Within keeps one part of the world: a place, or a thing that holds others,
+// such as a network. What is outside is counted, never named.
+func (w World) Within(x string, sources []Source) (World, bool) {
+	up := w.parents()
+	if _, there := up[x]; !there {
+		return World{}, false
+	}
+	memo := map[string]bool{x: true}
+	inside := func(y string) bool {
+		var path []string
+		in := false
+		for z := y; z != ""; z = up[z] {
+			if v, done := memo[z]; done {
+				in = v
+				break
+			}
+			memo[z] = false // ends a loop
+			path = append(path, z)
+		}
+		for _, z := range path {
+			memo[z] = in
+		}
+		return in
+	}
+	out := World{Places: []Place{}, Things: []Thing{}, Links: []Link{}, Sources: []string{}}
+	touched := false
+	for _, l := range w.Links {
+		from, to := inside(l.From), inside(l.To)
+		switch {
+		case (from || l.From == Internet) && (to || l.To == Internet):
+			if from || to {
+				out.Links = append(out.Links, l)
+				touched = touched || !from || !to
+			}
+		case from || to:
+			out.Crossing++
+		}
+	}
+	for _, p := range w.Places {
+		if inside(p.ID) {
+			if p.ID == x {
+				p.Parent = ""
+			}
+			out.Places = append(out.Places, p)
+		}
+	}
+	used := map[string]bool{}
+	for _, t := range w.Things {
+		if t.ID == Internet && touched {
+			out.Things = append(out.Things, t)
+		} else if inside(t.ID) {
+			if t.ID == x {
+				t.Parent = ""
+			}
+			if t.Owner != "" && !inside(t.Owner) {
+				t.Owner = ""
+			}
+			out.Things = append(out.Things, t)
+			used[t.Source] = true
+		}
+	}
+	var kept []Source
+	for _, s := range sources {
+		if used[s.ID] || (s.Place != "" && inside(s.Place)) {
+			kept = append(kept, s)
+			out.Sources = append(out.Sources, s.ID)
+		}
+	}
+	places := slices.Clone(out.Places)
+	out.summarize(kept)
+	for i := range out.Places { // counted with their whole content, as before
+		out.Places[i].Summary = places[i].Summary
+	}
+	return out, true
+}

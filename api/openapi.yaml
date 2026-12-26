@@ -17,7 +17,7 @@ paths:
   /v1/discover:
     get:
       operationId: discover
-      summary: Names of AWS profiles and SSH hosts. Never their keys
+      summary: Names of the user's connections to providers, and of SSH hosts. Never their keys
       responses:
         "200": { description: Names, content: { application/json: { schema: { $ref: "#/components/schemas/Discovery" } } } }
         default: { $ref: "#/components/responses/Problem" }
@@ -46,6 +46,27 @@ paths:
       responses:
         "200": { description: Imported, or already known, content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/projects/{projectId}:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    delete:
+      operationId: removeProject
+      x-human-only: true
+      summary: Forget a project. Its files, and what it manages, stay as they are
+      responses:
+        "200": { description: Forgotten, content: { application/json: { schema: { $ref: "#/components/schemas/World" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/projects/{projectId}/place:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    put:
+      operationId: moveProject
+      x-human-only: true
+      summary: Put a project inside a place, or at the top. Only the view changes
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/MoveRequest" } } }
+      responses:
+        "200": { description: Moved, content: { application/json: { schema: { $ref: "#/components/schemas/World" } } } }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/projects/{projectId}/scene:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     get:
@@ -67,7 +88,7 @@ paths:
       operationId: trustProject
       x-human-only: true
       summary: >
-        Allow the project's own code to run with the chosen AWS profile. Trust ends when the
+        Allow the project's own code to run with the chosen connections. Trust ends when the
         providers, modules, external programs or provisioners in the code change
       requestBody:
         required: false
@@ -83,6 +104,53 @@ paths:
       responses:
         "200": { description: The updated scene, content: { application/json: { schema: { $ref: "#/components/schemas/Scene" } } } }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/world:
+    get:
+      operationId: getWorld
+      summary: The whole infrastructure, from every source, as places inside places
+      parameters:
+        - { name: within, in: query, required: false, description: "Only this place, or this network, and what it holds", schema: { type: string } }
+      responses:
+        "200": { description: The world, content: { application/json: { schema: { $ref: "#/components/schemas/World" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/world/items:
+    post:
+      operationId: addItem
+      summary: Declare a place, a thing or a link by hand. From an agent, it is a suggestion until a human confirms it. Creates nothing real
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NewItem" } } }
+      responses:
+        "200": { description: Declared, content: { application/json: { schema: { $ref: "#/components/schemas/Item" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/world/items/{itemId}:
+    parameters: [{ $ref: "#/components/parameters/itemId" }]
+    patch:
+      operationId: changeItem
+      x-human-only: true
+      summary: Rename or move something declared by hand
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ItemChange" } } }
+      responses:
+        "200": { description: Changed, content: { application/json: { schema: { $ref: "#/components/schemas/Item" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: removeItem
+      x-human-only: true
+      summary: Forget something declared by hand. What it held moves up one level
+      responses:
+        "200": { description: Forgotten, content: { application/json: { schema: { $ref: "#/components/schemas/World" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/world/items/{itemId}/confirm:
+    parameters: [{ $ref: "#/components/parameters/itemId" }]
+    post:
+      operationId: confirmItem
+      x-human-only: true
+      summary: Accept what an agent suggested
+      responses:
+        "200": { description: Confirmed, content: { application/json: { schema: { $ref: "#/components/schemas/Item" } } } }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/events:
     get:
       operationId: streamEvents
@@ -96,6 +164,7 @@ components:
   securitySchemes:
     token: { type: http, scheme: bearer }
   parameters:
+    itemId: { name: itemId, in: path, required: true, schema: { type: string } }
     projectId: { name: projectId, in: path, required: true, schema: { type: string } }
   responses:
     Problem:
@@ -126,10 +195,17 @@ components:
         tools: { type: array, items: { $ref: "#/components/schemas/Tool" } }
     Discovery:
       type: object
-      required: [awsProfiles, sshHosts]
+      required: [connections, sshHosts]
       properties:
-        awsProfiles: { type: array, items: { type: string } }
+        connections: { type: array, items: { $ref: "#/components/schemas/Connection" } }
         sshHosts: { type: array, items: { type: string } }
+    Connection:
+      type: object
+      description: A sign-in the user already has, by name only
+      required: [provider, name]
+      properties:
+        provider: { type: string }
+        name: { type: string }
     DetectRequest:
       type: object
       required: [path]
@@ -158,7 +234,7 @@ components:
         varFile: { type: string }
     Project:
       type: object
-      required: [id, name, environment, path, directory, tool, trusted, importedAt]
+      required: [id, name, environment, path, directory, tool, trusted, connections, importedAt]
       properties:
         id: { type: string }
         name: { type: string }
@@ -168,12 +244,14 @@ components:
         varFile: { type: string }
         tool: { type: string, enum: [opentofu, terraform, unknown] }
         trusted: { type: boolean }
-        awsProfile: { type: string, description: The profile a human chose when trusting }
+        connections: { type: array, items: { $ref: "#/components/schemas/Connection" }, description: "Chosen by a human when trusting, at most one for each provider" }
+        place: { type: string, description: The place a human put it in }
+        problem: { type: string, description: Why it could not be read the last time. What is shown is older }
         importedAt: { type: string, format: date-time }
     TrustRequest:
       type: object
       properties:
-        awsProfile: { type: string, description: Name of an existing profile. Without it the project's own setting is used }
+        connections: { type: array, items: { $ref: "#/components/schemas/Connection" }, description: "At most one for each provider. Without one, the project's own setting is used" }
     Provenance:
       type: string
       enum: [live, delayed, declared, planned, simulated, estimated]
@@ -213,7 +291,7 @@ components:
       properties:
         from: { type: string }
         to: { type: string }
-        kind: { type: string, enum: [contains, depends_on, routes_to, allows, attached_to, backs_up, acts_on] }
+        kind: { type: string, enum: [contains, depends_on, routes_to, allows, attached_to, backs_up, acts_on, connects] }
         label: { type: string }
         provenance: { $ref: "#/components/schemas/Provenance" }
     Scene:
@@ -227,6 +305,93 @@ components:
         notes: { type: array, items: { type: string }, description: What could not be read or known }
         readAt: { type: string, format: date-time }
         comparedAt: { type: string, format: date-time, description: Last comparison with what exists }
+    MoveRequest:
+      type: object
+      properties:
+        place: { type: string, description: "Without it, the project goes to the top" }
+    PlaceKind:
+      type: string
+      enum: [cloud, account, region, site, host, network, group, service, code]
+    NewItem:
+      type: object
+      required: [sort]
+      properties:
+        sort: { type: string, enum: [place, thing, link] }
+        name: { type: string, description: Of a place or a thing. The label of a link }
+        kind: { type: string, description: "A place: PlaceKind. A thing or a link: the same words as in Thing and Link" }
+        provider: { type: string }
+        parent: { type: string, description: "The place or network that holds it. Without it, the top" }
+        from: { type: string }
+        to: { type: string }
+    ItemChange:
+      type: object
+      properties:
+        name: { type: string }
+        parent: { type: string, description: Empty for the top }
+    Item:
+      type: object
+      required: [id, sort, name, kind, suggested]
+      properties:
+        id: { type: string }
+        sort: { type: string, enum: [place, thing, link] }
+        name: { type: string }
+        kind: { type: string }
+        provider: { type: string }
+        parent: { type: string }
+        from: { type: string }
+        to: { type: string }
+        suggested: { type: boolean }
+    Summary:
+      type: object
+      description: What a place holds, at every depth
+      required: [places, things, resources, suggested, unreadable]
+      properties:
+        places: { type: integer }
+        things: { type: integer, description: Without the details and the networks }
+        resources: { type: integer, description: Managed by code }
+        suggested: { type: integer, description: Waiting for a human to confirm }
+        unreadable: { type: integer, description: Sources that could not be read the last time }
+        oldestRead: { type: string, format: date-time }
+    Place:
+      type: object
+      required: [id, kind, name, origin, suggested, summary]
+      properties:
+        id: { type: string }
+        parent: { type: string, description: "The place, or the network, that holds it. Any number of levels" }
+        kind: { $ref: "#/components/schemas/PlaceKind" }
+        name: { type: string }
+        provider: { type: string }
+        origin: { type: string, enum: [code, hand] }
+        suggested: { type: boolean }
+        summary: { $ref: "#/components/schemas/Summary" }
+    WorldThing:
+      allOf:
+        - { $ref: "#/components/schemas/Thing" }
+        - type: object
+          required: [origin, suggested]
+          properties:
+            source: { type: string, description: The project it was read from }
+            origin: { type: string, enum: [code, hand] }
+            suggested: { type: boolean }
+    WorldLink:
+      allOf:
+        - { $ref: "#/components/schemas/Link" }
+        - type: object
+          required: [origin, suggested]
+          properties:
+            id: { type: string, description: Of an item declared by hand }
+            origin: { type: string, enum: [code, hand] }
+            suggested: { type: boolean }
+    World:
+      type: object
+      required: [places, things, links, sources, summary, crossing]
+      properties:
+        places: { type: array, items: { $ref: "#/components/schemas/Place" } }
+        things: { type: array, items: { $ref: "#/components/schemas/WorldThing" } }
+        links: { type: array, items: { $ref: "#/components/schemas/WorldLink" } }
+        sources: { type: array, items: { $ref: "#/components/schemas/Project" } }
+        summary: { $ref: "#/components/schemas/Summary" }
+        crossing: { type: integer, description: Links between this part and the rest of the world }
     Event:
       type: object
       required: [seq, time, type, actor]

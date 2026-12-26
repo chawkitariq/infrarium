@@ -23,9 +23,9 @@ import (
 // CompareOptions describes a plan that is only ever read, never applied.
 type CompareOptions struct {
 	Root, Directory, VarFile string
-	Tool                     string // from detection
-	AWSProfile               string
-	WorkDir                  string // private folder of the engine
+	Tool                     string   // from detection
+	Variables                []string // that select the user's connections
+	WorkDir                  string   // private folder of the engine
 }
 
 // FindTool picks the program the project already uses. It never substitutes one
@@ -50,7 +50,7 @@ func Version(ctx context.Context, name string) string {
 		return ""
 	}
 	cmd := exec.CommandContext(ctx, p, "version", "-json")
-	cmd.Env = append(environment(""), "CHECKPOINT_DISABLE=1")
+	cmd.Env = append(environment(nil), "CHECKPOINT_DISABLE=1")
 	cmd.Dir = os.TempDir()
 	out, err := cmd.Output()
 	if err != nil {
@@ -67,12 +67,12 @@ func Version(ctx context.Context, name string) string {
 
 var passed = []string{"PATH", "HOME", "USER", "LANG", "TMPDIR", "TEMP", "TMP", "SystemRoot", "SystemDrive", "ComSpec", "PATHEXT",
 	"USERPROFILE", "APPDATA", "LOCALAPPDATA", "ProgramData", "ProgramFiles", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy",
-	"http_proxy", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE", "SSH_AUTH_SOCK",
+	"http_proxy", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE", "AZURE_CONFIG_DIR", "SSH_AUTH_SOCK",
 	"TF_CLI_CONFIG_FILE"}
 
 // environment starts from nothing, so that secrets lying in the engine's own
 // environment do not reach project code by accident.
-func environment(profile string) []string {
+func environment(connections []string) []string {
 	var env []string
 	for _, n := range passed {
 		if v, ok := os.LookupEnv(n); ok {
@@ -84,10 +84,7 @@ func environment(profile string) []string {
 			env = append(env, kv)
 		}
 	}
-	if profile != "" {
-		env = append(env, "AWS_PROFILE="+profile)
-	}
-	return env
+	return append(env, connections...)
 }
 
 // Compare plans in a private copy and merges what it learned into the static
@@ -122,7 +119,7 @@ func Compare(ctx context.Context, o CompareOptions, static []Resource) ([]Resour
 		return nil, nil, err
 	}
 	dir := filepath.Join(project, filepath.FromSlash(o.Directory))
-	env := append(environment(o.AWSProfile), "TF_IN_AUTOMATION=1", "CHECKPOINT_DISABLE=1", "TF_INPUT=0",
+	env := append(environment(o.Variables), "TF_IN_AUTOMATION=1", "CHECKPOINT_DISABLE=1", "TF_INPUT=0",
 		"TF_PLUGIN_CACHE_DIR="+filepath.Join(o.WorkDir, "providers"), "TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE=1")
 
 	run := func(step string, args ...string) ([]byte, error) {

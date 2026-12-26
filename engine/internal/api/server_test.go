@@ -481,6 +481,10 @@ func TestCompareSeesBuiltFiles(t *testing.T) {
 	}
 }
 
+func connection(name string) TrustRequest {
+	return TrustRequest{Connections: &[]Connection{{Provider: "aws", Name: name}}}
+}
+
 func TestTrustCoversOnlyWhatWasTrusted(t *testing.T) {
 	r := start(t)
 	config := filepath.Join(t.TempDir(), "config")
@@ -495,11 +499,19 @@ func TestTrustCoversOnlyWhatWasTrusted(t *testing.T) {
 		_, out := r.do(r.agent, "GET", "/v1/projects", nil)
 		return strings.Contains(out, `"trusted":true`)
 	}
-	if code, _ := r.do(r.human, "POST", path+"/trust", map[string]string{"awsProfile": "nobody"}); code != 400 || trusted() {
+	if code, _ := r.do(r.human, "POST", path+"/trust", connection("nobody")); code != 400 || trusted() {
 		t.Error("an unknown profile was accepted")
 	}
-	if _, out := r.do(r.human, "POST", path+"/trust", map[string]string{"awsProfile": "shop"}); !strings.Contains(out, `"awsProfile":"shop"`) {
+	if _, out := r.do(r.human, "POST", path+"/trust", connection("shop")); !strings.Contains(out, `"connections":[{"name":"shop","provider":"aws"}]`) {
 		t.Error(out)
+	}
+	two := TrustRequest{Connections: &[]Connection{{Provider: "aws", Name: "shop"}, {Provider: "aws", Name: "shop"}}}
+	if code, _ := r.do(r.human, "POST", path+"/trust", two); code != 400 {
+		t.Error("two connections to one provider were accepted")
+	}
+	_ = os.WriteFile(config, []byte("[profile other]\n"), 0o600)
+	if code, out := r.do(r.agent, "POST", path+"/compare", nil); code != 422 || !strings.Contains(out, "no longer on this computer") {
+		t.Errorf("a missing connection was replaced by another: %d %s", code, out)
 	}
 	_ = os.WriteFile(file, []byte(`resource "terraform_data" "x" { input = 2 }`), 0o644)
 	if r.do(r.agent, "POST", path+"/refresh", nil); !trusted() {
