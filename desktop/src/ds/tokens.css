@@ -1,0 +1,65 @@
+/* Infrarium design tokens. The only place where a color, a size or a duration is chosen.
+   Names say what a value is for, never what it looks like. Dark values follow the system, or data-theme on the root. */
+:root {
+  color-scheme: light dark;
+  /* Surfaces, from the back to the front */
+  --bg: light-dark(#f6f6f5, #121314);
+  --surface: light-dark(#ffffff, #1a1b1d);
+  --raised: light-dark(#ffffff, #222427);
+  --sunken: light-dark(#f0f0ee, #0d0e0f);
+  --hover: light-dark(#17181a0d, #ffffff12);
+  --pressed: light-dark(#17181a1a, #ffffff1f);
+  /* Text */
+  --ink: light-dark(#17181a, #f1f1ef);
+  --ink-2: light-dark(#5a5c61, #a9abb0);
+  --ink-3: light-dark(#696b71, #8b8e94);
+  --on-ink: light-dark(#ffffff, #17181a);
+  /* Lines */
+  --line: light-dark(#e4e4e1, #2d2f33);
+  --line-strong: light-dark(#8c8e93, #6d7076);
+  /* Meanings. Each always comes with a word, a sign or a pattern as well. */
+  --agent: light-dark(#1d4ed8, #8aabff);
+  --agent-soft: light-dark(#e9effd, #1c2947);
+  --on-agent: light-dark(#ffffff, #0d1730);
+  --warn: light-dark(#a34408, #f5a35c);
+  --warn-soft: light-dark(#fdeee2, #3a2617);
+  --danger: light-dark(#b3261e, #ff8f86);
+  --danger-soft: light-dark(#fce9e7, #421e1b);
+  --on-danger: light-dark(#ffffff, #35100d);
+  --ok: light-dark(#1b6e45, #6fcf9d);
+  --ok-soft: light-dark(#e4f3ea, #17321f);
+  --focus: var(--agent);
+  /* Type: Inter, four sizes for the interface and one for a page title */
+  --font: "Inter Variable", "Inter", system-ui, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --t-sm: 12.5px; --t-md: 13.5px; --t-lg: 15px; --t-xl: 18px; --t-2xl: 26px;
+  /* Space: steps of 4 */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s10: 40px;
+  /* Shape */
+  --r-sm: 5px; --r-md: 7px; --r-lg: 11px; --r-full: 99px;
+  --h-sm: 28px; --h-md: 34px; --h-lg: 42px;
+  --shadow-1: 0 1px 2px light-dark(#17181a12, #00000059);
+  --shadow-2: 0 0 0 1px light-dark(#17181a12, #ffffff14), 0 6px 20px light-dark(#17181a1f, #00000080);
+  --shadow-3: 0 0 0 1px light-dark(#17181a14, #ffffff1a), 0 18px 50px light-dark(#17181a38, #000000b3);
+  /* Motion */
+  --fast: 120ms; --slow: 220ms; --ease: cubic-bezier(0.2, 0, 0, 1);
+  /* Sizes of the frame */
+  --side: 236px; --panel: 372px; --top: 52px;
+  /* The world. The 3D scene reads these same variables. */
+  --w-ground: light-dark(#ecedec, #131415);
+  --w-dot: light-dark(#c3c5c6, #2a2c2f);
+  --w-plate-0: light-dark(#ffffff, #1f2124);
+  --w-plate-1: light-dark(#f1f2f3, #272a2e);
+  --w-plate-2: light-dark(#ffffff, #2f3338);
+  --w-plate-side: light-dark(#c9cbce, #0f1011);
+  --w-plate-line: light-dark(#cfd1d4, #3b3f45);
+  --w-body: light-dark(#fbfbfa, #d3d6da);
+  --w-body-side: light-dark(#bcc1c9, #888d95);
+  --w-detail: light-dark(#353b45, #2b2f35);
+  --w-data: light-dark(#14958b, #4db3aa);
+  --w-link: light-dark(#7e838b, #767b83);
+  --w-shadow: light-dark(#17181a, #000000);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+@media (prefers-reduced-motion: reduce) { :root { --fast: 0ms; --slow: 0ms; } }

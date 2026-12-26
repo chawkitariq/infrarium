@@ -1,0 +1,9 @@
+import "@fontsource-variable/inter/wght.css";
+import "../src/ds/tokens.css";
+import "../src/ds/ds.css";
+import "./app.css";
+import { createRoot } from "react-dom/client";
+import { Providers } from "../src/ds";
+import { App } from "./App";
+
+createRoot(document.getElementById("root")!).render(<Providers><App /></Providers>);

@@ -1,0 +1,78 @@
+// A made-up company, for the prototype only. Prices, states and names are samples.
+import { AppWindow, Building2, Cloud, Database, DoorOpen, Globe, HardDrive, MapPin, Network, Server, Shield, Split, type LucideIcon } from "lucide-react";
+import type { ShapeKind } from "../src/ds/world/shapes";
+import type { WLink, WPlace, WThing } from "../src/ds/world/layout";
+
+export interface Place extends WPlace { icon: LucideIcon; what: string }
+export interface Thing extends WThing { role: string; state: string; cost?: number; open?: boolean; env?: string; code?: string; data?: boolean; by?: string }
+
+export const KINDS: Record<ShapeKind, { name: string; icon: LucideIcon; text: string; cost?: number[] }> = {
+  server: { name: "Serveur", icon: Server, text: "Fait tourner un programme", cost: [9, 16, 31] },
+  database: { name: "Base de données", icon: Database, text: "Garde et retrouve des informations", cost: [28, 66, 130] },
+  storage: { name: "Stockage", icon: HardDrive, text: "Garde des fichiers", cost: [2, 8, 24] },
+  app: { name: "Application web", icon: AppWindow, text: "Un site ou un outil, à partir de son code", cost: [7, 28, 55] },
+  balancer: { name: "Répartiteur", icon: Split, text: "Partage les visiteurs entre plusieurs serveurs", cost: [20, 20, 20] },
+  firewall: { name: "Pare-feu", icon: Shield, text: "Filtre ce qui entre et ce qui sort", cost: [6, 6, 6] },
+  gateway: { name: "Passerelle", icon: DoorOpen, text: "Relie deux réseaux", cost: [30, 30, 30] },
+  internet: { name: "Internet", icon: Globe, text: "Tout ce qui est dehors" },
+  other: { name: "Autre", icon: Server, text: "Un équipement ou un service" },
+};
+
+export const places: Place[] = [
+  { id: "bureau", name: "Bureau de Paris", parent: "", icon: Building2, what: "Sur site" },
+  { id: "ca", name: "Cloud A", parent: "", icon: Cloud, what: "Cloud" },
+  { id: "vps", name: "Hébergeur VPS", parent: "", icon: Server, what: "Hébergeur" },
+  { id: "cb", name: "Cloud B", parent: "", icon: Cloud, what: "Cloud" },
+  { id: "par", name: "Région Paris", parent: "ca", icon: MapPin, what: "Région" },
+  { id: "fra", name: "Région Francfort", parent: "ca", icon: MapPin, what: "Région" },
+  { id: "pub", name: "Réseau public", parent: "par", icon: Network, what: "Réseau" },
+  { id: "pri", name: "Réseau privé", parent: "par", icon: Network, what: "Réseau" },
+];
+export const things: Thing[] = [
+  { id: "net", name: "Internet", kind: "internet", place: "", role: "Tes visiteurs, et tout ce qui est dehors.", state: "" },
+  { id: "fw", name: "Pare-feu", kind: "firewall", place: "bureau", role: "Filtre ce qui entre et ce qui sort du bureau.", state: "Déclaré par toi, jamais vérifié" },
+  { id: "nas", name: "Fichiers", kind: "storage", place: "bureau", role: "Garde les documents de l’équipe.", state: "Déclaré par toi, jamais vérifié", data: true },
+  { id: "site", name: "Site vitrine", kind: "app", place: "vps", role: "Présente l’entreprise aux visiteurs.", state: "Pas lu depuis hier à 18 h", cost: 12, open: true, tone: "warn" },
+  { id: "lb", name: "Répartiteur", kind: "balancer", place: "pub", role: "Partage les visiteurs entre les serveurs de la boutique.", state: "Fonctionne", cost: 20, open: true, env: "Production", code: "boutique/main.tf, ligne 31" },
+  { id: "w1", name: "Web 1", kind: "server", place: "pri", role: "Répond aux visiteurs de la boutique.", state: "Fonctionne, chargé à 88 %", cost: 16, env: "Production", code: "boutique/main.tf, ligne 58" },
+  { id: "w2", name: "Web 2", kind: "server", place: "pri", role: "Répond aux visiteurs de la boutique.", state: "Fonctionne, chargé à 88 %", cost: 16, env: "Production", code: "boutique/main.tf, ligne 58" },
+  { id: "db", name: "Base boutique", kind: "database", place: "pri", role: "Garde les commandes et les clients.", state: "Fonctionne, sauvegardée à 2 h", cost: 66, env: "Production", code: "boutique/main.tf, ligne 94", data: true },
+  { id: "tw", name: "Web test", kind: "server", place: "fra", role: "Sert à essayer la boutique avant la production.", state: "Fonctionne", cost: 16, env: "Test", code: "boutique/test.tf, ligne 12" },
+  { id: "td", name: "Base test", kind: "database", place: "fra", role: "Garde de fausses commandes pour les essais.", state: "Fonctionne", cost: 26, env: "Test", code: "boutique/test.tf, ligne 30", data: true },
+  { id: "app", name: "Outil interne", kind: "app", place: "cb", role: "Suit les stocks pour l’équipe.", state: "Fonctionne", cost: 28, open: true, env: "Production", code: "outil/main.tf, ligne 8" },
+  { id: "st", name: "Exports", kind: "storage", place: "cb", role: "Garde les exports de l’outil interne.", state: "Fonctionne", cost: 8, env: "Production", code: "outil/main.tf, ligne 40", data: true },
+];
+export const links: WLink[] = [
+  { from: "net", to: "fw" }, { from: "fw", to: "nas" }, { from: "net", to: "site" }, { from: "net", to: "lb" }, { from: "lb", to: "w1" }, { from: "lb", to: "w2" },
+  { from: "w1", to: "db" }, { from: "w2", to: "db" }, { from: "tw", to: "td" }, { from: "net", to: "app" }, { from: "app", to: "st" },
+];
+
+export interface Agent { id: string; name: string; how: string; model?: string; may: string; spent?: string }
+export const agents: Agent[] = [
+  { id: "claude", name: "Claude Code", how: "Ton programme, par MCP", may: "Propose, et agit en test" },
+  { id: "codex", name: "Codex", how: "Ton programme, par MCP", may: "Propose, et agit en test" },
+  { id: "infra", name: "Agent d’Infrarium", how: "Dans Infrarium, avec ta clé", model: "DeepSeek", may: "Observe et répare seul", spent: "3,10 € sur 20 € ce mois-ci" },
+];
+
+/** One step of a change: what is done, to what, where. */
+export interface Op { title: string; text: string; at: string }
+export interface Change {
+  id: string; title: string; by: string; when: string; why: string; env: string; state: "ready" | "running" | "done" | "refused"; at: number;
+  ops: Op[]; adds: Thing[]; links: WLink[]; removes: string[]; cost: string; access: string; data: string; undo: string;
+}
+export const changes: Change[] = [
+  {
+    id: "samedi", title: "Préparer la boutique pour samedi", by: "Codex", when: "Il y a 6 min", why: "Deux fois plus de visiteurs sont attendus. Les deux serveurs sont déjà chargés à 88 % aux heures de pointe.", env: "production", state: "ready", at: 0,
+    ops: [{ title: "Créer le serveur Web 3", text: "Réseau privé, fermé à Internet", at: "w3" }, { title: "Lui envoyer des visiteurs", text: "Par le répartiteur", at: "lb" }, { title: "Vérifier que la boutique répond", text: "Sinon, tout est remis comme avant", at: "w3" }],
+    adds: [{ id: "w3", name: "Web 3", kind: "server", place: "pri", role: "Répond aux visiteurs de la boutique.", state: "Fonctionne", cost: 16, env: "Production", code: "boutique/main.tf, ligne 58" }],
+    links: [{ from: "lb", to: "w3" }, { from: "w3", to: "db" }], removes: [], cost: "+16 € par mois", access: "Aucun nouveau", data: "Aucune touchée", undo: "Oui, sans perte",
+  },
+  {
+    id: "exports", title: "Fermer l’accès public aux exports", by: "Claude Code", when: "Hier à 16 h 40", why: "Le stockage était lisible par tout Internet.", env: "production", state: "done", at: 2,
+    ops: [{ title: "Retirer l’accès public", text: "Exports, Cloud B", at: "st" }, { title: "Vérifier que l’outil marche encore", text: "Outil interne", at: "app" }], adds: [], links: [], removes: [], cost: "Inchangé", access: "1 accès fermé", data: "Aucune touchée", undo: "Oui",
+  },
+  {
+    id: "nuit", title: "Remplacer Web 2, en panne", by: "Agent d’Infrarium", when: "Cette nuit à 3 h 12", why: "Web 2 ne répondait plus. Ta règle permet de remplacer seul un serveur qui ne garde pas de données.", env: "production", state: "done", at: 3,
+    ops: [{ title: "Créer un serveur identique", text: "Réseau privé", at: "w2" }, { title: "Lui envoyer les visiteurs", text: "Par le répartiteur", at: "lb" }, { title: "Supprimer l’ancien", text: "Aucune donnée dessus", at: "w2" }], adds: [], links: [], removes: [], cost: "Inchangé", access: "Aucun nouveau", data: "Aucune touchée", undo: "Oui",
+  },
+];
