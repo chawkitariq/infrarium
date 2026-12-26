@@ -89,7 +89,7 @@ function Run({ run, done }: { run: (typeof RUNS)[number]; done(r: Result): void 
   return (
     <World layout={shown} view="3d" access={false} selected={selected} onSelect={setSelected} flow>
       {naive && <Meshes blocks={layout.blocks} />}
-      <Probe started={started} select={setSelected} done={(r) => done({ size: run.name, blocks: run.size, links: layout.paths.length, mode: run.mode, ...r } as Result)} />
+      <Probe started={started} select={setSelected} done={(r) => done({ blocks: run.size, links: layout.paths.length, mode: run.mode, ...(r as Omit<Result, "blocks" | "mode">) })} />
     </World>
   );
 }

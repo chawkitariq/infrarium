@@ -37,4 +37,16 @@ Policy is enforced in the engine, never by instructions to an agent. When an eff
 
 ## Build and test
 
-Nothing to build yet. Commands are added in Milestone 1.
+| What | Where | Command |
+|---|---|---|
+| Engine tests | `engine/` | `go vet ./... && go test ./...` (compare tests need `tofu` on the PATH) |
+| Engine with the real AWS provider, no account | `engine/` | `INFRARIUM_TEST_PROVIDER=1 go test ./internal/api` (downloads the provider) |
+| Types and unit tests | `desktop/` | `npm run check && npm test` |
+| Real app, end to end | `desktop/` | `npm run build && npm run e2e` (Linux without a screen: `xvfb-run -a`) |
+| Run the app | `desktop/` | `npm start` |
+| 3D performance | `desktop/` | `npm run perf` (add `-- --short` for a quick look) |
+| Windows folder that runs without installing | `desktop/` | `npm run portable` |
+
+`api/openapi.yaml` is the contract. After changing it: `go generate ./...` in `engine/`, and `npm run generate` in `api/`. CI rejects stale generated code.
+
+An operation only a human may do is marked `x-human-only` in the contract and listed in `engine/internal/policy`; a test keeps them equal.

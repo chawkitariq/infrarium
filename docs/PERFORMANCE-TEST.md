@@ -1,6 +1,6 @@
 # Early performance test: the 3D scene
 
-Status: **planned**. It is the first task of Milestone 1, before any real interface is built on the scene. It may change how the scene is made, but is not product code.
+Status: **built, waiting for a real Windows computer**. It is the first task of Milestone 1, before any real interface is built on the scene. It may change how the scene is made, but is not product code.
 
 ## Question
 
@@ -16,7 +16,7 @@ Generated from a fixed seed, so every machine draws the same thing.
 | **M (target)** | 3,000 | 100 | 4,000 | 1,000 |
 | L | 10,000 | 300 | 13,000 | 3,000 |
 
-20 % ghosts, 5 % highlighted, readable labels for the 50 nearest blocks. A scripted camera runs for 60 seconds: overview, fly-to, fast rotation, close-up, timeline scrub, then 10 seconds idle.
+20 % ghosts, 5 % highlighted, readable labels for the 50 nearest blocks. A scripted camera runs for 30 seconds per size: overview, dive, two full turns, back out, then 5 seconds idle.
 
 Two builds are compared: one mesh per block, as a baseline, and instanced meshes. The R3F guide advises staying below 1,000 draw calls, ideally a few hundred, so the baseline is expected to fail at size M.
 
@@ -54,6 +54,19 @@ These thresholds are my proposal, not measurements.
 6. Offer 2D automatically when acceleration is missing or frames stay slow, and say so.
 
 ## Result and decision
+
+As built, moving dashes on the links stand in for particles, drawn by the graphics card. Timeline scrubbing is left out because the timeline does not exist yet.
+
+First result, **without any graphics card** (software drawing on a 4-core cloud machine, 4 seconds per size). It shows the cost to the processor, not what a person will see:
+
+| Blocks | 95 % of frames within | Draw calls | Frames while idle | Memory |
+|---|---|---|---|---|
+| 300 | 104 ms | 2 | 0 | 599 MB |
+| 3,000 | 134 ms | 2 | 0 | 618 MB |
+| 10,000 | 179 ms | 2 | 0 | 649 MB |
+| 3,000, one mesh per block | 109 ms | 3,003 | 0 | 628 MB |
+
+Without a graphics card, instancing brings no speed: its gain is on real cards, which the Windows run must confirm.
 
 The test prints a JSON report with machine, graphics driver, renderer and measures. Reports go in `docs/perf/`.
 

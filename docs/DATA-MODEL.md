@@ -115,3 +115,7 @@ The engine pushes that branch when a remote exists and the user allowed it at se
 | **Must be set again by a human** | Autonomy, budgets, acceptance of rules, trust in the project |
 
 The last row is deliberate: a restored machine starts **read-only** and does not inherit authority from a file.
+
+## As built in Milestone 1
+
+The current scene of a project is stored as one JSON document, not as rows of things and links. It is always read and replaced whole, and can be rebuilt from the files. Rows arrive with revisions in Milestone 3, when history needs them. Projects, people and events are tables from the start, and every event names a person.
