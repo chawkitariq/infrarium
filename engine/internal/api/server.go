@@ -169,9 +169,55 @@ func (s *Server) Handler(addr string) http.Handler {
 	})
 }
 
-func (s *Server) record(ctx context.Context, typ, project string) error {
+// record writes down what the caller did, to what, and its name at that time.
+func (s *Server) record(ctx context.Context, typ, target, name string) error {
 	c := who(ctx)
-	return s.Store.Record(store.Event{Type: typ, ProjectID: project, Actor: c.Actor, Person: c.Person, Agent: c.Agent})
+	e := store.Event{Type: typ, Actor: c.Actor, Person: c.Person, Agent: c.Agent, Target: target, Name: name}
+	if strings.HasPrefix(target, "prj_") {
+		e.ProjectID, _, _ = strings.Cut(target, ":")
+	}
+	return s.Store.Record(e)
+}
+
+func title(p store.Project) string { return p.Name + " / " + p.Environment }
+
+func event(e store.Event) Event {
+	m := Event{Seq: e.Seq, Time: e.Time, Type: e.Type, Actor: EventActor(e.Actor), Person: &e.Person}
+	for _, f := range []struct {
+		to   **string
+		from string
+	}{{&m.Agent, e.Agent}, {&m.ProjectID, e.ProjectID}, {&m.Target, e.Target}, {&m.TargetName, e.Name}, {&m.PersonName, e.PersonName}, {&m.AgentName, e.AgentName}} {
+		if f.from != "" {
+			*f.to = &f.from
+		}
+	}
+	return m
+}
+
+func (s *Server) ListActivity(ctx context.Context, r ListActivityRequestObject) (ListActivityResponseObject, error) {
+	limit, before := 50, int64(0)
+	if r.Params.Limit != nil {
+		limit = min(max(*r.Params.Limit, 1), 200)
+	}
+	if r.Params.Before != nil {
+		before = *r.Params.Before
+	}
+	var targets []string
+	if t := text(r.Params.Target); t != "" {
+		targets = append(targets, t)
+		if source, _, inside := strings.Cut(t, ":"); inside { // reading its code also is its history
+			targets = append(targets, source)
+		}
+	}
+	list, err := s.Store.Activity(ctx, before, limit, targets...)
+	if err != nil {
+		return nil, err
+	}
+	out := ListActivity200JSONResponse{}
+	for _, e := range list {
+		out = append(out, event(e))
+	}
+	return out, nil
 }
 
 func (s *Server) GetStatus(ctx context.Context, _ GetStatusRequestObject) (GetStatusResponseObject, error) {
@@ -316,7 +362,7 @@ func (s *Server) ImportProject(ctx context.Context, r ImportProjectRequestObject
 		if err := s.Store.SaveGraph(p.ID, g); err != nil {
 			return nil, err
 		}
-		if err := s.record(ctx, "project.imported", p.ID); err != nil {
+		if err := s.record(ctx, "project.imported", p.ID, title(p)); err != nil {
 			return nil, err
 		}
 	}
@@ -370,7 +416,7 @@ func (s *Server) current(ctx context.Context, id string) (store.Project, opentof
 	if err == nil && p.TrustedBy != "" && p.TrustedCode != res.Runs {
 		p.TrustedBy = ""
 		if err = s.Store.EndTrust(p.ID); err == nil {
-			err = s.record(ctx, "project.trust_ended", p.ID)
+			err = s.record(ctx, "project.trust_ended", p.ID, title(p))
 		}
 	}
 	return p, res, g, err
@@ -384,7 +430,7 @@ func (s *Server) RefreshProject(ctx context.Context, r RefreshProjectRequestObje
 	if err := s.saveGraph(ctx, p.ID, g); err != nil {
 		return nil, err
 	}
-	if err := s.record(ctx, "project.read", p.ID); err != nil {
+	if err := s.record(ctx, "project.read", p.ID, title(p)); err != nil {
 		return nil, err
 	}
 	out, err := s.scene(p.ID)
@@ -413,7 +459,7 @@ func (s *Server) TrustProject(ctx context.Context, r TrustProjectRequestObject) 
 		if err := s.Store.Trust(p.ID, who(ctx).Person, res.Runs, chosen); err != nil {
 			return nil, err
 		}
-		if err := s.record(ctx, "project.trusted", p.ID); err != nil {
+		if err := s.record(ctx, "project.trusted", p.ID, title(p)); err != nil {
 			return nil, err
 		}
 		if p, err = s.Store.Project(p.ID); err != nil {
@@ -449,14 +495,14 @@ func (s *Server) CompareProject(ctx context.Context, r CompareProjectRequestObje
 		with = append(with, x)
 	}
 	opts := opentofu.CompareOptions{Root: p.Path, Directory: p.Directory, VarFile: p.VarFile, Tool: p.Tool, Variables: connections.Variables(with), WorkDir: s.WorkDir}
-	if err := s.record(ctx, "compare.started", p.ID); err != nil {
+	if err := s.record(ctx, "compare.started", p.ID, title(p)); err != nil {
 		return nil, err
 	}
 	run, cancel := context.WithTimeout(ctx, 15*time.Minute)
 	defer cancel()
 	merged, notes, err := opentofu.Compare(run, opts, static.Resources)
 	if err != nil {
-		_ = s.record(context.WithoutCancel(ctx), "compare.failed", p.ID)
+		_ = s.record(context.WithoutCancel(ctx), "compare.failed", p.ID, title(p))
 		return nil, problem{422, "compare_failed", err.Error()}
 	}
 	g := opentofu.BuildGraph(merged, notes)
@@ -465,7 +511,7 @@ func (s *Server) CompareProject(ctx context.Context, r CompareProjectRequestObje
 	if err := s.saveGraph(ctx, p.ID, g); err != nil {
 		return nil, err
 	}
-	if err := s.record(ctx, "compare.finished", p.ID); err != nil {
+	if err := s.record(ctx, "compare.finished", p.ID, title(p)); err != nil {
 		return nil, err
 	}
 	out, err := s.scene(p.ID)
@@ -507,14 +553,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, e := range list {
-			m := Event{Seq: e.Seq, Time: e.Time, Type: e.Type, Actor: EventActor(e.Actor), Person: &e.Person}
-			if e.Agent != "" {
-				m.Agent = &e.Agent
-			}
-			if e.ProjectID != "" {
-				m.ProjectID = &e.ProjectID
-			}
-			if wsjson.Write(ctx, c, m) != nil {
+			if wsjson.Write(ctx, c, event(e)) != nil {
 				return
 			}
 			after = e.Seq

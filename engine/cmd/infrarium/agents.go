@@ -92,6 +92,30 @@ func (c client) agents(cmd string, a []string, w io.Writer) (bool, error) {
 		}
 		fmt.Fprintln(w, "Done")
 		return true, nil
+	case "activity":
+		target := ""
+		if len(a) > 0 {
+			target = a[0]
+		}
+		var list []api.Event
+		if err := c.call("agent", "GET", "/v1/activity?target="+url.QueryEscape(target), nil, &list); err != nil || c.json {
+			return true, err
+		}
+		for _, e := range list {
+			var by, to string
+			for _, x := range []*string{e.PersonName, e.AgentName} { // an agent hides the person it acts for
+				if x != nil {
+					by = *x
+				}
+			}
+			if e.TargetName != nil {
+				to = *e.TargetName
+			} else if e.Target != nil {
+				to = *e.Target
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", e.Time.Local().Format("2006-01-02 15:04"), by, e.Actor, e.Type, to)
+		}
+		return true, nil
 	case "requests":
 		var list []api.Request
 		if err := c.call("agent", "GET", "/v1/requests", nil, &list); err != nil || c.json {

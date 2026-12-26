@@ -236,7 +236,7 @@ A role is a set of allowed tools attached to the agent's token, plus a suggested
 
 ### MCP surface
 
-**As built in Milestone 1b,** 13 tools that change nothing real: `world_overview`, `world_search`, `thing_get`, `access_explain`, `world_show`, `human_request`, `human_answers`, `item_suggest`, `names_list`, `project_detect`, `project_import`, `project_refresh`, `project_compare`. Built-in agents do not get the two that take a folder. The rest of this list is the plan for Milestones 2 to 5, and the built names replace the older ones.
+**As built in Milestone 1b,** 14 tools that change nothing real: `world_overview`, `activity_list`, `world_search`, `thing_get`, `access_explain`, `world_show`, `human_request`, `human_answers`, `item_suggest`, `names_list`, `project_detect`, `project_import`, `project_refresh`, `project_compare`. Built-in agents do not get the two that take a folder. The rest of this list is the plan for Milestones 2 to 5, and the built names replace the older ones.
 
 Targets specification `2026-07-28`, which is **stateless**: no session, no handshake, and state passes through explicit handles. Our change id is such a handle.
 

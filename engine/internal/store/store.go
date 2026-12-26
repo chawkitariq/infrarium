@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -60,6 +61,10 @@ type Event struct {
 	Actor     string // human, agent or engine
 	Person    string
 	Agent     string // which one, when it has its own access
+	// What it was done to, with its name at that time: it may be gone since.
+	Target, Name string
+	// Read only, for those who show it.
+	PersonName, AgentName string
 }
 
 type Person struct {
@@ -105,6 +110,11 @@ CREATE TABLE request (
   id TEXT PRIMARY KEY, agent TEXT NOT NULL, person_id TEXT NOT NULL REFERENCES person(id), text TEXT NOT NULL, about TEXT NOT NULL,
   asked_at INTEGER NOT NULL, answer TEXT NOT NULL DEFAULT '', answered_by TEXT REFERENCES person(id), answered_at INTEGER NOT NULL DEFAULT 0);
 ALTER TABLE event ADD COLUMN agent TEXT NOT NULL DEFAULT '';
+`, `
+ALTER TABLE event ADD COLUMN target TEXT NOT NULL DEFAULT '';
+ALTER TABLE event ADD COLUMN name TEXT NOT NULL DEFAULT '';
+UPDATE event SET target = coalesce(project_id, ''), name = coalesce((SELECT name || ' / ' || environment FROM project WHERE id = project_id), '');
+CREATE INDEX event_target ON event (target, seq);
 `}
 
 func Open(dir string) (*Store, error) {
@@ -417,8 +427,8 @@ func (s *Store) Record(e Event) error {
 	if e.Person == "" || e.Actor == "" {
 		return errors.New("an event must name who acted")
 	}
-	_, err := s.db.Exec("INSERT INTO event (time, project_id, type, actor, person_id, agent) VALUES (?, nullif(?, ''), ?, ?, ?, ?)",
-		time.Now().UnixMilli(), e.ProjectID, e.Type, e.Actor, e.Person, e.Agent)
+	_, err := s.db.Exec("INSERT INTO event (time, project_id, type, actor, person_id, agent, target, name) VALUES (?, nullif(?, ''), ?, ?, ?, ?, ?, ?)",
+		time.Now().UnixMilli(), e.ProjectID, e.Type, e.Actor, e.Person, e.Agent, e.Target, e.Name)
 	if err != nil {
 		return err
 	}
@@ -433,8 +443,31 @@ func (s *Store) Record(e Event) error {
 	return nil
 }
 
+// Events lists what happened after one event, the oldest first.
 func (s *Store) Events(ctx context.Context, after int64) ([]Event, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT seq, time, coalesce(project_id, ''), type, actor, person_id, agent FROM event WHERE seq > ? ORDER BY seq LIMIT 500", after)
+	return s.events(ctx, "WHERE e.seq > ? ORDER BY e.seq LIMIT 500", after)
+}
+
+// Activity lists what happened, the newest first, before one event if it is
+// not 0, and to one of these targets if there are any.
+func (s *Store) Activity(ctx context.Context, before int64, limit int, targets ...string) ([]Event, error) {
+	where, args := "WHERE (? = 0 OR e.seq < ?)", []any{before, before}
+	if len(targets) > 0 {
+		where += " AND e.target IN (?" + strings.Repeat(", ?", len(targets)-1) + ")"
+		for _, t := range targets {
+			args = append(args, t)
+		}
+	}
+	return s.events(ctx, where+" ORDER BY e.seq DESC LIMIT ?", append(args, limit)...)
+}
+
+// An agent that was removed keeps the name it had when that was written down.
+func (s *Store) events(ctx context.Context, rest string, args ...any) ([]Event, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT e.seq, e.time, coalesce(e.project_id, ''), e.type, e.actor, e.person_id, e.agent, e.target, e.name,
+		coalesce((SELECT name FROM person WHERE id = e.person_id), ''),
+		CASE WHEN e.agent = '' THEN '' ELSE coalesce((SELECT name FROM agent WHERE id = e.agent),
+			(SELECT x.name FROM event x WHERE x.target = e.agent AND x.name <> '' ORDER BY x.seq DESC LIMIT 1), '') END
+		FROM event e `+rest, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -443,7 +476,7 @@ func (s *Store) Events(ctx context.Context, after int64) ([]Event, error) {
 	for rows.Next() {
 		var e Event
 		var t int64
-		if err := rows.Scan(&e.Seq, &t, &e.ProjectID, &e.Type, &e.Actor, &e.Person, &e.Agent); err != nil {
+		if err := rows.Scan(&e.Seq, &t, &e.ProjectID, &e.Type, &e.Actor, &e.Person, &e.Agent, &e.Target, &e.Name, &e.PersonName, &e.AgentName); err != nil {
 			return nil, err
 		}
 		e.Time = time.UnixMilli(t).UTC()

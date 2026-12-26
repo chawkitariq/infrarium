@@ -55,7 +55,7 @@ func TestAnAgentOverMCP(t *testing.T) {
 	}
 	defer s.Close()
 	list, err := s.ListTools(t.Context(), nil)
-	if err != nil || len(list.Tools) != 13 {
+	if err != nil || len(list.Tools) != 14 {
 		t.Fatal(list, err)
 	}
 	use := func(name string, args map[string]any) (string, bool) {

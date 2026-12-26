@@ -248,7 +248,7 @@ func (s *Server) AddItem(ctx context.Context, r AddItemRequestObject) (AddItemRe
 	if err := s.Store.AddItem(i); err != nil {
 		return nil, err
 	}
-	return AddItem200JSONResponse(item(i)), s.record(ctx, event, "")
+	return AddItem200JSONResponse(item(i)), s.record(ctx, event, i.ID, i.Name)
 }
 
 func (s *Server) confirm(ctx context.Context, i store.Item) (AddItem200JSONResponse, error) {
@@ -256,7 +256,7 @@ func (s *Server) confirm(ctx context.Context, i store.Item) (AddItem200JSONRespo
 	if err := s.Store.ConfirmItem(i.ID, i.ConfirmedBy); err != nil {
 		return AddItem200JSONResponse{}, err
 	}
-	return AddItem200JSONResponse(item(i)), s.record(ctx, "item.confirmed", "")
+	return AddItem200JSONResponse(item(i)), s.record(ctx, "item.confirmed", i.ID, i.Name)
 }
 
 func (s *Server) ConfirmItem(ctx context.Context, r ConfirmItemRequestObject) (ConfirmItemResponseObject, error) {
@@ -296,7 +296,7 @@ func (s *Server) ChangeItem(ctx context.Context, r ChangeItemRequestObject) (Cha
 	if err != nil {
 		return nil, err
 	}
-	return ChangeItem200JSONResponse(item(i)), s.record(ctx, "item.changed", "")
+	return ChangeItem200JSONResponse(item(i)), s.record(ctx, "item.changed", i.ID, i.Name)
 }
 
 // mayMove refuses a place that does not exist, or that is inside what moves.
@@ -314,13 +314,14 @@ func mayMove(w world.World, x, to string) error {
 }
 
 func (s *Server) RemoveItem(ctx context.Context, r RemoveItemRequestObject) (RemoveItemResponseObject, error) {
-	if _, err := s.Store.Item(r.ItemID); err != nil {
+	i, err := s.Store.Item(r.ItemID)
+	if err != nil {
 		return nil, err
 	}
 	if err := s.moving(func(world.World) error { return s.Store.RemoveItem(r.ItemID) }); err != nil {
 		return nil, err
 	}
-	if err := s.record(ctx, "item.removed", ""); err != nil {
+	if err := s.record(ctx, "item.removed", i.ID, i.Name); err != nil {
 		return nil, err
 	}
 	out, err := s.world(ctx, "")
@@ -356,7 +357,7 @@ func (s *Server) MoveProject(ctx context.Context, r MoveProjectRequestObject) (M
 	if err != nil {
 		return nil, err
 	}
-	if err := s.record(ctx, "project.moved", p.ID); err != nil {
+	if err := s.record(ctx, "project.moved", p.ID, title(p)); err != nil {
 		return nil, err
 	}
 	out, err := s.world(ctx, "")
@@ -377,7 +378,7 @@ func (s *Server) RemoveProject(ctx context.Context, r RemoveProjectRequestObject
 	if err := s.Store.RemoveProject(p.ID); err != nil {
 		return nil, err
 	}
-	if err := s.record(ctx, "project.removed", p.ID); err != nil {
+	if err := s.record(ctx, "project.removed", p.ID, title(p)); err != nil {
 		return nil, err
 	}
 	out, err := s.world(ctx, "")
@@ -542,7 +543,7 @@ func (s *Server) AskItem(ctx context.Context, r AskItemRequestObject) (AskItemRe
 		if err := s.Store.Answered(i.ID, nil, asked.Error()); err != nil {
 			return nil, err
 		}
-		if err := s.record(ctx, "item.unanswered", ""); err != nil {
+		if err := s.record(ctx, "item.unanswered", i.ID, i.Name); err != nil {
 			return nil, err
 		}
 		return nil, problem{422, askCode(asked), strings.ToUpper(asked.Error()[:1]) + asked.Error()[1:] + "."}
@@ -557,7 +558,7 @@ func (s *Server) AskItem(ctx context.Context, r AskItemRequestObject) (AskItemRe
 	if err := s.Store.Answered(i.ID, facts, ""); err != nil {
 		return nil, err
 	}
-	if err := s.record(ctx, "item.answered", ""); err != nil {
+	if err := s.record(ctx, "item.answered", i.ID, i.Name); err != nil {
 		return nil, err
 	}
 	out, err := s.world(ctx, "")

@@ -107,7 +107,10 @@ type (
 		Text  string   `json:"text" jsonschema:"the question or request, in the person's language, complete in itself"`
 		About []string `json:"about,omitempty" jsonschema:"ids of the places or things it is about"`
 	}
-	noneIn    struct{}
+	noneIn     struct{}
+	activityIn struct {
+		About string `json:"about,omitempty" jsonschema:"id of a place, a thing, a source or an agent, to see only what was done to it"`
+	}
 	suggestIn struct {
 		Sort     string `json:"sort" jsonschema:"place, thing or link"`
 		Kind     string `json:"kind" jsonschema:"place: cloud, account, region, site, host, network, group, service. thing: compute, database, storage, network, gateway, balancer, policy, identity, other. link: connects, depends_on, routes_to, attached_to, backs_up, same_as"`
@@ -149,6 +152,8 @@ var All = []Tool{
 		Description: "What you asked the person, and what they answered."}, answers),
 	tool(Tool{Name: "item_suggest", Title: "Suggest an addition", Covers: []string{"addItem"},
 		Description: "Suggest a place, a thing or a link that Infrarium does not know, such as an office or a rented server. It is marked as a suggestion until the person confirms it. Creates nothing real."}, suggest),
+	tool(Tool{Name: "activity_list", Title: "See what was done", ReadOnly: true, Covers: []string{"listActivity"},
+		Description: "Who did what in Infrarium, to what and when: people, agents and refusals. It says nothing of what happens inside the servers."}, activity),
 	tool(Tool{Name: "names_list", Title: "List names on this computer", ReadOnly: true, Covers: []string{"discover"},
 		Description: "Names of the person's connections to providers and of their SSH servers. Never the keys."}, names),
 	tool(Tool{Name: "project_detect", Title: "Look for code in a folder", ReadOnly: true, Files: true, Covers: []string{"detect"},
@@ -569,6 +574,37 @@ func answers(ctx context.Context, call Call, _ noneIn) (string, error) {
 		out = append(out, x)
 	}
 	return strings.Join(out, "\n"), nil
+}
+
+func activity(ctx context.Context, call Call, in activityIn) (string, error) {
+	var es []api.Event
+	if err := call(ctx, "GET", fmt.Sprintf("/v1/activity?limit=%d&target=%s", maxFound, url.QueryEscape(in.About)), nil, &es); err != nil {
+		return "", err
+	}
+	if len(es) == 0 {
+		return "Nothing was written down.", nil
+	}
+	var out []string
+	for _, e := range es {
+		by := "The person"
+		if e.Actor == "agent" {
+			by = "An agent"
+			if e.AgentName != nil {
+				by = "Agent " + line(*e.AgentName)
+			}
+		} else if e.Actor == "engine" {
+			by = "Infrarium"
+		}
+		x := fmt.Sprintf("- %s: %s, %s", ago(e.Time), by, e.Type)
+		if e.TargetName != nil {
+			x += ", " + line(*e.TargetName)
+		}
+		if e.Target != nil {
+			x += " (id " + line(*e.Target) + ")"
+		}
+		out = append(out, x)
+	}
+	return dataNote + strings.Join(out, "\n"), nil
 }
 
 func suggest(ctx context.Context, call Call, in suggestIn) (string, error) {

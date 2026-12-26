@@ -52,6 +52,7 @@ const usage = `Usage: infrarium [--data-dir DIR] <command> [--json]
   agents                        List the agents and how to connect them
   connect NAME [PLACE...]       Give an agent its own access, limited to places if you name some (human only)
   disconnect AGENT              Take its access back (human only)
+  activity [ID]                 Show who did what and when, or only what was done to one element
   requests                      Show what agents asked you
   answer REQUEST TEXT           Answer an agent (human only)
   tools                         List what an agent can do

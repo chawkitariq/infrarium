@@ -424,6 +424,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who did what, to what and when. What was refused is there too */
+        get: operations["listActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events": {
         parameters: {
             query?: never;
@@ -689,8 +706,15 @@ export interface components {
             actor: "human" | "agent" | "engine";
             /** @description The person who acted or for whom an agent acted */
             person?: string;
+            personName?: string;
             /** @description The agent that acted */
             agent?: string;
+            /** @description Its name, also after it was removed */
+            agentName?: string;
+            /** @description Id of what it was done to: a place, a thing, a source, an agent or a request */
+            target?: string;
+            /** @description Its name at that time */
+            targetName?: string;
         };
         Access: {
             /**
@@ -1515,6 +1539,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Usage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listActivity: {
+        parameters: {
+            query?: {
+                /** @description The seq of the last one received, for the older ones */
+                before?: number;
+                /** @description 50 if missing, 200 at most */
+                limit?: number;
+                /** @description Only what was done to this place, thing, source, agent or request. For a thing read from code, also to its source */
+                target?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Event"][];
                 };
             };
             default: components["responses"]["Problem"];

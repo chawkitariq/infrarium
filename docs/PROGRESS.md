@@ -66,7 +66,7 @@
 ## Milestone 1b, part 4
 
 - An agent program gets its own access from the Agents page, limited to some places if wanted, and taken back at once. Its command holds an id, never a key.
-- 13 tools, the same over MCP (`infrarium mcp`) and on the command line (`infrarium call`). An agent reads, explains who can reach what, points at things in the window, suggests additions and asks the person.
+- 14 tools, the same over MCP (`infrarium mcp`) and on the command line (`infrarium call`). An agent reads, explains who can reach what, points at things in the window, suggests additions and asks the person.
 - Programs are offered in alphabetical order with none chosen, plus "Other" with the usual MCP configuration.
 
 | Proof | Test |
@@ -102,11 +102,13 @@ The owner opened the app on Windows, and Claude Code connected over MCP there an
 
 - Sources kept by the Milestone 1 version had no places, so the world named them after the provider in the code, such as "null". The engine now reads such sources again when it starts. If their files are gone, it places them by their type.
 - A folder that holds several projects says so and lists them. None is chosen for the person, and several can be added at once. Names that repeat show their directory.
+- Everything done in Infrarium can be listed, for the whole or one element (`GET /v1/activity`, `infrarium activity`, tool `activity_list`). The app does not show it yet: it belongs to the new interface.
 - What an agent can write inside Infrarium is now said on screen: it adds code that it read at once, and suggests other additions, which a person confirms. Only a person removes them. The two tools that take a folder are not given to built-in agents or to agents limited to some places.
 
 | Proof | Test |
 |---|---|
 | Old sources are placed, also without their files, and what was filed by hand stays | `TestWhatAnOlderVersionReadIsPlaced` |
+| Who did what, to what and when, also for what is gone; an agent limited to some places does not see it | `TestActivitySaysWhoDidWhatToWhat` |
 | Many projects in one folder | `TestAFolderOfManyProjects`, `desktop/e2e/app.test.ts` |
 
 ## Limits of Milestone 1b

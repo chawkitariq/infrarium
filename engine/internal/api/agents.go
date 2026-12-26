@@ -45,7 +45,7 @@ func (s *Server) noteCall(c policy.Caller) {
 	}
 	s.access.Unlock()
 	if due && s.Store.SeenAgent(c.Agent) == nil && last.IsZero() {
-		_ = s.Store.Record(store.Event{Type: "agent.connected", Actor: c.Actor, Person: c.Person, Agent: c.Agent})
+		_ = s.Store.Record(store.Event{Type: "agent.connected", Actor: c.Actor, Person: c.Person, Agent: c.Agent, Target: c.Agent, Name: text(s.name(c.Agent))})
 	}
 }
 
@@ -176,7 +176,7 @@ func (s *Server) RecordUsage(ctx context.Context, r RecordUsageRequestObject) (R
 		return nil, err
 	}
 	if r.Body.Tokens == 0 && used >= a.AI.MonthlyTokens {
-		if err := s.record(ctx, "agent.limit_reached", ""); err != nil {
+		if err := s.record(ctx, "agent.limit_reached", a.ID, a.Name); err != nil {
 			return nil, err
 		}
 		return nil, problem{409, "limit_reached", "This agent used all it may use this month."}
@@ -250,7 +250,7 @@ func (s *Server) AddAgent(ctx context.Context, r AddAgentRequestObject) (AddAgen
 	if err := s.issueAgent(a, who(ctx).Role); err != nil {
 		return nil, err
 	}
-	return AddAgent200JSONResponse(s.agent(a)), s.record(ctx, "agent.added", "")
+	return AddAgent200JSONResponse(s.agent(a)), s.record(ctx, "agent.added", a.ID, a.Name)
 }
 
 func (s *Server) known(id string) (store.Agent, error) {
@@ -299,7 +299,7 @@ func (s *Server) ChangeAgent(ctx context.Context, r ChangeAgentRequestObject) (C
 		return nil, err
 	}
 	s.limitCallers()
-	return ChangeAgent200JSONResponse(s.agent(a)), s.record(ctx, "agent.changed", "")
+	return ChangeAgent200JSONResponse(s.agent(a)), s.record(ctx, "agent.changed", a.ID, a.Name)
 }
 
 // limitCallers makes the running keys follow what was just stored.
@@ -331,7 +331,7 @@ func (s *Server) RemoveAgent(ctx context.Context, r RemoveAgentRequestObject) (R
 	}
 	s.limitCallers()
 	_ = os.Remove(s.keyFile(a.ID)) // the key already opens nothing
-	if err := s.record(ctx, "agent.removed", ""); err != nil {
+	if err := s.record(ctx, "agent.removed", a.ID, a.Name); err != nil {
 		return nil, err
 	}
 	out, err := s.agents()
@@ -378,6 +378,25 @@ func (s *Server) GetShown(context.Context, GetShownRequestObject) (GetShownRespo
 	return GetShown200JSONResponse(s.shown), nil
 }
 
+// called is the name of a place or a thing, or "".
+func (s *Server) called(x string) string {
+	w, _, _, err := s.everything()
+	if err != nil {
+		return ""
+	}
+	for _, p := range w.Places {
+		if p.ID == x {
+			return p.Name
+		}
+	}
+	for _, t := range w.Things {
+		if t.ID == x {
+			return t.Name
+		}
+	}
+	return ""
+}
+
 func (s *Server) Show(ctx context.Context, r ShowRequestObject) (ShowResponseObject, error) {
 	if len(r.Body.Ids) == 0 {
 		return nil, problem{400, "nothing", "Name at least one place or thing."}
@@ -397,7 +416,7 @@ func (s *Server) Show(ctx context.Context, r ShowRequestObject) (ShowResponseObj
 	s.access.Lock()
 	s.shown = x
 	s.access.Unlock()
-	return Show200JSONResponse(x), s.record(ctx, "world.shown", "")
+	return Show200JSONResponse(x), s.record(ctx, "world.shown", x.Ids[0], s.called(x.Ids[0]))
 }
 
 func (s *Server) request(r store.Request) Request {
@@ -457,7 +476,7 @@ func (s *Server) AskHuman(ctx context.Context, r AskHumanRequestObject) (AskHuma
 	if err := s.Store.AddRequest(x); err != nil {
 		return nil, err
 	}
-	return AskHuman200JSONResponse(s.request(x)), s.record(ctx, "human.asked", "")
+	return AskHuman200JSONResponse(s.request(x)), s.record(ctx, "human.asked", x.ID, "")
 }
 
 func (s *Server) AnswerRequest(ctx context.Context, r AnswerRequestRequestObject) (AnswerRequestResponseObject, error) {
@@ -478,7 +497,7 @@ func (s *Server) AnswerRequest(ctx context.Context, r AnswerRequestRequestObject
 	if x, err = s.Store.Request(x.ID); err != nil {
 		return nil, err
 	}
-	return AnswerRequest200JSONResponse(s.request(x)), s.record(ctx, "human.answered", "")
+	return AnswerRequest200JSONResponse(s.request(x)), s.record(ctx, "human.answered", x.ID, "")
 }
 
 // ExplainAccess follows what the code allows. It measures nothing.

@@ -268,6 +268,17 @@ paths:
       responses:
         "200": { description: Counted, content: { application/json: { schema: { $ref: "#/components/schemas/Usage" } } } }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/activity:
+    get:
+      operationId: listActivity
+      summary: Who did what, to what and when. What was refused is there too
+      parameters:
+        - { name: before, in: query, required: false, description: "The seq of the last one received, for the older ones", schema: { type: integer, format: int64 } }
+        - { name: limit, in: query, required: false, description: "50 if missing, 200 at most", schema: { type: integer } }
+        - { name: target, in: query, required: false, description: "Only what was done to this place, thing, source, agent or request. For a thing read from code, also to its source", schema: { type: string } }
+      responses:
+        "200": { description: The newest first, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Event" } } } } }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/events:
     get:
       operationId: streamEvents
@@ -525,7 +536,11 @@ components:
         type: { type: string }
         actor: { type: string, enum: [human, agent, engine] }
         person: { type: string, description: The person who acted or for whom an agent acted }
+        personName: { type: string }
         agent: { type: string, description: The agent that acted, when it has its own access }
+        agentName: { type: string, description: "Its name, also after it was removed" }
+        target: { type: string, description: "Id of what it was done to: a place, a thing, a source, an agent or a request" }
+        targetName: { type: string, description: Its name at that time }
     Access:
       type: object
       required: [result, from, to, steps, direct, notes]

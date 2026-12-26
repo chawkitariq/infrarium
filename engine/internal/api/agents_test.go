@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -390,5 +391,57 @@ func TestAnAgentCannotReachAnotherComputerByItsPath(t *testing.T) {
 		if code, out := r.do(r.agent, "POST", "/v1/detect", DetectRequest{Path: x}); code != 403 {
 			t.Error(x, code, out)
 		}
+	}
+}
+
+func TestActivitySaysWhoDidWhatToWhat(t *testing.T) {
+	r := start(t)
+	list := func(token, query string) []Event {
+		t.Helper()
+		code, body := r.do(token, "GET", "/v1/activity"+query, nil)
+		var es []Event
+		if err := json.Unmarshal([]byte(body), &es); code != 200 || err != nil {
+			t.Fatal(code, body)
+		}
+		return es
+	}
+	shop := r.importProject(copyOf(t, "back-office"), "")
+	a, token := r.connect("Helper")
+	office := r.add(token, NewItem{Sort: "place", Kind: p("site"), Name: p("Paris")})
+	if code, _ := r.do(token, "DELETE", "/v1/world/items/"+office.ID, nil); code != 403 {
+		t.Error(code)
+	}
+	if code, body := r.do(r.human, "DELETE", "/v1/world/items/"+office.ID, nil); code != 200 {
+		t.Error(code, body)
+	}
+	if code, body := r.do(r.human, "DELETE", "/v1/agents/"+a.ID, nil); code != 200 {
+		t.Error(code, body)
+	}
+
+	es := list(r.agent, "?target="+office.ID)
+	if len(es) != 2 || es[0].Type != "item.removed" || es[1].Type != "item.suggested" {
+		t.Fatalf("%+v", es)
+	}
+	if e := es[1]; e.Actor != "agent" || e.AgentName == nil || *e.AgentName != "Helper" || e.TargetName == nil || *e.TargetName != "Paris" || e.PersonName == nil || *e.PersonName != "Sara" {
+		t.Errorf("%+v", e)
+	}
+	// A thing has the history of the code it comes from.
+	if es := list(r.agent, "?target="+shop.ID+":azurerm_linux_virtual_machine.x"); len(es) != 1 || es[0].Type != "project.imported" || !strings.HasPrefix(*es[0].TargetName, "back-office") {
+		t.Errorf("%+v", es)
+	}
+	all := list(r.agent, "?limit=200")
+	if !slices.ContainsFunc(all, func(e Event) bool { return e.Type == "refused.removeItem" && *e.AgentName == "Helper" }) {
+		t.Error("the refusal is missing")
+	}
+	first := list(r.agent, "?limit=2")
+	rest := list(r.agent, fmt.Sprintf("?before=%d", first[1].Seq))
+	if len(first) != 2 || len(first)+len(rest) != len(all) || rest[0].Seq >= first[1].Seq {
+		t.Errorf("%d and %d make %d", len(first), len(rest), len(all))
+	}
+
+	paris := r.add(r.human, NewItem{Sort: "place", Kind: p("site"), Name: p("Paris")})
+	_, limited := r.connect("Limited", paris.ID)
+	if code, _ := r.do(limited, "GET", "/v1/activity", nil); code != 403 {
+		t.Error("a limited agent read what was done elsewhere", code)
 	}
 }
