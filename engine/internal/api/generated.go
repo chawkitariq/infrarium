@@ -17,6 +17,27 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for AIFormat.
+const (
+	Chat      AIFormat = "chat"
+	Messages  AIFormat = "messages"
+	Responses AIFormat = "responses"
+)
+
+// Valid indicates whether the value is a known member of the AIFormat enum.
+func (e AIFormat) Valid() bool {
+	switch e {
+	case Chat:
+		return true
+	case Messages:
+		return true
+	case Responses:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AccessResult.
 const (
 	AccessResultDirect    AccessResult = "direct"
@@ -656,6 +677,25 @@ func (e WorldThingTier) Valid() bool {
 	}
 }
 
+// AI The AI behind a built-in agent. The engine never calls it, and never sees its key
+type AI struct {
+	// Address Its base address. Encrypted (https), unless it is on this computer
+	Address string `json:"address"`
+
+	// Format How the address is spoken to: Anthropic Messages, OpenAI Responses or Chat Completions
+	Format AIFormat `json:"format"`
+
+	// Key Where its key is: system (the system's credential store), env:NAME (an environment variable) or none
+	Key   string `json:"key"`
+	Model string `json:"model"`
+
+	// MonthlyTokens It stops for the month when this is used
+	MonthlyTokens int64 `json:"monthlyTokens"`
+}
+
+// AIFormat How the address is spoken to: Anthropic Messages, OpenAI Responses or Chat Completions
+type AIFormat string
+
 // Access defines model for Access.
 type Access struct {
 	// Direct Everything that can reach the target directly
@@ -680,6 +720,9 @@ type AccessResult string
 type Agent struct {
 	AddedAt time.Time `json:"addedAt"`
 
+	// Ai The AI behind a built-in agent. The engine never calls it, and never sees its key
+	Ai *AI `json:"ai,omitempty"`
+
 	// Args Its arguments. They hold no secret
 	Args []string `json:"args"`
 
@@ -694,11 +737,15 @@ type Agent struct {
 
 	// SeenAt Its last call. Missing until it really connects
 	SeenAt *time.Time `json:"seenAt,omitempty"`
+	Usage  *Usage     `json:"usage,omitempty"`
 }
 
 // AgentChange defines model for AgentChange.
 type AgentChange struct {
-	Name *string `json:"name,omitempty"`
+	// Model Of a built-in agent. Its address never changes
+	Model         *string `json:"model,omitempty"`
+	MonthlyTokens *int64  `json:"monthlyTokens,omitempty"`
+	Name          *string `json:"name,omitempty"`
 
 	// Places Empty for everything
 	Places *[]string `json:"places,omitempty"`
@@ -828,6 +875,8 @@ type MoveRequest struct {
 
 // NewAgent defines model for NewAgent.
 type NewAgent struct {
+	// Ai The AI behind a built-in agent. The engine never calls it, and never sees its key
+	Ai   *AI    `json:"ai,omitempty"`
 	Name string `json:"name"`
 
 	// Places The places it sees. Without one, everything
@@ -1058,6 +1107,19 @@ type TrustRequest struct {
 	Connections *[]Connection `json:"connections,omitempty"`
 }
 
+// Usage defines model for Usage.
+type Usage struct {
+	// Month As 2026-12, in universal time
+	Month  string `json:"month"`
+	Tokens int64  `json:"tokens"`
+}
+
+// Used defines model for Used.
+type Used struct {
+	// Tokens Read and written by the AI since the last time. 0 only asks for room
+	Tokens int64 `json:"tokens"`
+}
+
 // World defines model for World.
 type World struct {
 	// Crossing Links between this part and the rest of the world
@@ -1200,6 +1262,9 @@ type AskHumanJSONRequestBody = Question
 // AnswerRequestJSONRequestBody defines body for AnswerRequest for application/json ContentType.
 type AnswerRequestJSONRequestBody = Answer
 
+// RecordUsageJSONRequestBody defines body for RecordUsage for application/json ContentType.
+type RecordUsageJSONRequestBody = Used
+
 // ShowJSONRequestBody defines body for Show for application/json ContentType.
 type ShowJSONRequestBody = Showing
 
@@ -1268,6 +1333,12 @@ type ServerInterface interface {
 	// AnswerRequest Answer an agent
 	// (POST /v1/requests/{requestId}/answer)
 	AnswerRequest(w http.ResponseWriter, r *http.Request, requestID string)
+	// GetSelf The agent that calls, with its AI settings and what it used this month
+	// (GET /v1/self)
+	GetSelf(w http.ResponseWriter, r *http.Request)
+	// RecordUsage Count what a built-in agent used, or ask for room before a call. Refused once the monthly limit is reached
+	// (POST /v1/self/usage)
+	RecordUsage(w http.ResponseWriter, r *http.Request)
 	// GetShown What an agent last pointed at
 	// (GET /v1/shown)
 	GetShown(w http.ResponseWriter, r *http.Request)
@@ -1731,6 +1802,34 @@ func (siw *ServerInterfaceWrapper) AnswerRequest(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetSelf operation middleware
+func (siw *ServerInterfaceWrapper) GetSelf(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSelf(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordUsage operation middleware
+func (siw *ServerInterfaceWrapper) RecordUsage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordUsage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetShown operation middleware
 func (siw *ServerInterfaceWrapper) GetShown(w http.ResponseWriter, r *http.Request) {
 
@@ -2071,6 +2170,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/agents", wrapper.AddAgent)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/agents/{agentId}", wrapper.RemoveAgent)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/agents/{agentId}", wrapper.ChangeAgent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/self", wrapper.GetSelf)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/self/usage", wrapper.RecordUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/events", wrapper.StreamEvents)
 
 	return m
@@ -2813,6 +2914,83 @@ func (response AnswerRequestdefaultJSONResponse) VisitAnswerRequestResponse(w ht
 	return err
 }
 
+type GetSelfRequestObject struct {
+}
+
+type GetSelfResponseObject interface {
+	VisitGetSelfResponse(w http.ResponseWriter) error
+}
+
+type GetSelf200JSONResponse Agent
+
+func (response GetSelf200JSONResponse) VisitGetSelfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSelfdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetSelfdefaultJSONResponse) VisitGetSelfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordUsageRequestObject struct {
+	Body *RecordUsageJSONRequestBody
+}
+
+type RecordUsageResponseObject interface {
+	VisitRecordUsageResponse(w http.ResponseWriter) error
+}
+
+type RecordUsage200JSONResponse Usage
+
+func (response RecordUsage200JSONResponse) VisitRecordUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordUsagedefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RecordUsagedefaultJSONResponse) VisitRecordUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetShownRequestObject struct {
 }
 
@@ -3222,6 +3400,12 @@ type StrictServerInterface interface {
 	// AnswerRequest Answer an agent
 	// (POST /v1/requests/{requestId}/answer)
 	AnswerRequest(ctx context.Context, request AnswerRequestRequestObject) (AnswerRequestResponseObject, error)
+	// GetSelf The agent that calls, with its AI settings and what it used this month
+	// (GET /v1/self)
+	GetSelf(ctx context.Context, request GetSelfRequestObject) (GetSelfResponseObject, error)
+	// RecordUsage Count what a built-in agent used, or ask for room before a call. Refused once the monthly limit is reached
+	// (POST /v1/self/usage)
+	RecordUsage(ctx context.Context, request RecordUsageRequestObject) (RecordUsageResponseObject, error)
 	// GetShown What an agent last pointed at
 	// (GET /v1/shown)
 	GetShown(ctx context.Context, request GetShownRequestObject) (GetShownResponseObject, error)
@@ -3823,6 +4007,61 @@ func (sh *strictHandler) AnswerRequest(w http.ResponseWriter, r *http.Request, r
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AnswerRequestResponseObject); ok {
 		if err := validResponse.VisitAnswerRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSelf operation middleware
+func (sh *strictHandler) GetSelf(w http.ResponseWriter, r *http.Request) {
+	var request GetSelfRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSelf(ctx, request.(GetSelfRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSelf")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSelfResponseObject); ok {
+		if err := validResponse.VisitGetSelfResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordUsage operation middleware
+func (sh *strictHandler) RecordUsage(w http.ResponseWriter, r *http.Request) {
+	var request RecordUsageRequestObject
+
+	var body RecordUsageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecordUsage(ctx, request.(RecordUsageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordUsage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordUsageResponseObject); ok {
+		if err := validResponse.VisitRecordUsageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

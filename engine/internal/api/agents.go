@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -96,7 +98,89 @@ func (s *Server) agent(a store.Agent) Agent {
 	if !a.SeenAt.IsZero() {
 		out.SeenAt = &a.SeenAt
 	}
+	if a.AI != nil {
+		out.Command, out.Args = "", []string{} // it runs inside Infrarium
+		out.Ai = &AI{Format: AIFormat(a.AI.Format), Address: a.AI.Address, Model: a.AI.Model, Key: a.AI.Key, MonthlyTokens: a.AI.MonthlyTokens}
+		out.Usage = &Usage{Month: month()}
+		if a.Month == out.Usage.Month {
+			out.Usage.Tokens = a.Used
+		}
+	}
 	return out
+}
+
+func month() string { return time.Now().UTC().Format("2006-01") }
+
+var (
+	keyVariable = regexp.MustCompile(`^env:[A-Za-z_][A-Za-z0-9_]{0,99}$`)
+	modelName   = regexp.MustCompile(`^[\w./:@+-]{1,200}$`)
+)
+
+// CheckAddress refuses an address that could send a key in clear over a network.
+func CheckAddress(address string) (string, error) {
+	address = strings.TrimRight(strings.TrimSpace(address), "/")
+	u, err := url.Parse(address)
+	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || len(address) > 300 {
+		return "", problem{400, "invalid_address", "Give the base address of the AI, such as https://example.com/v1."}
+	}
+	ip := net.ParseIP(u.Hostname())
+	here := u.Hostname() == "localhost" || ip != nil && ip.IsLoopback()
+	if u.Scheme != "https" && (u.Scheme != "http" || !here) {
+		return "", problem{400, "clear_address", "The address must start with https, unless the AI runs on this computer."}
+	}
+	return address, nil
+}
+
+func checkAI(x *AI) (*store.AI, error) {
+	if x == nil {
+		return nil, nil
+	}
+	address, err := CheckAddress(x.Address)
+	if err != nil {
+		return nil, err
+	}
+	a := &store.AI{Format: string(x.Format), Address: address, Model: strings.TrimSpace(x.Model), Key: x.Key, MonthlyTokens: x.MonthlyTokens}
+	switch {
+	case !slices.Contains([]string{"messages", "responses", "chat"}, a.Format), a.MonthlyTokens < 1000:
+		return nil, problem{400, "invalid", "These AI settings are not valid."}
+	case !modelName.MatchString(a.Model):
+		return nil, problem{400, "invalid_model", "Give the name of a model."}
+	case a.Key != "system" && a.Key != "none" && !keyVariable.MatchString(a.Key):
+		return nil, problem{400, "invalid_key", "Only say where the key is: in the system's store, or in an environment variable. Never the key itself."}
+	}
+	return a, nil
+}
+
+func (s *Server) GetSelf(ctx context.Context, _ GetSelfRequestObject) (GetSelfResponseObject, error) {
+	a, err := s.known(who(ctx).Agent)
+	if err != nil {
+		return nil, err
+	}
+	return GetSelf200JSONResponse(s.agent(a)), nil
+}
+
+// RecordUsage keeps the count. The agent process, which is ours, asks before
+// each call to its AI; the provider's own limit remains the real barrier.
+func (s *Server) RecordUsage(ctx context.Context, r RecordUsageRequestObject) (RecordUsageResponseObject, error) {
+	a, err := s.known(who(ctx).Agent)
+	if err != nil {
+		return nil, err
+	}
+	if a.AI == nil || r.Body.Tokens < 0 || r.Body.Tokens > 1e9 {
+		return nil, problem{400, "invalid", "Only a built-in agent counts what it uses."}
+	}
+	m := month()
+	used, err := s.Store.Spend(a.ID, m, r.Body.Tokens)
+	if err != nil {
+		return nil, err
+	}
+	if r.Body.Tokens == 0 && used >= a.AI.MonthlyTokens {
+		if err := s.record(ctx, "agent.limit_reached", ""); err != nil {
+			return nil, err
+		}
+		return nil, problem{409, "limit_reached", "This agent used all it may use this month."}
+	}
+	return RecordUsage200JSONResponse(Usage{Month: m, Tokens: used}), nil
 }
 
 func (s *Server) agents() ([]Agent, error) {
@@ -143,9 +227,12 @@ func (s *Server) AddAgent(ctx context.Context, r AddAgentRequestObject) (AddAgen
 	if !programWord.MatchString(a.Program) {
 		return nil, problem{400, "invalid", "That program is not valid."}
 	}
+	var err error
+	if a.AI, err = checkAI(r.Body.Ai); err != nil {
+		return nil, err
+	}
 	s.items.Lock() // a place must not move between the check and the limit
 	defer s.items.Unlock()
-	var err error
 	if a.Places, err = s.checkPlaces(r.Body.Places); err != nil {
 		return nil, err
 	}
@@ -192,6 +279,18 @@ func (s *Server) ChangeAgent(ctx context.Context, r ChangeAgentRequestObject) (C
 	}
 	if r.Body.Places != nil {
 		if a.Places, err = s.checkPlaces(r.Body.Places); err != nil {
+			return nil, err
+		}
+	}
+	if a.AI != nil {
+		x := s.agent(a).Ai
+		if r.Body.Model != nil {
+			x.Model = *r.Body.Model
+		}
+		if r.Body.MonthlyTokens != nil {
+			x.MonthlyTokens = *r.Body.MonthlyTokens
+		}
+		if a.AI, err = checkAI(x); err != nil {
 			return nil, err
 		}
 	}

@@ -19,7 +19,7 @@ var HumanOnly = []string{"removeProject", "moveProject", "trustProject", "change
 
 // limited lists all that an agent with chosen places may do. Each of these
 // operations keeps to those places. Anything new is refused until it does.
-var limited = []string{"getStatus", "getWorld", "explainAccess", "addItem", "show", "askHuman", "listRequests"}
+var limited = []string{"getStatus", "getWorld", "explainAccess", "addItem", "show", "askHuman", "listRequests", "getSelf", "recordUsage"}
 
 var allOperations = []string{"*"}
 

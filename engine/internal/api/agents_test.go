@@ -231,3 +231,59 @@ func TestExplainAccess(t *testing.T) {
 		t.Error(code)
 	}
 }
+
+func TestABuiltInAgentOnlyKeepsAReferenceAndALimit(t *testing.T) {
+	r := start(t)
+	ai := func(change func(*AI)) (int, string) {
+		x := AI{Format: "chat", Address: "https://ai.example/v1", Model: "m-1", Key: "system", MonthlyTokens: 1000}
+		change(&x)
+		return r.do(r.human, "POST", "/v1/agents", NewAgent{Name: "Helper", Ai: &x})
+	}
+	for name, f := range map[string]func(*AI){
+		"clear":  func(x *AI) { x.Address = "http://ai.example/v1" },
+		"like":   func(x *AI) { x.Address = "http://localhost.ai.example" },
+		"user":   func(x *AI) { x.Address = "https://me:pw@ai.example" },
+		"query":  func(x *AI) { x.Address = "https://ai.example?key=x" },
+		"file":   func(x *AI) { x.Address = "file:///etc" },
+		"key":    func(x *AI) { x.Key = "sk-a-real-key" },
+		"format": func(x *AI) { x.Format = "other" },
+		"model":  func(x *AI) { x.Model = "a b" },
+		"limit":  func(x *AI) { x.MonthlyTokens = 0 },
+	} {
+		if code, out := ai(f); code != 400 {
+			t.Error(name, code, out)
+		}
+	}
+	code, out := ai(func(*AI) {})
+	var a Agent
+	if code != 200 || json.Unmarshal([]byte(out), &a) != nil || a.Ai == nil || len(a.Args) > 0 {
+		t.Fatal(code, out)
+	}
+	b, _ := os.ReadFile(filepath.Join(r.dir, "agents", a.ID+".token"))
+	key := string(b)
+	for _, x := range []struct {
+		who, method, path string
+		body              any
+		want              int
+	}{
+		{key, "GET", "/v1/self", nil, 200},
+		{r.human, "GET", "/v1/self", nil, 404},
+		{key, "POST", "/v1/self/usage", Used{Tokens: 999}, 200},
+		{key, "POST", "/v1/self/usage", Used{}, 200},
+		{key, "POST", "/v1/self/usage", Used{Tokens: -999}, 400},
+		{key, "POST", "/v1/self/usage", Used{Tokens: 50}, 200}, // already spent, so counted
+		{key, "POST", "/v1/self/usage", Used{}, 409},
+		{key, "PATCH", "/v1/agents/" + a.ID, map[string]int{"monthlyTokens": 5000}, 403},
+		{r.human, "PATCH", "/v1/agents/" + a.ID, map[string]int{"monthlyTokens": 5000}, 200},
+		{key, "POST", "/v1/self/usage", Used{}, 200},
+	} {
+		if code, out := r.do(x.who, x.method, x.path, x.body); code != x.want {
+			t.Errorf("%s %s %v: %d %s", x.method, x.path, x.body, code, out)
+		}
+	}
+	// Another program has no use to count.
+	_, other := r.connect("Codex")
+	if code, _ := r.do(other, "POST", "/v1/self/usage", Used{Tokens: 1}); code != 400 {
+		t.Error(code)
+	}
+}

@@ -13,6 +13,26 @@ type Agent struct {
 	Places            []string // all it sees, or empty for everything
 	AddedBy           string
 	AddedAt, SeenAt   time.Time
+	AI                *AI // of a built-in agent
+	Month             string
+	Used              int64 // tokens, in that month
+}
+
+// AI says where the AI of a built-in agent is. Key is a reference, never the key.
+type AI struct {
+	Format        string `json:"format"`
+	Address       string `json:"address"`
+	Model         string `json:"model"`
+	Key           string `json:"key"`
+	MonthlyTokens int64  `json:"monthlyTokens"`
+}
+
+func (a *AI) text() string {
+	if a == nil {
+		return ""
+	}
+	b, _ := json.Marshal(a)
+	return string(b)
 }
 
 // Request is what an agent asked a person.
@@ -37,7 +57,7 @@ func list(v []string) string {
 
 // Agents lists those that still have an access.
 func (s *Store) Agents() ([]Agent, error) {
-	rows, err := s.db.Query("SELECT id, name, program, places, added_by, added_at, seen_at FROM agent WHERE removed_at = 0 ORDER BY added_at, id")
+	rows, err := s.db.Query("SELECT id, name, program, places, added_by, added_at, seen_at, ai, month, used FROM agent WHERE removed_at = 0 ORDER BY added_at, id")
 	if err != nil {
 		return nil, err
 	}
@@ -45,14 +65,19 @@ func (s *Store) Agents() ([]Agent, error) {
 	var out []Agent
 	for rows.Next() {
 		var a Agent
-		var places string
+		var places, ai string
 		var added, seen int64
-		if err := rows.Scan(&a.ID, &a.Name, &a.Program, &places, &a.AddedBy, &added, &seen); err != nil {
+		if err := rows.Scan(&a.ID, &a.Name, &a.Program, &places, &a.AddedBy, &added, &seen, &ai, &a.Month, &a.Used); err != nil {
 			return nil, err
 		}
 		// An unreadable limit must never become no limit.
 		if err := json.Unmarshal([]byte(places), &a.Places); err != nil {
 			return nil, err
+		}
+		if ai != "" {
+			if err := json.Unmarshal([]byte(ai), &a.AI); err != nil {
+				return nil, err
+			}
 		}
 		a.AddedAt, a.SeenAt = when(added), when(seen)
 		out = append(out, a)
@@ -61,14 +86,21 @@ func (s *Store) Agents() ([]Agent, error) {
 }
 
 func (s *Store) AddAgent(a Agent) error {
-	_, err := s.db.Exec("INSERT INTO agent (id, name, program, places, added_by, added_at) VALUES (?,?,?,?,?,?)",
-		a.ID, a.Name, a.Program, list(a.Places), a.AddedBy, a.AddedAt.UnixMilli())
+	_, err := s.db.Exec("INSERT INTO agent (id, name, program, places, added_by, added_at, ai) VALUES (?,?,?,?,?,?,?)",
+		a.ID, a.Name, a.Program, list(a.Places), a.AddedBy, a.AddedAt.UnixMilli(), a.AI.text())
 	return err
 }
 
 func (s *Store) ChangeAgent(a Agent) error {
-	_, err := s.db.Exec("UPDATE agent SET name = ?, places = ? WHERE id = ? AND removed_at = 0", a.Name, list(a.Places), a.ID)
+	_, err := s.db.Exec("UPDATE agent SET name = ?, places = ?, ai = ? WHERE id = ? AND removed_at = 0", a.Name, list(a.Places), a.AI.text(), a.ID)
 	return err
+}
+
+// Spend adds tokens to a month, and starts again from zero in a new one.
+func (s *Store) Spend(id, month string, tokens int64) (int64, error) {
+	var used int64
+	err := s.db.QueryRow("UPDATE agent SET used = CASE month WHEN ? THEN used ELSE 0 END + ?, month = ? WHERE id = ? RETURNING used", month, tokens, month, id).Scan(&used)
+	return used, err
 }
 
 func (s *Store) SeenAgent(id string) error {

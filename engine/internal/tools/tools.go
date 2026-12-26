@@ -66,6 +66,11 @@ func tool[In any](t Tool, run func(context.Context, Call, In) (string, error)) T
 	if err != nil {
 		panic(err) // the types below are fixed, and a test builds them all
 	}
+	for _, p := range s.Properties {
+		if i := slices.Index(p.Types, "null"); i >= 0 && len(p.Types) == 2 { // some AIs only accept one type
+			p.Type, p.Types = p.Types[1-i], nil
+		}
+	}
 	t.Schema = s
 	t.run = func(ctx context.Context, call Call, args json.RawMessage) (string, error) {
 		var in In
@@ -159,6 +164,8 @@ var All = []Tool{
 // NotTools says why an operation has no tool. A test checks that each
 // operation of the API is here, in All, or reserved to humans.
 var NotTools = map[string]string{
+	"getSelf":      "it is how the built-in agent starts",
+	"recordUsage":  "it is how the built-in agent counts what it uses",
 	"streamEvents": "MCP programs ask when they need to know",
 	"getShown":     "it is for the window that shows it",
 	"listAgents":   "an agent needs only its own access; the command line lists them",

@@ -9,10 +9,12 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/chawkitariq/infrarium/engine/internal/agent"
 	"github.com/chawkitariq/infrarium/engine/internal/api"
 	"github.com/chawkitariq/infrarium/engine/internal/tools"
 )
@@ -71,8 +73,22 @@ func (c client) agents(cmd string, a []string, w io.Writer) (bool, error) {
 			return true, err
 		}
 		var list []api.Agent
-		if err := c.call("human", "DELETE", "/v1/agents/"+url.PathEscape(a[0]), nil, &list); err != nil || c.json {
+		quiet := c
+		quiet.json = false
+		if err := quiet.call("agent", "GET", "/v1/agents", nil, &list); err != nil {
 			return true, err
+		}
+		kept := slices.ContainsFunc(list, func(x api.Agent) bool { return x.ID == a[0] && x.Ai != nil && x.Ai.Key == "system" })
+		if err := c.call("human", "DELETE", "/v1/agents/"+url.PathEscape(a[0]), nil, &list); err != nil {
+			return true, err
+		}
+		if kept {
+			if err := agent.ForgetKey(a[0]); err != nil {
+				return true, errors.New("the access is taken back, but the key of its AI could not be removed from the system's store")
+			}
+		}
+		if c.json {
+			return true, nil
 		}
 		fmt.Fprintln(w, "Done")
 		return true, nil

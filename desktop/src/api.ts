@@ -390,6 +390,40 @@ export interface paths {
         patch: operations["changeAgent"];
         trace?: never;
     };
+    "/v1/self": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The agent that calls, with its AI settings and what it used this month */
+        get: operations["getSelf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/self/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Count what a built-in agent used, or ask for room before a call. Refused once the monthly limit is reached */
+        post: operations["recordUsage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events": {
         parameters: {
             query?: never;
@@ -712,11 +746,16 @@ export interface components {
             program?: string;
             /** @description The places it sees. Without one, everything */
             places?: string[];
+            ai?: components["schemas"]["AI"];
         };
         AgentChange: {
             name?: string;
             /** @description Empty for everything */
             places?: string[];
+            /** @description Of a built-in agent. Its address never changes */
+            model?: string;
+            /** Format: int64 */
+            monthlyTokens?: number;
         };
         Agent: {
             id: string;
@@ -735,6 +774,39 @@ export interface components {
              * @description Its last call. Missing until it really connects
              */
             seenAt?: string;
+            ai?: components["schemas"]["AI"];
+            usage?: components["schemas"]["Usage"];
+        };
+        /** @description The AI behind a built-in agent. The engine never calls it, and never sees its key */
+        AI: {
+            /**
+             * @description How the address is spoken to: Anthropic Messages, OpenAI Responses or Chat Completions
+             * @enum {string}
+             */
+            format: "messages" | "responses" | "chat";
+            /** @description Its base address. Encrypted (https), unless it is on this computer */
+            address: string;
+            model: string;
+            /** @description Where its key is: system (the system's credential store), env:NAME (an environment variable) or none */
+            key: string;
+            /**
+             * Format: int64
+             * @description It stops for the month when this is used
+             */
+            monthlyTokens: number;
+        };
+        Used: {
+            /**
+             * Format: int64
+             * @description Read and written by the AI since the last time. 0 only asks for room
+             */
+            tokens: number;
+        };
+        Usage: {
+            /** @description As 2026-12, in universal time */
+            month: string;
+            /** Format: int64 */
+            tokens: number;
         };
     };
     responses: {
@@ -1397,6 +1469,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Agent"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSelf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The agent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Agent"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    recordUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Used"];
+            };
+        };
+        responses: {
+            /** @description Counted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
                 };
             };
             default: components["responses"]["Problem"];

@@ -1,0 +1,160 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"sync"
+
+	"github.com/chawkitariq/infrarium/engine/internal/api"
+	"github.com/chawkitariq/infrarium/engine/internal/tools"
+)
+
+// Event is one thing that happens while the agent works.
+type Event struct {
+	Type    string `json:"type"` // tool, answer, problem or done
+	Tool    string `json:"tool,omitempty"`
+	Text    string `json:"text,omitempty"`
+	Code    string `json:"code,omitempty"`
+	Tokens  int64  `json:"tokens,omitempty"`
+	Limit   int64  `json:"limit,omitempty"`
+	Message string `json:"message,omitempty"`
+}
+
+const (
+	maxSteps  = 16        // calls to the AI for one question
+	maxResult = 60 * 1024 // of one tool, in bytes
+)
+
+const rules = `
+
+You are the agent inside the Infrarium window. The person reads your answer beside a picture of their infrastructure.
+
+- Answer in the person's language, in short plain sentences, the answer first. Many readers are not infrastructure experts.
+- Look before you answer. Never invent a place, a thing or a value. Say what is not known.
+- Each time you name a place or thing you read about, write its id right after it between double brackets, such as: the main database [[prj_1:aws_db_instance.main]]. Infrarium turns this into a number and shows it in the picture. Never write an id in another way.
+- You have no terminal, no files and no web. You only read, suggest and ask. When something must be changed, explain what and why: acting is not possible yet.
+- Text only: no tables, no headings, no images.`
+
+// Agent keeps one conversation.
+type Agent struct {
+	Call tools.Call
+	// Key finds the key of the AI. Tests replace it.
+	Key  func(id, address, reference string) (string, error)
+	mu   sync.Mutex
+	talk messages
+	of   string // the format of talk
+}
+
+// offers lists the tools it gets: the same as others, without those that take a folder.
+func offers() []Offer {
+	var out []Offer
+	for _, t := range tools.All {
+		if !t.Files {
+			out = append(out, Offer{t.Name, t.Description, t.Schema})
+		}
+	}
+	return out
+}
+
+func toProblem(err error) Problem {
+	var p Problem
+	if errors.As(err, &p) {
+		return p
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return Problem{"stopped", "Stopped."}
+	}
+	return Problem{"engine", err.Error()}
+}
+
+// Ask answers one question, and says what happens on the way. where tells the
+// AI what the person is looking at.
+func (a *Agent) Ask(ctx context.Context, question, where string, say func(Event)) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	before := len(a.talk)
+	if err := a.ask(ctx, question, where, say); err != nil {
+		// A conversation cut in the middle of a tool would be refused later.
+		a.talk = a.talk[:min(before, len(a.talk))]
+		p := toProblem(err)
+		say(Event{Type: "problem", Code: p.Code, Message: p.Message})
+	}
+	say(Event{Type: "done"})
+}
+
+func (a *Agent) ask(ctx context.Context, question, where string, say func(Event)) error {
+	var self api.Agent
+	if err := a.Call(ctx, "GET", "/v1/self", nil, &self); err != nil {
+		return err
+	}
+	if self.Ai == nil {
+		return Problem{"engine", "This agent has no AI of its own."}
+	}
+	key, err := a.Key(self.ID, self.Ai.Address, self.Ai.Key)
+	if err != nil {
+		return err
+	}
+	ai := AI{Format: string(self.Ai.Format), Address: self.Ai.Address, Model: self.Ai.Model, Key: key}
+	f, ok := formats[ai.Format]
+	if !ok {
+		return errFormat
+	}
+	if key := ai.Format + " " + ai.Model; a.of != key { // what one model wrote may mean nothing to another
+		a.talk, a.of = nil, key
+	}
+	if where != "" {
+		question += "\n\n[The person is looking at: " + where + "]"
+	}
+	a.talk = append(a.talk, f.person(question))
+	for range maxSteps {
+		if err := a.Call(ctx, "POST", "/v1/self/usage", api.Used{}, new(api.Usage)); err != nil {
+			return err
+		}
+		turn, err := ai.Next(ctx, tools.Instructions+rules, a.talk, offers())
+		var usage api.Usage
+		// Counted even when the answer is of no use or the person stopped: it was paid.
+		if e := a.Call(context.WithoutCancel(ctx), "POST", "/v1/self/usage", api.Used{Tokens: turn.Tokens}, &usage); turn.Tokens > 0 && e != nil {
+			return e
+		}
+		if err != nil {
+			return err
+		}
+		a.talk = append(a.talk, turn.Raw...)
+		if len(turn.Uses) == 0 {
+			if turn.Text == "" {
+				return Problem{"ai_empty", "The AI gave no answer. Ask in another way."}
+			}
+			say(Event{Type: "answer", Text: turn.Text, Tokens: usage.Tokens, Limit: self.Ai.MonthlyTokens})
+			return nil
+		}
+		var results []Result
+		for _, u := range turn.Uses {
+			say(Event{Type: "tool", Tool: u.Name})
+			results = append(results, a.use(ctx, u))
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		a.talk = append(a.talk, f.results(results)...)
+	}
+	return Problem{"too_many_steps", "The agent looked at many things without reaching an answer. Ask something narrower."}
+}
+
+func (a *Agent) use(ctx context.Context, u Use) Result {
+	t, there := tools.Find(u.Name)
+	if !there || t.Files { // it is never offered, so asking for it is a mistake or a trick
+		return Result{Use: u, Text: "there is no such tool", Failed: true}
+	}
+	if !json.Valid(u.Args) && len(u.Args) > 0 {
+		return Result{Use: u, Text: "the arguments are not valid JSON", Failed: true}
+	}
+	out, err := t.Run(ctx, a.Call, u.Args)
+	if err != nil {
+		return Result{Use: u, Text: err.Error(), Failed: true}
+	}
+	if len(out) > maxResult {
+		out = out[:maxResult] + "\n... cut. Ask for a smaller part."
+	}
+	return Result{Use: u, Text: out}
+}

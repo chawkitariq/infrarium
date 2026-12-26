@@ -251,6 +251,23 @@ paths:
       responses:
         "200": { description: The agents that are left, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Agent" } } } } }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/self:
+    get:
+      operationId: getSelf
+      summary: The agent that calls, with its AI settings and what it used this month
+      responses:
+        "200": { description: The agent, content: { application/json: { schema: { $ref: "#/components/schemas/Agent" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/self/usage:
+    post:
+      operationId: recordUsage
+      summary: Count what a built-in agent used, or ask for room before a call. Refused once the monthly limit is reached
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/Used" } } }
+      responses:
+        "200": { description: Counted, content: { application/json: { schema: { $ref: "#/components/schemas/Usage" } } } }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/events:
     get:
       operationId: streamEvents
@@ -564,11 +581,14 @@ components:
         name: { type: string }
         program: { type: string, description: "A short word for the program, such as codex. Only used to show how to connect it" }
         places: { type: array, items: { type: string }, maxItems: 50, description: "The places it sees. Without one, everything" }
+        ai: { $ref: "#/components/schemas/AI" }
     AgentChange:
       type: object
       properties:
         name: { type: string }
         places: { type: array, items: { type: string }, maxItems: 50, description: Empty for everything }
+        model: { type: string, description: Of a built-in agent. Its address never changes, so that its key goes nowhere else }
+        monthlyTokens: { type: integer, format: int64, minimum: 1000 }
     Agent:
       type: object
       required: [id, name, program, places, command, args, addedAt]
@@ -581,3 +601,26 @@ components:
         args: { type: array, items: { type: string }, description: Its arguments. They hold no secret }
         addedAt: { type: string, format: date-time }
         seenAt: { type: string, format: date-time, description: Its last call. Missing until it really connects }
+        ai: { $ref: "#/components/schemas/AI" }
+        usage: { $ref: "#/components/schemas/Usage" }
+    AI:
+      type: object
+      description: The AI behind a built-in agent. The engine never calls it, and never sees its key
+      required: [format, address, model, key, monthlyTokens]
+      properties:
+        format: { type: string, enum: [messages, responses, chat], description: "How the address is spoken to: Anthropic Messages, OpenAI Responses or Chat Completions" }
+        address: { type: string, description: "Its base address. Encrypted (https), unless it is on this computer" }
+        model: { type: string }
+        key: { type: string, description: "Where its key is: system (the system's credential store), env:NAME (an environment variable) or none" }
+        monthlyTokens: { type: integer, format: int64, minimum: 1000, description: It stops for the month when this is used }
+    Used:
+      type: object
+      required: [tokens]
+      properties:
+        tokens: { type: integer, format: int64, minimum: 0, description: "Read and written by the AI since the last time. 0 only asks for room" }
+    Usage:
+      type: object
+      required: [month, tokens]
+      properties:
+        month: { type: string, description: "As 2026-12, in universal time" }
+        tokens: { type: integer, format: int64 }

@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/chawkitariq/infrarium/engine/adapters/opentofu"
+	"github.com/chawkitariq/infrarium/engine/internal/agent"
 	"github.com/chawkitariq/infrarium/engine/internal/api"
 	"github.com/chawkitariq/infrarium/engine/internal/policy"
 	"github.com/chawkitariq/infrarium/engine/internal/store"
@@ -55,6 +56,14 @@ const usage = `Usage: infrarium [--data-dir DIR] <command> [--json]
   tools                         List what an agent can do
   call TOOL [ARGUMENTS]         Use one of these tools, with its arguments in JSON
   mcp [AGENT]                   Offer these tools to an AI program, over MCP
+  connect-ai NAME FORMAT ADDRESS MODEL [KEY_VARIABLE|none] [TOKENS]
+                                Make an agent from an AI address and your own key (human only). FORMAT is
+                                messages, responses or chat. TOKENS is its monthly limit
+  ask-ai AGENT QUESTION         Ask it something
+  models FORMAT ADDRESS         List the models of an address
+  save-key AGENT                Give its key again. It stays in the system's store
+  forget-key AGENT              Remove its key from the system's store
+  agent AGENT                   Talk to it in JSON lines, as the app does
   version
 
 An agent puts --agent AGENT before the command, to act with its own access.`
@@ -282,7 +291,7 @@ func (c client) reach(ctx context.Context, actor, method, path string, body, out
 	if res.StatusCode != http.StatusOK {
 		var p api.Problem
 		if json.Unmarshal(raw, &p) == nil && p.Message != "" {
-			return errors.New(p.Message)
+			return agent.Problem{Code: p.Code, Message: p.Message}
 		}
 		return fmt.Errorf("the engine answered %s", res.Status)
 	}
@@ -302,10 +311,10 @@ func (c client) run(cmd string, a []string) error {
 	}
 	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 	defer w.Flush()
-	agent := func(method, path string, body, out any) error { return c.call("agent", method, path, body, out) }
+	ask := func(method, path string, body, out any) error { return c.call("agent", method, path, body, out) }
 	showScene := func(method, path string, body any) error {
 		var s api.Scene
-		if err := agent(method, path, body, &s); err != nil || c.json {
+		if err := ask(method, path, body, &s); err != nil || c.json {
 			return err
 		}
 		fmt.Fprintf(w, "%s / %s\t%d resources\n\n", s.Project.Name, s.Project.Environment, s.Resources)
@@ -322,7 +331,7 @@ func (c client) run(cmd string, a []string) error {
 	switch cmd {
 	case "status":
 		var s api.Status
-		if err := agent("GET", "/v1/status", nil, &s); err != nil || c.json {
+		if err := ask("GET", "/v1/status", nil, &s); err != nil || c.json {
 			return err
 		}
 		fmt.Fprintf(w, "Engine\t%s\n", s.Version)
@@ -339,7 +348,7 @@ func (c client) run(cmd string, a []string) error {
 		return nil
 	case "discover":
 		var d api.Discovery
-		if err := agent("GET", "/v1/discover", nil, &d); err != nil || c.json {
+		if err := ask("GET", "/v1/discover", nil, &d); err != nil || c.json {
 			return err
 		}
 		for _, x := range d.Connections {
@@ -387,14 +396,14 @@ func (c client) run(cmd string, a []string) error {
 			return fmt.Errorf("choose an environment: %s", strings.Join(names, ", "))
 		}
 		var p api.Project
-		if err := agent("POST", "/v1/projects", api.ImportRequest{Path: d.Path, Directory: pick.Directory, VarFile: pick.VarFile}, &p); err != nil || c.json {
+		if err := ask("POST", "/v1/projects", api.ImportRequest{Path: d.Path, Directory: pick.Directory, VarFile: pick.VarFile}, &p); err != nil || c.json {
 			return err
 		}
 		fmt.Fprintf(w, "Imported\t%s / %s\t%s\n", p.Name, p.Environment, p.ID)
 		return nil
 	case "projects":
 		var ps []api.Project
-		if err := agent("GET", "/v1/projects", nil, &ps); err != nil || c.json {
+		if err := ask("GET", "/v1/projects", nil, &ps); err != nil || c.json {
 			return err
 		}
 		for _, p := range ps {
@@ -403,6 +412,9 @@ func (c client) run(cmd string, a []string) error {
 		return nil
 	}
 	if done, err := c.agents(cmd, a, w); done {
+		return err
+	}
+	if done, err := c.ai(cmd, a, w); done {
 		return err
 	}
 	if done, err := c.tree(cmd, a, w); done {
