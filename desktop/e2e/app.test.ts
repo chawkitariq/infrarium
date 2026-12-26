@@ -1,4 +1,4 @@
-import { _electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
+import { _electron, expect, test, type ElectronApplication, type Locator, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -42,71 +42,123 @@ test.beforeAll(async () => {
 test.afterAll(() => app.close());
 
 test.describe.configure({ mode: "serial" });
-const block = (name: string) => page.locator(".label.block", { hasText: name });
+const block = (name: string) => page.locator(".tag:not(.place):not(.exit)", { hasText: name });
+const spot = (name: string) => page.locator(".tag.place", { hasText: name });
+const button = (name: string | RegExp, exact = false) => page.getByRole("button", { name, exact });
+const panel = () => page.locator(".dock .panel");
+const dialog = () => page.locator(".dialog"); // a passing message is a dialog too for the page
+const crumbs = () => page.getByLabel("Where you are");
+const choose = async (within: Locator, label: string, option: string | RegExp) => {
+  await within.getByRole("combobox", { name: label }).click();
+  await page.getByRole("option", { name: option }).click();
+};
+/** Every movement of the camera is over. */
+const still = () => page.waitForTimeout(1100);
 
 test("imports the shop and shows the world the code describes", async () => {
   const before = contents(folder);
   await answer(folder, 0);
-  await page.getByRole("button", { name: "Look at an example first" }).click();
+  await button("Look at an example first").click();
   await expect(page.getByText("This company is made up.")).toBeVisible();
-  await expect(page.locator(".label.zone", { hasText: "Site: Paris office" })).toBeVisible();
+  await expect(spot("Paris office")).toBeVisible();
+  await expect(button("Settings")).toHaveCount(0); // it cannot be mistaken for one's own world
+  await still();
   await page.screenshot({ path: join(shots, "example.png") });
-  await page.getByRole("button", { name: "Add my own infrastructure" }).click();
+  await button("Add my own infrastructure").click();
   await expect(page.getByRole("heading", { name: "Where is your infrastructure?" })).toBeVisible();
   await page.screenshot({ path: join(shots, "start.png") });
-  await page.getByRole("button", { name: "Choose a folder" }).click();
+  await button(/^OpenTofu or Terraform code/).click();
+  await button("Choose a folder").click();
   // Two environments: none is chosen for the person.
   await expect(page.getByText("This folder holds 2 separate projects or environments")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add, read only" })).toBeDisabled();
-  await page.getByRole("checkbox", { name: /^production.*33 resources/ }).check();
-  await page.getByRole("button", { name: "Add 1, read only" }).click();
-  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(button("Add, read only")).toBeDisabled();
+  await page.getByRole("checkbox", { name: "production" }).click();
+  await button("Add 1, read only").click();
+  await button("Continue").click();
   await expect(page.getByRole("heading", { name: "Which AI agent do you use?" })).toBeVisible();
-  await page.getByRole("button", { name: "Skip for now" }).click();
-  await expect(page.getByLabel("Details")).toContainText("33 resources in code");
-  for (const name of ["Internet", "Web server 1", "Web server 2", "NAT gateway", "Load balancer", "Database", "shop-production-images"])
-    await expect(block(name)).toBeVisible();
+  await button("Skip for now").click();
+  // From the cloud down to the network, one click at a time.
+  await expect(block("Internet")).toBeVisible();
+  await spot("AWS").click();
+  await spot("eu-west-3").click();
+  await expect(block("shop-production-images")).toBeVisible();
+  await still();
   await page.screenshot({ path: join(shots, "world-3d.png") });
+  await spot("shop-production").click();
+  for (const name of ["Web server 1", "Web server 2", "NAT gateway", "Load balancer", "Database"]) await expect(block(name)).toBeVisible();
+  await expect(crumbs()).toContainText("shop-production");
   expect(contents(folder)).toEqual(before);
 });
 
 test("the panel, the 2D view, the rules and the list agree", async () => {
   await block("Web server 1").click();
-  await expect(page.locator("aside")).toContainText("t3.small");
-  await expect(page.locator("aside")).toContainText("Accepts port 3000 from Load balancer");
-  await page.getByRole("button", { name: "2D" }).click();
+  await expect(panel()).toContainText("t3.small");
+  await expect(panel()).toContainText("Accepts port 3000 fromLoad balancer");
+  await button("2D").click();
   await expect(block("Web server 2")).toBeVisible();
+  await still();
   await page.screenshot({ path: join(shots, "world-2d.png") });
-  await page.getByRole("button", { name: "3D" }).click();
-  await page.getByRole("button", { name: "Who can reach what" }).click();
-  await expect(page.locator(".label.port", { hasText: "5432" }).first()).toBeVisible();
+  await button("3D").click();
+  await button("Simple view").click();
+  await page.getByRole("menuitem", { name: "Open to the Internet" }).click();
+  await expect(block("Load balancer")).toContainText("open, port 80");
+  await expect(block("Database")).not.toContainText("open");
+  await still();
   await page.screenshot({ path: join(shots, "access.png") });
-  await page.getByRole("button", { name: "List" }).click();
+  await button("Leave").click();
+  await button("List").click();
+  await expect(page.locator("tbody tr")).toHaveCount(5);
+  await expect(page.locator("tr[aria-selected=true]")).toContainText("Web server 1");
+  await page.getByLabel("Where you are").getByRole("button", { name: "Everything" }).click();
+  await page.getByRole("checkbox", { name: "Also show the technical details" }).click();
   await expect(page.locator("tbody tr")).toHaveCount(33);
-  await expect(page.locator("tr[aria-selected=true]")).toContainText("aws_instance.web[0]");
-  await page.getByRole("button", { name: "3D" }).click();
-  await page.getByRole("button", { name: "Who can reach what" }).click();
+  await page.screenshot({ path: join(shots, "list.png") });
+  await button("3D").click();
+  await page.getByRole("navigation", { name: "Places" }).getByRole("button", { name: "shop-production", exact: true }).click();
 });
 
 test("the keyboard stays on the name it chose", async () => {
-  const name = page.getByRole("button", { name: "Database", exact: true });
+  const name = button("Database", true);
   await name.focus();
   await page.keyboard.press("Enter");
   await expect(name).toHaveAttribute("aria-pressed", "true");
   await expect(name).toBeFocused();
 });
 
-test("a block can be picked in the picture itself", async () => {
+test("an object can be picked in the picture itself", async () => {
   for (const view of ["2D", "3D"]) {
-    await page.getByRole("button", { name: view }).click();
-    await block("Web server 2").click();
-    await expect(block("Web server 2")).toHaveAttribute("aria-pressed", "true");
-    const label = (await block("Web server 2").boundingBox())!; // a selected label sits on its block
-    await block("Internet").click();
-    await expect(page.locator("aside h2").first()).toHaveText("Internet");
-    await page.mouse.click(label.x + label.width / 2, label.y + label.height + 12);
-    await expect(page.locator("aside h2").first(), view).toHaveText("Web server 2");
+    await button(view).click();
+    await block("Web server 1").click();
+    await still();
+    const label = (await block("Web server 2").boundingBox())!; // a name stands under its object
+    await page.mouse.click(label.x + label.width / 2, label.y - 40);
+    await expect(panel().getByRole("heading").first(), view).toHaveText("Web server 2");
   }
+});
+
+test("the wheel zooms out again, whatever has the focus", async () => {
+  // As a hand does it: the mouse moves a little between the press and the release.
+  const label = (await block("Web server 1").boundingBox())!, x = label.x + label.width / 2, y = label.y - 40;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.waitForTimeout(200);
+  await page.mouse.move(x + 1, y);
+  await page.mouse.up();
+  await expect(panel().getByRole("heading").first()).toHaveText("Web server 1");
+  const up = async (times: number) => { for (let i = 0; i < times; i++) { await page.mouse.wheel(0, 240); await page.waitForTimeout(60); } };
+  await up(12);
+  await expect(crumbs()).not.toContainText("shop-production");
+  await up(25);
+  await expect(crumbs()).toHaveText("Everything");
+  // Also over a name: closer and closer, until inside.
+  await button("See it all").click();
+  await still();
+  await spot("AWS").hover();
+  for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(60); }
+  await expect(crumbs()).toContainText("AWS");
+  await page.getByLabel("Where you are").getByRole("button", { name: "Everything" }).click();
+  await button("See it all").click();
+  await still();
 });
 
 test("the page has no Node, no token and no way out", async () => {
@@ -127,6 +179,7 @@ test("the page has no Node, no token and no way out", async () => {
     return Promise.all(paths.map(async (p) => (await fetch(`/api/v1${p}`, { method: "POST" })).status));
   });
   expect(ways).toEqual([404, 404, 404, 404, 404]);
+  expect(await page.evaluate(async () => Promise.all(["/activity?limit=2", "/world?x=1", "/activity?before=1"].map(async (p) => (await fetch(`/api/v1${p}`)).status)))).toEqual([200, 404, 404]);
   const token = readFileSync(join(data, "engine", "human.token"), "utf8");
   expect(await page.evaluate(() => document.documentElement.outerHTML + JSON.stringify({ ...localStorage }))).not.toContain(token);
   errors.length = 0; // the blocked attempts above were reported, as they should be
@@ -141,151 +194,180 @@ test("trust needs the person, and comparing changes nothing", async () => {
   writeFileSync(join(project, "main.tf"), readFileSync(join(project, "main.tf"), "utf8").replace("one server", "two servers") + '\nresource "terraform_data" "new" {}\n');
   const before = contents(project);
 
-  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Add" }).click();
   await answer(project, 0);
-  await page.getByRole("button", { name: "Choose a folder" }).click();
-  await page.getByRole("button", { name: "Add, read only" }).click();
+  await button(/^OpenTofu or Terraform code/).click();
+  await button("Choose a folder").click();
+  await button("Add, read only").click();
   await expect(page.getByText("small-project / default: added.")).toBeVisible();
-  await page.getByRole("button", { name: "Back to the world" }).click();
-  await page.locator("details.source summary", { hasText: "small-project" }).click();
-  const compare = page.getByRole("button", { name: "I trust this project, compare" });
+  await button("Details", true).click();
+  await panel().getByRole("button", { name: /small-project/ }).click();
+  const compare = button("I trust this project, compare");
   await compare.click();
-  await expect(page.getByRole("alert")).toContainText("not trusted");
+  await expect(dialog().getByRole("alert")).toContainText("not trusted");
   await answer(project, 1);
   await compare.click();
-  await expect(page.getByText(/^Compared with what exists,/)).toBeVisible();
-  await page.getByRole("button", { name: "List" }).click();
+  await expect(button("Compare with what exists")).toBeEnabled({ timeout: 30_000 });
+  await expect(dialog()).not.toContainText("ComparedNever");
+  await page.screenshot({ path: join(shots, "source.png") });
+  await page.keyboard.press("Escape");
+  await expect(dialog()).toHaveCount(0);
+  await button("List").click();
   for (const state of ["does not exist yet", "differs from your code", "Exists as in your code"])
     await expect(page.locator("tbody tr", { hasText: state })).toHaveCount(1);
-  await page.getByRole("button", { name: "3D" }).click();
-  await page.screenshot({ path: join(shots, "compared.png") });
+  await button("3D").click();
   expect(contents(project)).toEqual(before);
 });
 
 test("many places make one world, one level at a time", async () => {
   await mixed(data);
   await page.reload(); // it opens again where it was
-  const crumbs = page.getByLabel("Where you are");
-  for (const name of ["Cloud: AWS", "Cloud: Azure", "Site: Paris office", "Host: Rented servers"]) await expect(page.locator(".label.zone", { hasText: name })).toBeVisible();
-  await expect(block("Server room · 1")).toBeVisible();
+  for (const name of ["AWS", "Azure · francecentral", "Paris office", "Rented servers"]) await expect(spot(name)).toBeVisible();
+  await still();
   await page.screenshot({ path: join(shots, "many-places.png") });
 
-  await page.locator(".label.zone", { hasText: "Site: Paris office" }).click();
-  await page.getByRole("button", { name: "Go inside" }).click();
-  await expect(crumbs).toContainText("Everything › Paris office");
-  await expect(block("File server")).toBeVisible();
-  await expect(block("To Rented servers")).toBeVisible();
-  await expect(block("Internet")).toBeHidden();
+  await spot("Paris office").click();
+  await expect(crumbs()).toContainText("Paris office");
+  await expect(block("Firewall")).toBeVisible();
+  await expect(page.locator(".tag.exit", { hasText: "to Rented servers" })).toBeVisible();
+  await expect(block("Internet")).toHaveCount(0);
+  await still();
   await page.screenshot({ path: join(shots, "one-place.png") });
   await page.reload();
-  await expect(crumbs).toContainText("Paris office");
+  await expect(crumbs()).toContainText("Paris office");
 
   // Up again with the keyboard: first the choice, then the level.
   await block("Firewall").click();
+  await expect(panel()).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator("aside h2").first()).toHaveText("Paris office");
+  await expect(panel()).toHaveCount(0);
+  await expect(crumbs()).toContainText("Paris office");
   await page.keyboard.press("Escape");
-  await expect(crumbs).toHaveText("Everything");
+  await expect(crumbs()).toHaveText("Everything");
 
   // The search reaches every level.
-  await page.keyboard.press("/");
+  await page.keyboard.press("Control+k");
   await page.keyboard.type("back-office-db");
   await page.keyboard.press("Enter");
-  await expect(page.locator("aside h2").first()).toHaveText("back-office-db");
-  await expect(crumbs).toContainText("Azure › francecentral");
+  await expect(panel().getByRole("heading").first()).toHaveText("back-office-db");
+  await expect(crumbs()).toContainText("Azure · francecentral");
   await expect(block("back-office-db")).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Everything" }).first().click();
 
-  await page.getByLabel("Show").selectOption({ label: "Azure" });
-  await expect(page.locator(".label.zone", { hasText: "Cloud: AWS" })).toBeHidden();
-  await expect(page.locator(".label.zone", { hasText: "Cloud: Azure" })).toBeVisible();
-  await page.getByLabel("Show").selectOption({ index: 0 });
+  await button("Show", true).click();
+  await page.getByRole("menuitem", { name: "Azure" }).click();
+  await expect(page.getByText("Only Azure")).toBeVisible();
+  await expect(spot("AWS")).toHaveCount(0);
+  await expect(spot("Azure")).toBeVisible();
+  await button("Show everything").click();
+  await expect(spot("AWS")).toBeVisible();
 });
 
 test("a person adds, files and links things by hand, and a server is only asked after the system's question", async () => {
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  const hand = page.locator("form.card");
-  await hand.getByLabel("Name").fill("Lyon office");
-  await hand.getByRole("button", { name: "Add" }).click();
-  await expect(hand.getByText("Lyon office: added.")).toBeVisible();
-  const servers = page.locator("section.card", { hasText: "Servers by SSH" });
-  await expect(servers.getByRole("checkbox", { name: "lyon-server" })).not.toBeChecked();
-  await servers.getByRole("checkbox", { name: "lyon-server" }).check();
-  await servers.getByLabel("Inside").selectOption({ label: "Lyon office" });
-  await servers.getByRole("button", { name: "Add 1" }).click();
-  await expect(servers.getByText("lyon-server: added.")).toBeVisible();
-  await page.screenshot({ path: join(shots, "add.png"), fullPage: true });
-  await page.getByRole("button", { name: "Back to the world" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Add" }).click();
+  await button(/^Site /).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("Lyon office");
+  await button("Add to the map").click();
+  await expect(page.getByText("Lyon office: added.")).toBeVisible();
+  await expect(spot("Lyon office")).toBeVisible();
+  await button(/^Servers by SSH/).click();
+  await expect(page.getByRole("checkbox", { name: "lyon-server" })).not.toBeChecked();
+  await page.getByRole("checkbox", { name: "lyon-server" }).click();
+  await choose(panel(), "Where", "Lyon office");
+  await expect(crumbs()).toContainText("Lyon office"); // the world follows the choice
+  await button("Add 1").click();
+  await expect(page.getByText("lyon-server: added.")).toBeVisible();
 
-  await block("lyon-server").click();
-  const panel = page.locator("aside");
-  await expect(panel).toContainText("Infrarium has never connected to it");
+  // It opens by itself.
+  await expect(panel()).toContainText("Infrarium has never connected to it");
   await answer("", 0);
-  await panel.getByRole("button", { name: "Connect and read what it is" }).click();
-  await expect(panel.getByRole("button", { name: "Connect and read what it is" })).toBeEnabled();
-  await expect(panel).toContainText("Infrarium has never connected to it");
+  await panel().getByRole("button", { name: "Connect and read what it is" }).click();
+  await expect(panel().getByRole("button", { name: "Connect and read what it is" })).toBeEnabled();
+  await expect(panel()).toContainText("Infrarium has never connected to it");
   await answer("", 1);
-  await panel.getByRole("button", { name: "Connect and read what it is" }).click();
-  await expect(panel.getByRole("alert")).toContainText("could not be reached"); // the address goes nowhere
+  await panel().getByRole("button", { name: "Connect and read what it is" }).click();
+  await expect(panel().getByRole("alert")).toContainText("could not be reached"); // the address goes nowhere
+  await panel().getByText("Who did what").click();
+  await expect(panel()).toContainText("Added lyon-server");
+  await page.screenshot({ path: join(shots, "server.png") });
 
-  await panel.getByText("Link to something else").click();
-  await panel.getByRole("combobox", { name: "Find the other end" }).fill("company website");
-  await panel.getByRole("combobox", { name: "Find the other end" }).press("Enter");
-  await expect(panel.locator(".line")).toContainText("Connected to Company website");
-  await panel.getByText("Rename, move or remove").click();
-  await panel.getByRole("button", { name: "Remove from Infrarium" }).click();
-  await panel.getByRole("button", { name: "Remove it" }).click();
-  await expect(block("lyon-server")).toBeHidden();
+  await button("Link to something else").click();
+  await panel().getByRole("textbox", { name: "Find the other end" }).fill("company website");
+  await panel().getByRole("button", { name: /^Company website/ }).click();
+  await expect(panel().locator(".line", { hasText: "Company website" })).toContainText("Connected to · Added by hand");
+  await panel().getByText("Rename, move or remove").click();
+  await panel().getByRole("button", { name: "Remove from Infrarium" }).click();
+  await panel().getByRole("button", { name: "Remove it" }).click();
+  await expect(block("lyon-server")).toHaveCount(0);
+
+  // A thing is seen in its place while it is being named.
+  await page.getByRole("banner").getByRole("button", { name: "Add" }).click();
+  await button(/^Storage /).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("Backup box");
+  await expect(block("Backup box")).toHaveClass(/new/);
+  await still();
+  await page.screenshot({ path: join(shots, "draw.png") });
+  await page.keyboard.press("Escape");
+  await expect(block("Backup box")).toHaveCount(0);
 });
 
 test("an agent connects for real, asks, points at things, and loses its access", async () => {
-  await page.getByRole("button", { name: "Agents" }).click();
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Agents" }).click();
+  await button("Connect an agent").click();
   const programs = page.getByRole("radio");
-  await expect(programs).toHaveCount(2);
-  for (const p of await programs.all()) await expect(p).not.toBeChecked();
-  await page.getByRole("radio", { name: "I already use an AI program" }).check();
-  await expect(programs).toHaveCount(7);
-  for (const p of (await programs.all()).slice(2)) await expect(p).not.toBeChecked(); // nobody is chosen in advance
-  await page.getByRole("radio", { name: "Codex", exact: true }).check();
-  await page.getByRole("button", { name: "Give it an access" }).click();
-  const command = await page.getByRole("textbox", { name: "Command" }).inputValue();
+  await expect(programs).toHaveCount(5);
+  for (const p of await programs.all()) await expect(p).not.toBeChecked(); // nobody is chosen in advance
+  await page.getByRole("radio", { name: "Codex" }).click();
+  await button("Give it an access").click();
+  const command = (await page.getByRole("group", { name: "Command" }).textContent())!;
   expect(command).toMatch(/^codex mcp add infrarium "?--"? .*mcp agt_[0-9a-f]{16}$/);
-  await expect(page.getByText("Waiting for its first call").first()).toBeVisible();
-  await page.getByRole("button", { name: "Copy" }).click();
-  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
-  await page.screenshot({ path: join(shots, "agents.png"), fullPage: true });
+  await button("Copy").click();
+  await expect(button("Copied")).toBeVisible();
+  await page.screenshot({ path: join(shots, "connect.png") });
 
   const id = /agt_[0-9a-f]{16}/.exec(command)![0];
   const bin = join(root, "out", "bin", process.platform === "win32" ? "infrarium.exe" : "infrarium");
   const use = (tool: string, args: object) => execFileSync(bin, ["--data-dir", join(data, "engine"), "--agent", id, "call", tool, JSON.stringify(args)], { encoding: "utf8" });
   const found = use("world_search", { text: "database" });
   await expect(page.getByText("Codex made its first call.")).toBeVisible();
+  await page.keyboard.press("Escape");
   const thing = /id (prj_[^,)]+)/.exec(found)![1]!;
   use("human_request", { text: "May I read the billing code?", about: [thing] });
-  await expect(page.getByText("1 question waits for you")).toBeVisible();
+  await expect(page.getByText("1 question waits for you", { exact: true })).toBeVisible();
+  await page.screenshot({ path: join(shots, "agents.png") });
+  // It is answered in the world, beside what it is about.
+  await button(/May I read the billing code/).click();
+  await expect(page.locator(".pin.num")).toHaveText("1");
   await page.getByLabel("Your answer").fill("Not this week.");
-  await page.getByRole("button", { name: "Answer", exact: true }).click();
-  await expect(page.getByText("Answers you gave (1)")).toBeVisible();
+  await still();
+  await page.screenshot({ path: join(shots, "question.png") });
+  await button("Answer", true).click();
+  await expect(panel()).toHaveCount(0);
   expect(use("human_answers", {})).toContain("Not this week.");
 
   // It points; the person decides to look.
   use("world_show", { ids: [thing], note: "Only the app reaches it." });
-  await page.getByRole("button", { name: "World" }).click();
-  await expect(page.locator(".banner")).toContainText("Codex points at something. Only the app reaches it.");
-  await page.getByRole("button", { name: "Look", exact: true }).click();
-  await expect(page.locator(".label.block", { hasText: "1 ▸" })).toBeVisible();
-  await page.screenshot({ path: join(shots, "pointed.png") });
-  await page.locator("aside .pointed").getByRole("button", { name: "Close" }).click();
-  await expect(page.locator(".label.block", { hasText: "1 ▸" })).toHaveCount(0);
+  const now = page.getByRole("region", { name: "Right now" });
+  await expect(now).toContainText("Codex points at something.");
+  await now.getByRole("button", { name: /Codex points at something/ }).click();
+  await expect(panel()).toContainText("Only the app reaches it.");
+  await expect(page.locator(".pin.num")).toBeVisible();
+  await button("Put away").click();
+  await expect(page.locator(".pin.num")).toHaveCount(0);
+  await expect(now).not.toContainText("points at something.");
 
-  await page.getByRole("button", { name: "Agents" }).click();
-  await page.locator("details.source summary", { hasText: "Codex" }).click();
-  await page.getByRole("button", { name: "Take its access back" }).click();
-  await page.getByRole("button", { name: "Take it back" }).click();
-  await expect(page.locator("details.source")).toHaveCount(0);
+  // What it suggests waits for a yes.
+  use("item_suggest", { sort: "place", kind: "site", name: "Nice office" });
+  await now.getByRole("button", { name: /1 suggestion to confirm/ }).click();
+  await panel().getByRole("button", { name: /Nice office/ }).click();
+  await button("No, remove it").click();
+  await expect(now).not.toContainText("suggestion to confirm");
+
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Agents" }).click();
+  await page.getByRole("main").getByRole("button", { name: /Codex/ }).click();
+  await button("Take its access back").click();
+  await button("Take it back").click();
+  await expect(page.getByText("No agent yet")).toBeVisible();
   expect(() => execFileSync(bin, ["--data-dir", join(data, "engine"), "--agent", id, "call", "world_overview"], { stdio: "pipe" })).toThrow(/no access/);
-  await page.getByRole("button", { name: "World" }).click();
-  await page.getByRole("button", { name: "Everything", exact: true }).click();
 });
 
 test("a built-in agent answers beside the world, with an AI and a key of one's own", async () => {
@@ -293,48 +375,53 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   const found = execFileSync(bin, ["--data-dir", join(data, "engine"), "call", "world_search", '{"text":"database"}'], { encoding: "utf8" });
   const database = /id (prj_[^,)]+)/.exec(found)![1]!;
   const ai = await standIn(KEY, () => `Your data is in the **database** [[${database}]]. This one is made up [[thg_0]].`);
-  await page.getByRole("button", { name: "Agents" }).click();
-  await page.getByRole("radio", { name: "I have an AI key" }).check();
-  const choices = page.locator("input[name=ai]");
+  await button("Connect an agent").click();
+  await button("I have an AI key").click();
+  const choices = page.getByRole("radio");
   await expect(choices).toHaveCount(5);
   for (const c of await choices.all()) await expect(c).not.toBeChecked();
-  await page.getByRole("radio", { name: "DeepSeek" }).check();
+  await page.getByRole("radio", { name: "DeepSeek" }).click();
   await expect(page.getByRole("textbox", { name: "Model" })).toHaveValue(""); // no model is chosen either
-  await page.screenshot({ path: join(shots, "own-ai.png"), fullPage: true });
-  await page.getByRole("radio", { name: "Other, or on this computer" }).check();
+  await page.screenshot({ path: join(shots, "own-ai.png") });
+  await page.getByRole("radio", { name: "Other, or on this computer" }).click();
   await page.getByRole("textbox", { name: "Address" }).fill(ai.address);
-  await page.getByRole("combobox", { name: "Format" }).selectOption("chat");
+  await choose(dialog(), "Format", "Chat Completions");
   await page.getByLabel("Key", { exact: true }).fill(KEY);
   // The system asks before anything leaves, and no means no.
   await answer(folder, 0);
-  await page.getByRole("button", { name: "Show the models" }).click();
-  await expect(page.getByRole("button", { name: "Show the models" })).toBeEnabled();
+  await button("Show the models").click();
+  await expect(button("Show the models")).toBeEnabled();
   expect(ai.seen).toEqual([]);
   await answer(folder, 1);
-  await page.getByRole("button", { name: "Show the models" }).click();
-  await page.getByRole("combobox", { name: "Model" }).selectOption("small-1");
-  await page.getByLabel("Where the key is").selectOption("env");
+  await button("Show the models").click();
+  await choose(dialog(), "Model", "small-1");
+  await choose(dialog(), "Where the key is", "In an environment variable");
   await page.getByLabel("Name of the variable").fill("TEST_AI_KEY");
   await page.getByRole("textbox", { name: "Model" }).fill("small-1");
   await page.getByLabel("Monthly limit").fill("4000");
   await page.getByLabel("Its name").fill("Helper");
-  await page.getByRole("button", { name: "Add this agent" }).click();
+  await button("Add this agent").click();
   await expect(page.getByText("Helper is ready.")).toBeVisible();
+  await page.keyboard.press("Escape");
 
-  await page.getByRole("button", { name: "World" }).click();
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "World" }).click();
+  await crumbs().getByRole("button", { name: "Everything" }).click();
+  await button("Ask", true).click();
   const talk = page.getByRole("region", { name: "Ask Helper" });
   const ask = async (q: string) => {
     await talk.getByRole("textbox").fill(q);
-    await talk.getByRole("button", { name: "Ask" }).click();
+    await talk.getByRole("button", { name: "Send" }).click();
   };
   await ask("Where is my data?");
   await expect(talk.getByRole("log")).toContainText("Your data is in the database1. This one is made up (not in your world).");
   await expect(talk).toContainText("2,400 of 4,000 tokens used this month.");
-  await expect(page.locator(".label.block", { hasText: "1 ▸" })).toBeVisible(); // the place that holds it, from up here
-  await talk.getByRole("button", { name: /^1: / }).click();
-  await expect(page.locator(".about")).toContainText("db.t4g.small");
-  await expect(page.locator(".label.block", { hasText: "1 ▸ Database" })).toBeVisible();
+  await expect(page.locator(".pin.num")).toHaveText("1"); // on the place that holds it, from up here
+  await still();
   await page.screenshot({ path: join(shots, "asked.png") });
+  await talk.getByRole("button", { name: /^1: / }).click();
+  await expect(panel()).toContainText("db.t4g.small");
+  await expect(page.locator(".pin.num")).toHaveText("1");
+  await panel().getByRole("button", { name: "Back" }).click();
   await ask("And the backups?");
   await expect(talk).toContainText("4,800 of 4,000");
   await talk.getByRole("button", { name: "New conversation" }).click();
@@ -342,18 +429,17 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   await ask("More?");
   await expect(talk).toContainText("This agent used all it may use this month.");
   ai.close();
-  expect(ai.seen.join()).toContain("has selected");
+  expect(ai.seen.join()).toContain("the place shop-production");
   // The key is only where the person put it.
   expect(JSON.stringify(contents(join(data, "engine"))) + (await page.content()) + ai.seen.join()).not.toContain(KEY);
 
-  await page.getByRole("button", { name: "Agents" }).click();
-  await page.locator("details.source summary", { hasText: "Helper" }).click();
-  await page.getByRole("button", { name: "Take its access back" }).click();
-  await page.getByRole("button", { name: "Take it back" }).click();
-  await expect(page.locator("details.source")).toHaveCount(0);
-  await page.getByRole("button", { name: "World" }).click();
-  await expect(talk).toHaveCount(0);
-  await page.getByRole("button", { name: "Everything", exact: true }).click();
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Agents" }).click();
+  await page.getByRole("main").getByRole("button", { name: /Helper/ }).click();
+  await button("Take its access back").click();
+  await button("Take it back").click();
+  await expect(page.getByText("No agent yet")).toBeVisible();
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "World" }).click();
+  await crumbs().getByRole("button", { name: "Everything" }).click();
 });
 
 test("a folder of many projects is explained, and several are added at once", async () => {
@@ -364,58 +450,68 @@ test("a folder of many projects is explained, and several are added at once", as
   }
   const before = contents(many);
   await answer(many, 0);
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("button", { name: "Choose a folder" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Add" }).click();
+  await button(/^OpenTofu or Terraform code/).click();
+  await button("Choose a folder").click();
   await expect(page.getByText("This folder holds 4 separate projects or environments")).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: /^broken/ })).toBeDisabled();
-  await page.getByRole("button", { name: "Choose them all" }).click();
+  await expect(page.getByRole("checkbox", { name: "broken" })).toBeDisabled();
+  await button("Choose them all").click();
   await expect(page.getByText(/^Where it says 0 resources/)).toBeVisible();
   await page.screenshot({ path: join(shots, "many-projects.png") });
-  await page.getByRole("checkbox", { name: /^empty/ }).uncheck();
-  await page.getByRole("button", { name: "Add 2, read only" }).click();
+  await page.getByRole("checkbox", { name: "empty" }).click();
+  await button("Add 2, read only").click();
   await expect(page.getByText("2 projects: added.")).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: /^one\/web/ })).toBeDisabled();
-  await page.getByRole("button", { name: "Back to the world" }).click();
-  await expect(page.locator("details.source summary", { hasText: "guides / two/web" })).toBeVisible();
   // What only helps the code never takes the name of its provider.
-  await expect(page.locator(".label.zone", { hasText: /null/i })).toHaveCount(0);
+  await expect(page.locator(".tag.place", { hasText: /null/i })).toHaveCount(0);
   expect(contents(many)).toEqual(before);
-  await page.getByRole("button", { name: "Settings" }).click();
-  for (const name of ["guides / one/web", "guides / two/web"]) await expect(page.getByRole("button", { name: `Show ${name}` })).toBeVisible();
-  await page.getByRole("button", { name: "World", exact: true }).click();
+  await button("Settings").click();
+  for (const name of ["guides / one/web", "guides / two/web"]) await expect(page.getByRole("main").getByRole("button", { name })).toBeVisible();
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "World" }).click();
 });
 
 test("a broken file is explained before it is added", async () => {
   const broken = mkdtempSync(join(tmpdir(), "infrarium-broken-"));
   writeFileSync(join(broken, "main.tf"), 'resource "a" "b" {\n');
   await answer(broken, 0);
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("button", { name: "Choose a folder" }).click();
-  await expect(page.getByRole("alert")).toContainText("main.tf");
-  await expect(page.getByRole("button", { name: "Add, read only" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Back to the world" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Add" }).click();
+  await button(/^OpenTofu or Terraform code/).click();
+  await button("Choose a folder").click();
+  await expect(panel().getByRole("alert")).toContainText("main.tf");
+  await expect(button("Add, read only")).toHaveCount(0);
+  await page.keyboard.press("Escape");
 });
 
 test("the view can always be found again", async () => {
-  const at = async () => (await block("Server room · 1").boundingBox())!;
+  const at = async () => (await spot("Paris office").boundingBox())!;
+  await button("See it all").click();
+  await still();
   const before = await at();
-  await page.getByRole("button", { name: "Closer" }).click();
-  await page.getByRole("button", { name: "Closer" }).click();
-  await page.getByRole("button", { name: "See it all" }).click();
+  await button("Turn left").click();
+  await still();
+  expect(Math.round((await at()).x)).not.toBe(Math.round(before.x));
+  await button("See it all").click();
   await expect.poll(async () => Math.round((await at()).x)).toBe(Math.round(before.x));
 });
 
-test("settings change the language, and a source can be forgotten without touching it", async () => {
-  await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByLabel("Language").selectOption("fr");
+test("settings change the language and the theme, and a source can be forgotten without touching it", async () => {
+  await button("Settings").click();
+  await button("Français").click();
   await expect(page.getByRole("heading", { name: "Réglages" })).toBeVisible();
-  await page.getByRole("button", { name: "Voir small-project / default" }).click();
-  await page.getByRole("button", { name: "Retirer d’Infrarium" }).click();
-  await page.getByRole("button", { name: "Retirer", exact: true }).click();
-  await expect(page.locator("details.source", { hasText: "small-project" })).toHaveCount(0);
-  await expect(page.locator(".label.zone", { hasText: "Site : Paris office" })).toBeVisible();
-  await page.getByRole("button", { name: "Réglages" }).click();
-  await page.getByLabel("Langue").selectOption("en");
+  await button("Sombre").click();
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("dark");
+  await page.screenshot({ path: join(shots, "settings.png") });
+  await page.getByRole("main").getByRole("button", { name: /small-project/ }).click();
+  await button("Retirer d’Infrarium").click();
+  await button("Retirer", true).click();
+  await expect(page.getByRole("main").getByRole("button", { name: /small-project/ })).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Monde" }).click();
+  await expect(spot("Paris office")).toBeVisible();
+  await expect(spot("Seulement dans le code")).toBeVisible();
+  await still();
+  await page.screenshot({ path: join(shots, "dark.png") });
+  await button("Réglages").click();
+  await button("Comme le système").click();
+  await button("English").click();
 });
 
 test("nothing went wrong on the way", () => expect(errors).toEqual([]));

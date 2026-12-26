@@ -29,3 +29,13 @@
 .over > .sim { padding: 5px 14px 5px 5px; }
 @media (max-width: 820px) { .over[data-tray] { left: 0; } .activity { display: none; } }
 @media (max-width: 820px) { .side > * { flex: none; } .page { padding-top: 22px; } .page > .row > .grow { flex-basis: 100%; } .page .facts { min-width: 0; } }
+.page > .problem { margin: 0; } .main > .problem { border-radius: 0; }
+.numbered { display: flex; flex-direction: column; gap: 2px; }
+.said .code, .quote { white-space: pre-wrap; overflow-wrap: anywhere; } .quote { padding-left: 12px; border-left: 2px solid var(--line-strong); color: var(--ink-2); }
+.talk { display: flex; flex-direction: column; gap: 14px; } .talk .answer { white-space: pre-wrap; overflow-wrap: anywhere; } .talk .ref { display: inline-grid; width: 19px; height: 19px; margin: 0 2px; padding: 0; border: 0; font-size: 11px; vertical-align: 1px; cursor: pointer; }
+.nothing { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; } .nothing > * { pointer-events: auto; background: var(--raised); border-radius: 14px; box-shadow: var(--shadow-2); }
+.listing .more { padding: 14px 12px; }
+.welcome { flex: 1; display: grid; justify-items: center; align-items: start; overflow: auto; height: 100%; padding: max(32px, 7vh) 20px 40px; background: var(--bg); } .welcome > main { width: min(600px, 100%); display: flex; flex-direction: column; gap: 24px; }
+.welcome .brand { padding: 0; } .welcome .card .panel { height: auto; background: none; } .welcome .card { padding: 4px 0; } .welcome .h-page { font-size: 30px; }
+.points { display: flex; flex-direction: column; gap: 10px; } .points li { display: flex; gap: 10px; } .points svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--ok); }
+.still { cursor: default; } .still:hover { background: none; }

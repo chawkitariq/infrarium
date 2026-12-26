@@ -1,64 +1,69 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Add } from "./Add";
-import { Agents, Connect } from "./Agents";
-import { call, type Schemas } from "./client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Add, type Way } from "./Add";
+import { Connect } from "./Agents";
 import { useTalks } from "./Ask";
-import { Tree, type World } from "./nest";
-import { Settings } from "./Settings";
+import { Atlas } from "./atlas";
+import { call, type Schemas } from "./client";
+import { Everything, Problem, type Shared } from "./common";
+import type { World } from "./nest";
+import type { Mode } from "./Settings";
+import { Shell, START_SEEN, type Seen } from "./Shell";
 import { speak, T, type Lang } from "./text";
 import { Welcome, type Step } from "./Welcome";
-import { WorldPage, type Seen } from "./WorldPage";
 
-const Example = lazy(() => import("./Example"));
-
-export type Page = "world" | "agents" | "settings" | "add";
 /** start is the step of the first launch that comes next, until it is over. closed is the last thing pointed at that was put away. */
-interface Kept { page: Page; lang: Lang; seen: Seen; start?: Step; closed?: string }
+interface Kept { lang: Lang; mode: Mode; seen: Seen; start?: Step; closed?: string }
 
 const KEY = "infrarium.view";
-const START: Kept = { page: "world", lang: navigator.language.startsWith("fr") ? "fr" : "en", seen: { level: "", view: "3d", access: false, filter: {} }, start: "welcome" };
+const START: Kept = { lang: navigator.language.startsWith("fr") ? "fr" : "en", mode: "auto", seen: START_SEEN, start: "welcome" };
+const one = <X extends string>(x: unknown, of: readonly X[], or: X) => (of.includes(x as X) ? (x as X) : or);
 
 /** The app opens as it was left. */
 function kept(): Kept {
   try {
-    const k = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Kept>;
-    return { page: k.page === "settings" || k.page === "agents" ? k.page : "world", lang: k.lang === "fr" || k.lang === "en" ? k.lang : START.lang, seen: { ...START.seen, ...k.seen }, start: "seen" in k ? k.start : START.start, closed: k.closed };
+    const k = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Kept>, s = (k.seen ?? {}) as Partial<Seen>;
+    return {
+      lang: one(k.lang, ["fr", "en"], START.lang), mode: one(k.mode, ["auto", "light", "dark"], "auto"), start: "seen" in k ? k.start : START.start, closed: k.closed,
+      seen: { page: one(s.page, ["world", "agents", "settings"], "world"), level: s.level ?? "", view: one(s.view, ["3d", "2d", "list"], "3d"), lens: one(s.lens, ["simple", "access", "state"], "simple"), filter: s.filter ?? {}, agent: s.agent, tray: s.tray ?? true },
+    };
   } catch {
     return START;
   }
 }
 
-const ICON = {
-  world: <><rect x="3" y="4" width="18" height="16" rx="2" /><rect x="6.5" y="8" width="4.5" height="4.5" /><rect x="13" y="11.5" width="4.5" height="4.5" /></>,
-  agents: <><rect x="4" y="8" width="16" height="11" rx="3" /><path d="M12 8V4.5M9 13v1.5M15 13v1.5" /><circle cx="12" cy="3.6" r="1" /></>,
-  settings: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
-};
+/** The theme in use, following the system when asked to. */
+function useTheme(mode: Mode) {
+  const dark = useMemo(() => matchMedia("(prefers-color-scheme: dark)"), []), [system, setSystem] = useState(dark.matches);
+  useEffect(() => {
+    const f = () => setSystem(dark.matches);
+    dark.addEventListener("change", f);
+    return () => dark.removeEventListener("change", f);
+  }, [dark]);
+  // Set before the world reads its colors.
+  if (mode === "auto") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = mode;
+  return mode === "auto" ? (system ? "dark" : "light") : mode;
+}
 
 export function App() {
-  const [state, setState] = useState(kept);
-  const [status, setStatus] = useState<Schemas["Status"]>();
-  const [world, setWorld] = useState<World>();
-  const [agents, setAgents] = useState<Schemas["Agent"][]>([]);
-  const [requests, setRequests] = useState<Schemas["Request"][]>([]);
-  const [shown, setShown] = useState<Schemas["Shown"]>();
-  const [problem, setProblem] = useState<string>();
-  const { talks, ask, reset } = useTalks();
-  const [example, setExample] = useState(false);
-  const tree = useMemo(() => world && new Tree(world), [world]);
-  const { page, lang, seen, start, closed } = state;
+  const [state, setState] = useState(kept), [status, setStatus] = useState<Schemas["Status"]>(), [world, setWorld] = useState<World>();
+  const [agents, setAgents] = useState<Schemas["Agent"][]>([]), [requests, setRequests] = useState<Schemas["Request"][]>([]), [shown, setShown] = useState<Schemas["Shown"]>(), [events, setEvents] = useState<Schemas["Event"][]>([]);
+  const [problem, setProblem] = useState<string>(), { talks, ask, reset } = useTalks(), [example, setExample] = useState<World>();
+  const [way, setWay] = useState<Way>(), [place, setPlace] = useState("");
+  const { lang, mode, seen, start, closed } = state;
   speak(lang);
-
+  const theme = useTheme(mode);
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(state)), [state]);
-  const go = useCallback((p: Page) => setState((s) => ({ ...s, page: p })), []);
-  const see = useCallback((change: Partial<Seen>) => setState((s) => ({ ...s, page: "world", seen: { ...s.seen, ...change } })), []);
 
   const load = useCallback(async () => {
     try {
-      const [w, a, r, s] = await Promise.all([call<World>("GET", "/world"), call<Schemas["Agent"][]>("GET", "/agents"), call<Schemas["Request"][]>("GET", "/requests"), call<Schemas["Shown"]>("GET", "/shown")]);
-      setWorld(w);
+      const [w, a, r, s, e] = await Promise.all([call<World>("GET", "/world"), call<Schemas["Agent"][]>("GET", "/agents"), call<Schemas["Request"][]>("GET", "/requests"), call<Schemas["Shown"]>("GET", "/shown"), call<Schemas["Event"][]>("GET", "/activity?limit=50")]);
+      // What did not change keeps its identity, so that the world is not laid out again.
+      setWorld((old) => (old && JSON.stringify(old) === JSON.stringify(w) ? old : w));
       setAgents(a);
       setRequests(r);
       setShown((old) => (old?.at === s.at ? old : s));
+      setEvents(e);
       setProblem(undefined);
     } catch (e) {
       setProblem((e as Error).message);
@@ -79,58 +84,37 @@ export function App() {
     };
   }, [load]);
 
-  const waiting = requests.filter((r) => !r.answeredAt).length;
-  const item = (p: "world" | "agents" | "settings") => (
-    <button aria-current={page === p || (page === "add" && p === "world") ? "page" : undefined} onClick={() => go(p)} title={T[p]}>
-      <svg viewBox="0 0 24 24" aria-hidden>{ICON[p]}</svg><span>{T[p]}</span>{p === "agents" && waiting > 0 && <b className="count" title={T.waiting(waiting)}>{waiting}</b>}
-    </button>
-  );
-  const adding = tree && <Add tree={tree} reload={async () => {
-    await load();
-    // What was just added is seen on the way back.
-    setState((s) => ({ ...s, seen: { ...s.seen, level: "", selected: undefined, filter: {} } }));
-  }} />;
-  const empty = world && !world.places.length && !world.things.length && !world.sources.length;
-  const step = (s?: Step) => setState((x) => ({ ...x, page: "world", start: s }));
-  if (example) return <Suspense><Example onLeave={() => { setExample(false); step("infrastructure"); }} /></Suspense>;
-  if (!world || !tree) return problem ? <p role="alert" className="alert">{problem}</p> : null;
+  // The names in it depend on the language.
+  const atlas = useMemo(() => world && new Atlas(world), [world, lang]), sample = useMemo(() => example && new Atlas(example), [example, lang]);
+  const step = (s?: Step) => { setWay(undefined); setState((x) => ({ ...x, seen: { ...x.seen, page: "world" }, start: s })); };
+  if (example && sample) {
+    const nothing = () => Promise.resolve(false);
+    return <Everything value={{ world: example, atlas: sample, tree: sample.tree, theme, status, agents: [], requests: [], talks: {}, example: true, reload: () => Promise.resolve(), onAsk: nothing, onReset: () => undefined }}>
+      <Example onLeave={() => { setExample(undefined); step("infrastructure"); }} /></Everything>;
+  }
+  if (!world || !atlas) return problem ? <Problem>{problem}</Problem> : null;
+  const shared: Shared = { world, atlas, tree: atlas.tree, theme, status, agents, requests, talks, example: false, reload: load, onAsk: ask, onReset: reset };
+  const empty = !world.places.length && !world.things.some((t) => t.id !== "internet") && !world.sources.length;
   // Someone who already has a world does not start again, unless they ask to.
   if (start && (start !== "welcome" || empty)) return (
-    <div className="page">
-      <Welcome step={start} onStep={step} onExample={() => setExample(true)} onDone={() => step(undefined)}>
-        {{
-          infrastructure: { title: T.whereIs, text: T.whereText, body: adding, done: !empty },
-          agent: { title: T.whichAgent, text: T.agentsText, body: <Connect tree={tree} agents={agents} reload={load} />, done: agents.some((a) => a.seenAt ?? a.ai) },
-        }}
-      </Welcome>
-    </div>
+    <Everything value={shared}>
+      <Welcome step={start} onStep={step} onExample={() => void import("./example.json").then((x) => setExample(x.default as unknown as World))} onDone={() => step(undefined)}>{{
+        infrastructure: { title: T.whereIs, text: T.whereText, done: !empty, body: <div className="card"><Add way={way} onWay={setWay} place={place} onPlace={setPlace} onAdded={() => setWay(undefined)} /></div> },
+        agent: { title: T.whichAgent, text: T.connectText, done: agents.some((a) => a.seenAt ?? a.ai), body: <Connect /> },
+      }}</Welcome>
+    </Everything>
   );
   return (
-    <div className="app">
-      <nav aria-label={T.menu}>
-        <strong>Infrarium</strong>
-        {item("world")}
-        {item("agents")}
-        <span className="space" />
-        <span className="pill">{T.readOnly}</span>
-        {agents.length > 0 && status && !status.protected && <span className="pill" title={T.simpleText}>{T.simple}</span>}
-        {item("settings")}
-      </nav>
-      <div className="page">
-        {problem && <p role="alert" className="alert">{problem}</p>}
-        {page === "agents" && <Agents tree={tree} agents={agents} requests={requests} simple={!status?.protected} reload={load}
-          onSee={(x) => see({ level: tree.home(x), selected: x, filter: {} })} />}
-        {page === "settings" && <Settings world={world} status={status} lang={lang} onLang={(l) => setState((s) => ({ ...s, lang: l }))} onAgain={() => step("infrastructure")} onSee={see} />}
-        {page === "add" && (
-          <main className="sheet">
-            <button className="link" onClick={() => go("world")}>‹ {T.back}</button>
-            <h1>{T.addTitle}</h1>
-            {adding}
-          </main>
-        )}
-        {page === "world" && <WorldPage world={world} seen={seen} see={see} status={status} reload={load} onAdd={() => go("add")} agents={agents} talks={talks} onAsk={ask} onReset={reset}
-          pointed={shown?.at && shown.at !== closed ? shown : undefined} onClose={() => setState((s) => ({ ...s, closed: shown?.at }))} />}
-      </div>
-    </div>
+    <Everything value={shared}>
+      <Shell seen={seen} see={(change) => setState((s) => ({ ...s, seen: { ...s.seen, ...change } }))} problem={problem} events={events} empty={empty}
+        shown={shown?.at && shown.at !== closed ? shown : undefined} onPutAway={() => setState((s) => ({ ...s, closed: shown?.at }))}
+        settings={{ lang, onLang: (l) => setState((s) => ({ ...s, lang: l })), mode, onMode: (m) => setState((s) => ({ ...s, mode: m })), onAgain: () => step("infrastructure") }} />
+    </Everything>
   );
+}
+
+/** The made-up company, read from the fixtures by the same engine. It never reaches the real one. */
+function Example({ onLeave }: { onLeave(): void }) {
+  const [seen, setSeen] = useState(START_SEEN);
+  return <Shell seen={seen} see={(change) => setSeen((s) => ({ ...s, ...change }))} onLeave={onLeave} />;
 }

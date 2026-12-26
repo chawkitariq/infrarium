@@ -1,126 +1,103 @@
-// Early performance test, described in docs/PERFORMANCE-TEST.md.
+// Early performance test, described in docs/PERFORMANCE-TEST.md. It draws the same world as the app.
 import "@fontsource-variable/inter/wght.css";
-import "../src/style.css";
-import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import "../src/ds/tokens.css";
+import "../src/ds/ds.css";
+import { Network } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import * as THREE from "three";
-import { arrange } from "../src/layout";
-import { World } from "../src/World";
-import { nest } from "../src/nest";
-import { generated, generatedWorld } from "./generate";
+import { Providers } from "../src/ds";
+import { World, type Eye } from "../src/ds/world/World";
+import { generated } from "./generate";
 
 interface PerfBridge { perfMemory(): Promise<number>; perfReport(r: object): Promise<string> }
 const bridge = window.infrarium as unknown as PerfBridge;
 const short = new URLSearchParams(location.search).has("short");
-const SECONDS = short ? 4 : 30, IDLE = short ? 1 : 5;
+const SECONDS = short ? 4 : 30, IDLE = short ? 1 : 5, SETTLE = 1.5;
+const SIZES = [300, 3000, 10000];
 
-const RUNS = [
-  { name: "S", size: 300, mode: "instanced" }, { name: "M", size: 3000, mode: "instanced" },
-  { name: "L", size: 10000, mode: "instanced" }, { name: "M", size: 3000, mode: "instanced, many places" }, { name: "M", size: 3000, mode: "one mesh per block" },
-] as const;
-
+// Counts what is really sent to the graphics card, without changing the world.
+let calls = 0;
+for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"] as const) {
+  const real = WebGL2RenderingContext.prototype[name] as (...a: unknown[]) => void;
+  (WebGL2RenderingContext.prototype as unknown as Record<string, unknown>)[name] = function (this: WebGL2RenderingContext, ...a: unknown[]) {
+    calls++;
+    real.apply(this, a);
+  };
+}
 const at = (list: number[], q: number) => +(list[Math.min(list.length - 1, Math.floor(list.length * q))] ?? 0).toFixed(1);
+const wait = (s: number) => new Promise((done) => setTimeout(done, s * 1000));
 
-/** The naive way, for comparison: one mesh for each block. */
-function Meshes({ blocks }: { blocks: ReturnType<typeof arrange>["blocks"] }) {
-  const [box, look] = useMemo(() => [new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: "#d9dde2" })], []);
-  return blocks.map((b) => <mesh key={b.thing.id} geometry={box} material={look} position={[b.x + b.w / 2, 0.3 + b.h / 2, b.z + b.d / 2]} scale={[b.w, b.h, b.d]} />);
-}
+interface Result { things: number; links: number; firstImageMs: number; frames: number; medianMs: number; p95Ms: number; longestMs: number; drawCalls: number; clickToSelectionMs: number; idleFramesPerSecond: number; memoryMB: number }
 
-function Probe({ started, select, done }: { started: number; select(id: string): void; done(r: object): void }) {
-  const { gl, camera, controls, invalidate } = useThree();
-  const state = useMemo(() => ({ frames: [] as number[], first: 0, begin: 0, last: 0, phase: "wait", drawn: 0, calls: 0, zoom: 1, clicked: 0, click: 0 }), []);
-  useEffect(() => invalidate(), [invalidate]);
-  useFrame(() => {
-    const now = performance.now(), s = state, cam = camera as THREE.OrthographicCamera;
-    const c = controls as unknown as { target: THREE.Vector3; update(): void } | null;
-    if (s.phase === "idle") return void s.drawn++;
-    if (!c) return invalidate();
-    if (s.phase === "wait") {
-      // Two frames later, the first image is on the screen.
-      if (!s.first) s.first = now;
-      else {
-        s.first = now - started;
-        s.phase = "move";
-        s.begin = s.last = now;
-        s.zoom = cam.zoom;
+function Run({ size, done }: { size: number; done(r: Result): void }) {
+  const started = useRef(performance.now()), scene = useMemo(() => generated(size), [size]);
+  const [level, setLevel] = useState(""), [selected, setSelected] = useState<string>(), eye = useRef<Eye>(null);
+  const label = useCallback(() => ({ icon: Network, text: "30" }), []);
+  useEffect(() => {
+    let watching = true;
+    const frames: { at: number; calls: number }[] = [];
+    const look = (now: number) => {
+      if (calls) frames.push({ at: now, calls });
+      calls = 0;
+      if (watching) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+    void (async () => {
+      while (!frames.length) await wait(0.02);
+      const firstImageMs = Math.round(frames[0]!.at - started.current);
+      await wait(SETTLE);
+      // Into a network and back out, turning all the time.
+      const from = performance.now(), path = ["c0", "r0", "n0", "r0", "c0", ""];
+      let step = -1, clicked = 0, click = 0;
+      while (performance.now() - from < SECONDS * 1000) {
+        const next = Math.floor(((performance.now() - from) / 1000 / SECONDS) * path.length);
+        if (next !== step) { step = next; setLevel(path[Math.min(next, path.length - 1)]!); await wait(0.05); } else eye.current?.turn(0.12);
+        if (step === 3 && !clicked) {
+          clicked = performance.now();
+          setSelected("b0");
+          await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)));
+          click = performance.now() - clicked;
+        }
+        await wait(0.12);
       }
-      return invalidate();
-    }
-    s.frames.push(now - s.last);
-    s.last = now;
-    s.calls = Math.max(s.calls, gl.info.render.calls);
-    const t = (now - s.begin) / 1000 / SECONDS;
-    if (s.clicked && !s.click) s.click = now - s.clicked;
-    if (t > 0.5 && !s.clicked) {
-      s.clicked = now;
-      select("b7");
-    }
-    if (t >= 1) {
-      s.phase = "idle";
-      s.drawn = 0;
-      setTimeout(async () => {
-        const f = [...s.frames].sort((a, b) => a - b);
-        done({ firstImageMs: Math.round(s.first), frames: f.length, medianMs: at(f, 0.5), p95Ms: at(f, 0.95), longestMs: at(f, 1), drawCalls: s.calls,
-          triangles: gl.info.render.triangles, clickToSelectionMs: Math.round(s.click), idleFramesPerSecond: s.drawn / IDLE, memoryMB: Math.round(await bridge.perfMemory()) });
-      }, IDLE * 1000);
-      return;
-    }
-    // Overview, dive, turn, then back out.
-    cam.zoom = s.zoom * (1 + 9 * Math.sin(Math.PI * t) ** 2);
-    const turn = t * Math.PI * 4;
-    cam.position.set(c.target.x + Math.sin(turn) * 1500, 1200, c.target.z + Math.cos(turn) * 1500);
-    cam.updateProjectionMatrix();
-    c.update();
-    invalidate();
-  }, -1);
-  useLayoutEffect(() => {
-    gl.info.autoReset = true;
-  }, [gl]);
-  return null;
+      const until = performance.now(), moving = frames.filter((f) => f.at > from && f.at <= until);
+      // Frames that follow each other. A pause between two movements is not a slow frame.
+      const times = moving.slice(1).map((f, i) => f.at - moving[i]!.at).sort((a, b) => a - b), drawCalls = Math.max(...moving.map((f) => f.calls));
+      await wait(SETTLE);
+      const rest = frames.length;
+      await wait(IDLE);
+      const idle = frames.length - rest;
+      watching = false;
+      done({ things: size, links: scene.links.length, firstImageMs, frames: moving.length, medianMs: at(times, 0.5), p95Ms: at(times, 0.95), longestMs: at(times, 1), drawCalls, clickToSelectionMs: Math.round(click), idleFramesPerSecond: idle / IDLE, memoryMB: Math.round(await bridge.perfMemory()) });
+    })();
+    return () => void (watching = false);
+  }, []); // eslint-disable-line
+  return <World {...scene} level={level} onLevel={setLevel} selected={selected} onSelect={setSelected} theme="light" eye={eye} placeLabel={label} />;
 }
 
-function Run({ run, done }: { run: (typeof RUNS)[number]; done(r: Result): void }) {
-  const [started] = useState(() => performance.now());
-  const [selected, setSelected] = useState<string>();
-  const layout = useMemo(() => (run.mode === "instanced, many places" ? nest(generatedWorld(run.size)) : arrange(generated(run.size))), [run]);
-  const naive = run.mode === "one mesh per block";
-  const shown = useMemo(() => (naive ? { ...layout, blocks: [] } : layout), [layout, naive]);
-  return (
-    <World layout={shown} view="3d" access={false} selected={selected} onSelect={setSelected} flow>
-      {naive && <Meshes blocks={layout.blocks} />}
-      <Probe started={started} select={setSelected} done={(r) => done({ blocks: run.size, links: layout.paths.length, mode: run.mode, ...(r as Omit<Result, "blocks" | "links" | "mode">) })} />
-    </World>
-  );
-}
-
-interface Result { links: number; blocks: number; mode: string; p95Ms: number; longestMs: number; drawCalls: number }
 const all: Result[] = [];
 function Perf() {
-  const [n, setN] = useState(0);
-  const [file, setFile] = useState<string>();
+  const [n, setN] = useState(0), [file, setFile] = useState<string>();
   const gl = useMemo(() => {
-    const g = document.createElement("canvas").getContext("webgl2");
-    const x = g?.getExtension("WEBGL_debug_renderer_info");
+    const g = document.createElement("canvas").getContext("webgl2"), x = g?.getExtension("WEBGL_debug_renderer_info");
     return g && x ? String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)) : "unknown";
   }, []);
-  const run = RUNS[n];
-  if (!run)
-    return <main className="start"><h1>Finished</h1>
-      <table><thead><tr><th>Blocks</th><th>Way of drawing</th><th>95% of frames within</th><th>Longest frame</th><th>Draw calls</th></tr></thead>
-        <tbody>{all.map((r, i) => <tr key={i}><td>{r.blocks}</td><td>{r.mode}</td><td>{r.p95Ms} ms</td><td>{r.longestMs} ms</td><td>{r.drawCalls}</td></tr>)}</tbody></table>
-      <p>The goal for 3000 blocks, instanced: 33 ms or less, and no frame over 200 ms. Graphics: {gl}.</p><p>{file ? `The report was saved as ${file}` : "Saving…"}</p></main>;
+  const size = SIZES[n];
+  if (!size) return (
+    <main style={{ padding: 40 }} className="stack loose"><h1 className="h-page">Finished</h1>
+      <table className="table"><thead><tr><th>Elements</th><th>95% of frames within</th><th>Longest frame</th><th>Draw calls</th></tr></thead>
+        <tbody>{all.map((r) => <tr key={r.things}><td>{r.things}</td><td>{r.p95Ms} ms</td><td>{r.longestMs} ms</td><td>{r.drawCalls}</td></tr>)}</tbody></table>
+      <p>The goal for 3000 elements: 33 ms or less, and no frame over 200 ms. Graphics: {gl}.</p><p>{file ? `The report was saved as ${file}` : "Saving…"}</p></main>
+  );
   return (
-    <>
-      <header><strong>Performance test {n + 1} of {RUNS.length}</strong><span>{run.size} blocks, {run.mode}. Please leave this window in front.</span></header>
-      <Run key={n} run={run} done={(r) => {
+    <div style={{ position: "relative", height: "100vh" }}>
+      <Run key={n} size={size} done={(r) => {
         all.push(r);
-        if (n + 1 === RUNS.length)
-          void bridge.perfReport({ renderer: gl, window: [innerWidth, innerHeight], pixelRatio: devicePixelRatio, secondsPerRun: SECONDS, runs: all }).then(setFile);
+        if (n + 1 === SIZES.length) void bridge.perfReport({ renderer: gl, window: [innerWidth, innerHeight], pixelRatio: devicePixelRatio, secondsPerRun: SECONDS, runs: all }).then(setFile);
         setN(n + 1);
       }} />
-    </>
+      <p className="banner" style={{ position: "absolute", left: 14, top: 14 }}>Performance test {n + 1} of {SIZES.length}: {size} elements. Please leave this window in front.</p>
+    </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<Perf />);
+createRoot(document.getElementById("root")!).render(<Providers><Perf /></Providers>);

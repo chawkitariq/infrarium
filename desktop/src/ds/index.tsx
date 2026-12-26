@@ -11,6 +11,8 @@ import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { Toggle } from "@base-ui/react/toggle";
 import { Tooltip as BTooltip } from "@base-ui/react/tooltip";
 import { Check, ChevronDown, ChevronRight, LoaderCircle, Search as SearchIcon, X, type LucideIcon } from "lucide-react";
+import { CSPProvider } from "@base-ui/react/csp-provider";
+import { W } from "./words";
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactElement, type ReactNode, type Ref } from "react";
 
 const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(" ");
@@ -57,7 +59,7 @@ export function Menu({ trigger, items, label }: { trigger: ReactElement<Record<s
         <BMenu.Popup className="popup" aria-label={label}>
           {items.map((x, i) => x === "line" ? <hr key={i} /> : "group" in x ? <div key={i} className="group">{x.group}</div> : (
             <BMenu.Item key={i} className={cx("item", x.danger && "danger")} onClick={x.onSelect}>
-              {x.icon && <x.icon aria-hidden />}{x.label}{x.on && <><Check className="tick" aria-hidden /><span className="sr">(choisi)</span></>}{x.keys && <Kbd>{x.keys}</Kbd>}
+              {x.icon && <x.icon aria-hidden />}{x.label}{x.on && <><Check className="tick" aria-hidden /><span className="sr">{W.chosen}</span></>}{x.keys && <Kbd>{x.keys}</Kbd>}
             </BMenu.Item>
           ))}
         </BMenu.Popup>
@@ -108,9 +110,14 @@ export function Switch({ label, hint, checked, onChange }: { label: string; hint
     </div>
   );
 }
-export function Checkbox({ label, checked, onChange }: { label: string; checked: boolean; onChange(v: boolean): void }) {
+export function Checkbox({ label, hint, end, checked, disabled, onChange }: { label: string; hint?: ReactNode; end?: ReactNode; checked: boolean; disabled?: boolean; onChange(v: boolean): void }) {
   const id = useId();
-  return <div className="row"><BCheckbox.Root className="check" aria-labelledby={id} checked={checked} onCheckedChange={onChange}><BCheckbox.Indicator><Check aria-hidden /></BCheckbox.Indicator></BCheckbox.Root><span id={id}>{label}</span></div>;
+  return (
+    <div className="row" style={{ alignItems: hint ? "flex-start" : undefined }}>
+      <BCheckbox.Root className="check" aria-labelledby={id} checked={checked} disabled={disabled} onCheckedChange={onChange}><BCheckbox.Indicator><Check aria-hidden /></BCheckbox.Indicator></BCheckbox.Root>
+      <span className="grow"><span id={id}>{label}</span>{hint && <span className="muted small" style={{ display: "block" }}>{hint}</span>}</span>{end}
+    </div>
+  );
 }
 /** Two to four exclusive views of the same thing. */
 export function Segmented<T extends string>({ label, value, options, onChange, full }: { label: string; value: T; options: Option<T>[]; onChange(v: T): void; full?: boolean }) {
@@ -163,7 +170,7 @@ export interface Step { id: string; title: string; text?: string; state: "todo" 
 export const Steps = ({ steps }: { steps: Step[] }) => (
   <ol className="steps">{steps.map((s, i) => (
     <li key={s.id} className={s.state} aria-current={s.state === "now" ? "step" : undefined}>
-      <button type="button" onClick={s.onSelect}><span className="dot">{s.state === "done" ? <Check aria-label="Fait" /> : i + 1}</span><span className="grow" style={{ textAlign: "left" }}><b>{s.title}</b>{s.text && <small>{s.text}</small>}</span></button>
+      <button type="button" onClick={s.onSelect}><span className="dot">{s.state === "done" ? <Check aria-label={W.done} /> : i + 1}</span><span className="grow" style={{ textAlign: "left" }}><b>{s.title}</b>{s.text && <small>{s.text}</small>}</span></button>
     </li>
   ))}</ol>
 );
@@ -174,7 +181,7 @@ export const Steps = ({ steps }: { steps: Step[] }) => (
 export function Panel({ title, sub, start, children, footer, onClose, onBack }: { title: string; sub?: ReactNode; start?: ReactNode; children: ReactNode; footer?: ReactNode; onClose?(): void; onBack?: ReactNode }) {
   return (
     <section className="panel" aria-label={title}>
-      <header>{start}<div className="grow">{onBack}<h2 className="h-panel">{title}</h2>{sub && <div className="muted">{sub}</div>}</div>{onClose && <IconButton size="sm" icon={X} label="Fermer" keys="Échap" side="left" onClick={onClose} />}</header>
+      <header>{start}<div className="grow">{onBack}<h2 className="h-panel">{title}</h2>{sub && <div className="muted">{sub}</div>}</div>{onClose && <IconButton size="sm" icon={X} label={W.close} keys={W.escape} side="left" onClick={onClose} />}</header>
       <div className="body">{children}</div>
       {footer && <footer>{footer}</footer>}
     </section>
@@ -187,7 +194,7 @@ export function Dialog({ open, onClose, title, text, children, className }: { op
         <BDialog.Title className={className === "palette" ? "sr" : "h-panel"}>{title}</BDialog.Title>
         {text && <BDialog.Description className="muted" style={{ margin: "6px 0 18px" }}>{text}</BDialog.Description>}
         {children}
-        {className !== "palette" && <Button variant="ghost" size="sm" icon={X} aria-label="Fermer" onClick={onClose} />}
+        {className !== "palette" && <Button variant="ghost" size="sm" icon={X} aria-label={W.close} onClick={onClose} />}
       </BDialog.Popup></BDialog.Portal>
     </BDialog.Root>
   );
@@ -204,7 +211,7 @@ export function Tabs({ tabs, label }: { label: string; tabs: { id: string; label
 export const toasts = BToast.createToastManager();
 export function Providers({ children }: { children: ReactNode }) {
   return (
-    <BTooltip.Provider delay={350}><BToast.Provider toastManager={toasts} timeout={6000}>{children}<Toasts /></BToast.Provider></BTooltip.Provider>
+    <CSPProvider disableStyleElements><BTooltip.Provider delay={350}><BToast.Provider toastManager={toasts} timeout={6000}>{children}<Toasts /></BToast.Provider></BTooltip.Provider></CSPProvider>
   );
 }
 function Toasts() {
@@ -226,12 +233,12 @@ export interface Crumb { id: string; label: string; near?: { id: string; label: 
 /** Where I am. Each part goes there, and the last one opens its neighbours. */
 export function Breadcrumb({ path, onGo }: { path: Crumb[]; onGo(id: string): void }) {
   return (
-    <nav aria-label="Où je suis"><ol className="crumbs">{path.map((c, i) => {
+    <nav aria-label={W.where}><ol className="crumbs">{path.map((c, i) => {
       const last = i === path.length - 1;
       return (
         <li key={c.id}>{i > 0 && <ChevronRight aria-hidden />}
           {last && c.near && c.near.length > 1
-            ? <Menu label="À côté" trigger={<Button variant="ghost" aria-current="location"><span className="ellipsis">{c.label}</span><ChevronDown aria-hidden /></Button>} items={[{ group: "À côté" }, ...c.near.map((n) => ({ label: n.label, on: n.id === c.id, onSelect: () => onGo(n.id) }))]} />
+            ? <Menu label={W.near} trigger={<Button variant="ghost" aria-current="location"><span className="ellipsis">{c.label}</span><ChevronDown aria-hidden /></Button>} items={[{ group: W.near }, ...c.near.map((n) => ({ label: n.label, on: n.id === c.id, onSelect: () => onGo(n.id) }))]} />
             : <Button variant="ghost" aria-current={last ? "location" : undefined} onClick={() => onGo(c.id)}><span className="ellipsis">{c.label}</span></Button>}
         </li>
       );
@@ -248,7 +255,7 @@ export function Tree({ nodes, here, path, onGo, label }: { nodes: Node[]; here: 
     return (
       <Fragment key={n.id}>
         <div className="node" data-here={n.id === here} style={{ paddingLeft: 2 + depth * 14 }}>
-          {n.children.length ? <button type="button" className="fold" aria-expanded={open} aria-label={`${open ? "Replier" : "Déplier"} ${n.label}`} onClick={() => setFolds({ ...folds, [n.id]: !open })}><ChevronRight aria-hidden /></button> : <span className="fold" />}
+          {n.children.length ? <button type="button" className="fold" aria-expanded={open} aria-label={open ? W.fold(n.label) : W.unfold(n.label)} onClick={() => setFolds({ ...folds, [n.id]: !open })}><ChevronRight aria-hidden /></button> : <span className="fold" />}
           <button type="button" className="go" aria-current={n.id === here ? "location" : undefined} onClick={() => onGo(n.id)}><n.icon aria-hidden /><span className="ellipsis">{n.label}</span>{n.alert && <span className="dot" title={n.alert}><span className="sr">{n.alert}</span></span>}</button>
         </div>
         {open && walk(n.children, depth + 1)}
@@ -259,30 +266,30 @@ export function Tree({ nodes, here, path, onGo, label }: { nodes: Node[]; here: 
 }
 
 export interface Command { id: string; label: string; text?: string; icon: LucideIcon; group: string; run(): void }
-/** Everything by its name: elements, places and actions. */
-export function CommandPalette({ open, onClose, commands }: { open: boolean; onClose(): void; commands: Command[] }) {
+/** Everything by its name: elements, places and actions. A big world gives a function that finds, best first. */
+export function CommandPalette({ open, onClose, commands }: { open: boolean; onClose(): void; commands: Command[] | ((text: string) => Command[]) }) {
   const [q, setQ] = useState(""), [at, setAt] = useState(0), id = useId();
   useEffect(() => { if (open) { setQ(""); setAt(0); } }, [open]);
   const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const found = useMemo(() => commands.filter((c) => plain(`${c.label} ${c.text ?? ""}`).includes(plain(q.trim()))).slice(0, 40), [commands, q]);
+  const found = useMemo(() => (typeof commands === "function" ? commands(q.trim()) : commands.filter((c) => plain(`${c.label} ${c.text ?? ""}`).includes(plain(q.trim())))).slice(0, 40), [commands, q]);
   const run = (c?: Command) => { if (c) { onClose(); c.run(); } };
   return (
-    <Dialog open={open} onClose={onClose} title="Rechercher ou agir" className="palette">
-      <input autoFocus role="combobox" aria-expanded aria-controls={id} aria-activedescendant={found[at] && `${id}-${at}`} aria-label="Rechercher ou agir" placeholder="Un élément, un lieu ou une action" value={q}
+    <Dialog open={open} onClose={onClose} title={W.find} className="palette">
+      <input autoFocus role="combobox" aria-expanded aria-controls={id} aria-activedescendant={found[at] && `${id}-${at}`} aria-label={W.find} placeholder={W.findText} value={q}
         onChange={(e) => { setQ(e.target.value); setAt(0); }}
         onKeyDown={(e) => {
           const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
           if (by) { e.preventDefault(); const n = (at + by + found.length) % Math.max(found.length, 1); setAt(n); document.getElementById(`${id}-${n}`)?.scrollIntoView({ block: "nearest" }); }
           if (e.key === "Enter") { e.preventDefault(); run(found[at]); }
         }} />
-      <ul id={id} role="listbox" aria-label="Résultats">
+      <ul id={id} role="listbox" aria-label={W.results}>
         {found.map((c, i) => (
           <Fragment key={c.id}>
             {c.group !== found[i - 1]?.group && <li role="presentation" className="muted small" style={{ padding: "8px 9px 4px" }}>{c.group}</li>}
             <li id={`${id}-${i}`} role="option" aria-selected={i === at} className="item" onMouseMove={() => setAt(i)} onClick={() => run(c)}><c.icon aria-hidden /><span className="ellipsis">{c.label}</span>{c.text && <span className="muted small ellipsis" style={{ marginLeft: "auto" }}>{c.text}</span>}</li>
           </Fragment>
         ))}
-        {!found.length && <li className="muted" style={{ padding: 16 }}>Rien ne correspond à « {q} ».</li>}
+        {!found.length && <li className="muted" style={{ padding: 16 }}>{W.nothing(q)}</li>}
       </ul>
     </Dialog>
   );

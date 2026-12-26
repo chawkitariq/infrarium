@@ -5,6 +5,7 @@ import { ArrowUpRight, ChevronRight, TriangleAlert, type LucideIcon } from "luci
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { W } from "../words";
 import { arrangeWorld, boundsOf, ROOT, route, THICK, UNIT, type Box, type WLink, type WorldLayout, type WPlace, type WThing } from "./layout";
 import { groundMaterial, linkMaterial, objectMaterial, PLATE, plateMaterial, readPalette, shadowMaterial, type Palette } from "./material";
 import { block, HEIGHT, SHAPES, farShapeOf, shapeOf, type ShapeKind } from "./shapes";
@@ -237,7 +238,7 @@ const from = (turn: number, tilt: number) => new THREE.Vector3(Math.sin(turn) * 
 
 function Camera({ model, level, onLevel, flat, inset, eye, tall }: { model: Model; level: string; onLevel(id: string): void; flat: boolean; inset: Required<NonNullable<WorldProps["inset"]>>; eye?: Ref<Eye>; tall(b: Box): number }) {
   const controls = useRef<ComponentRef<typeof MapControls>>(null), { camera, size, invalidate } = useThree(), cam = camera as THREE.PerspectiveCamera;
-  const fly = useRef<{ t: number; long: number; a: number[]; b: number[] }>(undefined), now = useRef<number[]>([0, 0, 0, 60, TURN, TILT, 0, 0]), byHand = useRef<string>(undefined);
+  const fly = useRef<{ t: number; long: number; a: number[]; b: number[] }>(undefined), now = useRef<number[]>([0, 0, 0, 60, TURN, TILT, 0, 0]), byHand = useRef<string>(undefined), left = useRef(-1e9);
   const free = { w: Math.max(200, size.width - inset.left - inset.right - 90), h: Math.max(160, size.height - inset.top - inset.bottom - 90) };
 
   /** Where to look and how far to stand to see all of b. The whole world is framed by what stands in it, not by the ground between. */
@@ -266,10 +267,17 @@ function Camera({ model, level, onLevel, flat, inset, eye, tall }: { model: Mode
     if (controls.current) { controls.current.target.copy(target); controls.current.update(); } else cam.lookAt(target);
   }, [cam, size]);
 
+  /** Takes note of where the person's own moves have left the camera. */
+  const read = useCallback(() => {
+    const c = controls.current;
+    if (!c || fly.current) return;
+    const s = new THREE.Spherical().setFromVector3(cam.position.clone().sub(c.target));
+    now.current = [c.target.x, c.target.y, c.target.z, s.radius, s.theta, s.phi, now.current[6]!, now.current[7]!];
+  }, [cam]);
+
   const go = useCallback((to: Partial<{ box: Box; r: number; turn: number; tilt: number }>, quick?: boolean) => {
-    const c = controls.current, a = [...now.current];
-    if (c && !fly.current) { const s = new THREE.Spherical().setFromVector3(cam.position.clone().sub(c.target)); [a[0], a[1], a[2], a[3], a[4], a[5]] = [c.target.x, c.target.y, c.target.z, s.radius, s.theta, s.phi]; now.current = a; }
-    const b = [...a];
+    read();
+    const a = [...now.current], b = [...a];
     if (to.turn !== undefined) b[4] = to.turn;
     if (to.tilt !== undefined) b[5] = to.tilt;
     while (b[4]! - a[4]! > Math.PI) b[4]! -= 2 * Math.PI;
@@ -279,7 +287,7 @@ function Camera({ model, level, onLevel, flat, inset, eye, tall }: { model: Mode
     b[6] = (inset.right - inset.left) / 2; b[7] = (inset.bottom - inset.top) / 2;
     if (quick || reduced()) { now.current = b; fly.current = undefined; apply(); } else fly.current = { t: 0, long: Math.min(0.85, 0.42 + Math.hypot(b[0]! - a[0]!, b[2]! - a[2]!) / 90), a, b };
     invalidate();
-  }, [cam, frame, apply, inset.left, inset.right, inset.top, inset.bottom, invalidate]);
+  }, [read, frame, apply, inset.left, inset.right, inset.top, inset.bottom, invalidate]);
 
   const started = useRef(false), wasFlat = useRef(flat), last = useRef(""), box = boundsOf(model.layout, level);
   const shape = `${level}|${flat}|${box.x},${box.z},${box.w},${box.d}|${inset.left},${inset.right},${inset.top},${inset.bottom}|${size.width}x${size.height}`;
@@ -287,7 +295,9 @@ function Camera({ model, level, onLevel, flat, inset, eye, tall }: { model: Mode
     if (last.current === shape) return;
     last.current = shape;
     // The level followed the person's own zoom: the picture is already right.
-    if (byHand.current === level && started.current) { byHand.current = undefined; return; }
+    if (byHand.current === level && started.current) { byHand.current = undefined; left.current = performance.now(); return; }
+    // Leaving a level closes its panel, and the picture grows: that must not take the camera back from the person.
+    if (performance.now() - left.current < 400) { read(); apply(); invalidate(); return; }
     byHand.current = undefined;
     const turn = flat ? 0 : started.current && !wasFlat.current ? undefined : TURN;
     wasFlat.current = flat;
@@ -320,14 +330,22 @@ function Camera({ model, level, onLevel, flat, inset, eye, tall }: { model: Mode
     if (best !== level) { byHand.current = best; onLevel(best); }
   };
 
+  // The controls let go of the pointer whenever these change. One that changes between press and release leaves them
+  // waiting for a release for ever, deaf to the wheel. So they never change.
+  const latest = useRef(follow);
+  latest.current = follow;
+  const onChange = useCallback(() => latest.current(), []);
+  /** The person's hand always wins over a flight. */
+  const onStart = useCallback(() => { fly.current = undefined; }, []);
+
   useImperativeHandle(eye, () => ({
-    zoom: (by) => { const r = controls.current ? cam.position.distanceTo(controls.current.target) : 40; go({ r: Math.min(far, Math.max(7, r / by)) }); setTimeout(() => { fly.current = undefined; follow(); }, 460); },
+    zoom: (by) => { const r = controls.current ? cam.position.distanceTo(controls.current.target) : 40; go({ r: Math.min(far, Math.max(7, r / by)) }); setTimeout(() => { fly.current = undefined; latest.current(); }, 460); },
     turn: (by) => { const s = new THREE.Spherical().setFromVector3(cam.position.clone().sub(controls.current!.target)); go({ turn: s.theta + by }); },
     reset: () => go({ box, tilt: flat ? 0.001 : TILT, turn: flat ? 0 : TURN }),
     show: (id) => { const b = boundsOf(model.layout, id); go({ box: { ...b, x: b.x - 3, z: b.z - 3, w: b.w + 6, d: b.d + 6 } }); },
   }));
 
-  return <MapControls ref={controls} makeDefault enableDamping dampingFactor={0.16} zoomToCursor enableRotate={!flat} minPolarAngle={flat ? 0 : 0.15} maxPolarAngle={1.3} minDistance={7} maxDistance={far} zoomSpeed={1.1} onChange={follow} />;
+  return <MapControls ref={controls} makeDefault enableDamping dampingFactor={0.16} zoomToCursor enableRotate={!flat} minPolarAngle={flat ? 0 : 0.15} maxPolarAngle={1.3} minDistance={7} maxDistance={far} zoomSpeed={1.1} onChange={onChange} onStart={onStart} />;
 }
 
 /* ---- Names over the picture ---- */
@@ -376,7 +394,7 @@ export const canDraw = (() => { let known: boolean | undefined; return () => (kn
 
 const NONE: string[] = [];
 export function World(props: WorldProps) {
-  return canDraw() ? <Scene {...props} /> : <div className="world" style={{ display: "grid", placeItems: "center" }}><p>Cet ordinateur ne peut pas afficher le monde. La liste montre les mêmes éléments.</p></div>;
+  return canDraw() ? <Scene {...props} /> : <div className="world" style={{ display: "grid", placeItems: "center" }}><p>{W.noWorld}</p></div>;
 }
 
 function Scene({ places, things, links, level, onLevel, selected, onSelect, flat = false, theme, inset = {}, placeLabel, note, pins = [], lit = NONE, eye }: WorldProps) {
@@ -387,6 +405,20 @@ function Scene({ places, things, links, level, onLevel, selected, onSelect, flat
   const byKind = useMemo(() => SHAPES.map((k) => [k, things.filter((t) => t.kind === k)] as const).filter(([, l]) => l.length), [things]);
   const kinds = useMemo(() => new Map(things.map((t) => [t.id, t])), [things]);
   
+  const root = useRef<HTMLDivElement>(null);
+  // The wheel zooms wherever the pointer is: on a name, and on what floats over the world in the same holder, unless that scrolls.
+  useEffect(() => {
+    const holder = root.current?.parentElement, canvas = root.current?.querySelector("canvas");
+    if (!holder || !canvas) return;
+    const wheel = (e: WheelEvent) => {
+      if (canvas.parentElement!.contains(e.target as Node)) return;
+      for (let el = e.target as Element | null; el && el !== holder; el = el.parentElement) if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return;
+      e.preventDefault();
+      canvas.dispatchEvent(new WheelEvent("wheel", e));
+    };
+    holder.addEventListener("wheel", wheel, { passive: false });
+    return () => holder.removeEventListener("wheel", wheel);
+  }, []);
   const material = useMemo(groundMaterial, []);
   material.uniforms.bg!.value = palette.bg; material.uniforms.dot!.value = palette.dot;
   const tall = useCallback((b: Box) => (b.w > 40 ? 0.5 : 2.2), []);
@@ -394,7 +426,7 @@ function Scene({ places, things, links, level, onLevel, selected, onSelect, flat
   const hereThings = things.filter((t) => t.place === level), herePlaces = places.filter((p) => p.parent === level);
   // Where links leave this level: the neighbour's name, at the edge.
   const exits = useMemo(() => {
-    const out = new Map<string, { id: string; name: string; to: string; at: { x: number; z: number; y: number }; on: Map<string, WLink["tone"]>; warn: boolean }>();
+    const out = new Map<string, { id: string; name: string; to: "to" | "from"; at: { x: number; z: number; y: number }; on: Map<string, WLink["tone"]>; warn: boolean }>();
     if (level === ROOT) return out;
     const mine = model.layout.places.get(level);
     if (!mine) return out;
@@ -406,17 +438,17 @@ function Scene({ places, things, links, level, onLevel, selected, onSelect, flat
       let id = other; while (model.parent.get(id) !== undefined && model.parent.get(id) !== up && !model.chain.includes(model.parent.get(id)!)) id = model.parent.get(id)!;
       const name = places.find((p) => p.id === id)?.name ?? t?.name;
       if (!name) continue;
-      const key = `${a ? "to" : "from"}:${id}`, on = model.standIn(a ? l.from : l.to), e = out.get(key) ?? { id, name, to: a ? "vers" : "depuis", at: { x: a ? mine.x + mine.w : mine.x, z: 0, y: mine.y }, on: new Map<string, WLink["tone"]>(), warn: false };
+      const key = `${a ? "to" : "from"}:${id}`, on = model.standIn(a ? l.from : l.to), e = out.get(key) ?? { id, name, to: a ? "to" : "from", at: { x: a ? mine.x + mine.w : mine.x, z: 0, y: mine.y }, on: new Map<string, WLink["tone"]>(), warn: false };
       if (on) e.on.set(on, l.tone ?? e.on.get(on));
       e.warn ||= l.tone === "warn";
       out.set(key, e);
     }
-    for (const side of ["vers", "depuis"]) { const l = [...out.values()].filter((e) => e.to === side); l.forEach((e, i) => { e.at.z = mine.z + mine.d / 2 + (i - (l.length - 1) / 2) * 1.8; }); }
+    for (const side of ["to", "from"]) { const l = [...out.values()].filter((e) => e.to === side); l.forEach((e, i) => { e.at.z = mine.z + mine.d / 2 + (i - (l.length - 1) / 2) * 1.8; }); }
     return out;
   }, [links, model, level, places, kinds]);
 
   const drawn = useMemo(() => [...linksHere(links, model), ...[...exits].flatMap(([k, e]) => [...e.on].map(([id, tone]): Drawn => {
-    const b = model.layout.things.get(id) ?? model.layout.places.get(id)!, edge: Box = { ...e.at, w: 0, d: 0, depth: 0 }, out = e.to === "vers";
+    const b = model.layout.things.get(id) ?? model.layout.places.get(id)!, edge: Box = { ...e.at, w: 0, d: 0, depth: 0 }, out = e.to === "to";
     return { key: `${k}>${id}`, from: out ? id : `exit:${k}`, to: out ? `exit:${k}` : id, a: out ? b : edge, b: out ? edge : b, y: e.at.y + THICK + 0.035, tone };
   }))], [links, model, exits]);
   const near = hover ?? selected, linked = useMemo(() => new Set(drawn.filter((l) => l.from === near || l.to === near).flatMap((l) => [l.from, l.to])), [drawn, near]);
@@ -430,14 +462,14 @@ function Scene({ places, things, links, level, onLevel, selected, onSelect, flat
     hereThings.filter((t) => t.id === selected).concat(hereThings.filter((t) => t.id !== selected)).forEach((t) => out.push({ id: t.id, at: mid(L.things.get(t.id)!, 0), under: t.kind === "internet" ? 0.8 : 1.12, rank: t.id === selected ? 0 : 1 }));
     herePlaces.forEach((p) => out.push({ id: p.id, at: mid(L.places.get(p.id)!, 0), box: L.places.get(p.id), rank: 0 }));
     const b = L.places.get(level);
-    if (b) for (const [k, e] of exits) out.push({ id: `exit:${k}`, at: new THREE.Vector3(e.at.x, e.at.y + THICK, e.at.z), side: e.to === "depuis" ? -1 : 1, rank: 2 });
+    if (b) for (const [k, e] of exits) out.push({ id: `exit:${k}`, at: new THREE.Vector3(e.at.x, e.at.y + THICK, e.at.z), side: e.to === "from" ? -1 : 1, rank: 2 });
     return out;
   }, [model, pins, things, places, level, selected, exits, theme]); // eslint-disable-line
   const node = (id: string) => (el: HTMLElement | null) => { if (el) nodes.current.set(id, el); else nodes.current.delete(id); };
   const change = { add: "new", remove: "gone", edit: "" };
 
   return (
-    <div className="world" style={{ cursor: hover ? "pointer" : undefined }}>
+    <div className="world" ref={root} style={{ cursor: hover ? "pointer" : undefined }}>
       <Canvas flat frameloop="demand" dpr={[1, 2]} camera={{ fov: FOV, near: 1, far: 600, position: [30, 40, 30] }} gl={{ antialias: true, powerPreference: "high-performance" }} aria-hidden
         onPointerMissed={(e) => e.type === "click" && onSelect(undefined)}>
         <Camera model={model} level={level} onLevel={onLevel} flat={flat} eye={eye} tall={tall} inset={{ left: 0, right: 0, top: 0, bottom: 0, ...inset }} />
@@ -452,16 +484,16 @@ function Scene({ places, things, links, level, onLevel, selected, onSelect, flat
         {hereThings.filter((t) => t.tone && t.id !== selected).map((t) => <Ring key={t.id} box={model.layout.things.get(t.id)} color={t.tone === "danger" ? palette.danger : palette.warn} />)}
         <Projector flat={flat} anchors={anchors} nodes={nodes} />
       </Canvas>
-      <div className="labels" onWheel={(e) => e.currentTarget.parentElement!.querySelector("canvas")!.dispatchEvent(new WheelEvent("wheel", e.nativeEvent))}>
+      <div className="labels">
         {herePlaces.map((p) => { const l = placeLabel(p.id); return (
-          <button key={p.id} ref={node(p.id)} type="button" className="tag place" data-hover={hover === p.id || undefined} aria-label={`Entrer dans ${p.name}`} onClick={() => onLevel(p.id)} onPointerEnter={() => setHover(p.id)} onPointerLeave={() => setHover(undefined)}>
+          <button key={p.id} ref={node(p.id)} type="button" className="tag place" data-hover={hover === p.id || undefined} aria-label={W.enter(p.name)} onClick={() => onLevel(p.id)} onPointerEnter={() => setHover(p.id)} onPointerLeave={() => setHover(undefined)}>
             <l.icon aria-hidden />{p.name}{l.alert && <TriangleAlert aria-label={l.alert} color="var(--warn)" />}{l.text && <small>{l.text}</small>}<ChevronRight aria-hidden />
           </button>); })}
         {hereThings.map((t) => { const n = note?.(t.id); return (
           <button key={t.id} ref={node(t.id)} type="button" className={`tag ${t.change ? change[t.change] : t.tone ? "warn" : ""}`} aria-pressed={selected === t.id} data-hover={hover === t.id || (linked.has(t.id) && near !== t.id) || undefined} onClick={() => onSelect(t.id)} onPointerEnter={() => setHover(t.id)} onPointerLeave={() => setHover(undefined)}>
             {t.tone && <TriangleAlert aria-hidden />}{t.name}{n && <small>{n}</small>}
           </button>); })}
-        {[...exits].map(([k, e]) => <button key={k} ref={node(`exit:${k}`)} type="button" className={`tag exit ${e.warn ? "warn" : ""}`} onClick={() => places.some((p) => p.id === e.id) ? onLevel(e.id) : onLevel(ROOT)}>{e.to} {e.name}<ArrowUpRight aria-hidden /></button>)}
+        {[...exits].map(([k, e]) => <button key={k} ref={node(`exit:${k}`)} type="button" className={`tag exit ${e.warn ? "warn" : ""}`} onClick={() => places.some((p) => p.id === e.id) ? onLevel(e.id) : onLevel(ROOT)}>{W[e.to]} {e.name}<ArrowUpRight aria-hidden /></button>)}
         {pins.filter((p) => pinAt(p.at)).map((p) => <button key={p.key} ref={node(`pin:${p.key}`)} type="button" className={`pin ${p.className ?? ""}`} aria-label={p.label} onClick={p.onClick}>{p.body}</button>)}
       </div>
     </div>

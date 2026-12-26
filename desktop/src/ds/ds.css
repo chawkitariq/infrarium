@@ -74,7 +74,7 @@ textarea.input { padding: 9px 11px; resize: vertical; line-height: 1.5; }
 .switch span { position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: translate var(--fast) var(--ease); }
 .switch[data-checked] { background: var(--ink); } .switch[data-checked] span { translate: 14px 0; background: var(--on-ink); }
 .check { display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; padding: 0; border: 1.4px solid var(--line-strong); border-radius: 5px; background: var(--raised); cursor: pointer; }
-.check[data-checked] { border-color: var(--ink); background: var(--ink); color: var(--on-ink); } .check svg { width: 13px; stroke-width: 3; }
+.check[data-checked] { border-color: var(--ink); background: var(--ink); color: var(--on-ink); } .check svg { width: 13px; stroke-width: 3; } .check[data-disabled] { opacity: 0.45; cursor: not-allowed; }
 .segmented { display: inline-flex; padding: 2px; border-radius: var(--r-md); background: var(--sunken); }
 .segmented button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 11px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--t-sm); font-weight: 550; cursor: pointer; }
 .segmented button:hover { color: var(--ink); } .segmented button[data-pressed] { background: var(--raised); color: var(--ink); box-shadow: var(--shadow-1); }
@@ -86,7 +86,7 @@ textarea.input { padding: 9px 11px; resize: vertical; line-height: 1.5; }
 /* What floats */
 .popup { min-width: 200px; max-height: min(420px, var(--available-height)); overflow: auto; padding: 5px; border-radius: var(--r-lg); background: var(--raised); box-shadow: var(--shadow-2); outline: 0; transition: opacity var(--fast), scale var(--fast); transform-origin: var(--transform-origin); }
 .popup[data-starting-style], .popup[data-ending-style] { opacity: 0; scale: 0.97; }
-.positioner { z-index: 50; }
+.positioner { z-index: 70; }
 .item { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 32px; padding: 5px 9px; border: 0; border-radius: var(--r-sm); background: none; text-align: left; cursor: pointer; outline: 0; }
 .item svg { width: 16px; height: 16px; flex: none; color: var(--ink-2); }
 .item[data-highlighted], .item:hover, .item[aria-selected="true"] { background: var(--hover); }
@@ -148,5 +148,5 @@ details > summary { display: flex; align-items: center; gap: 6px; min-height: 30
 .tag svg { width: 14px; height: 14px; flex: none; } .tag small { color: var(--ink-2); font-size: 12px; font-weight: 450; }
 .tag.place { height: 30px; padding: 0 7px 0 10px; border-radius: 8px; background: var(--raised); box-shadow: var(--shadow-2); font-size: var(--t-md); font-weight: 600; } .tag.place > svg:last-child { color: var(--ink-3); }
 .tag:hover, .tag[data-hover] { background: var(--raised); box-shadow: 0 0 0 1.5px var(--ink); } .tag[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); } .tag[aria-pressed="true"] small { color: inherit; opacity: 0.75; }
-.tag.warn { color: var(--warn); } .tag.new { background: var(--agent-soft); color: var(--agent); } .tag.gone { background: var(--danger-soft); color: var(--danger); } .tag.exit { height: 26px; border: 1px dashed var(--line-strong); background: var(--surface); color: var(--ink-2); }
+.tag.warn:not([aria-pressed="true"]) { color: var(--warn); } .tag.new { background: var(--agent-soft); color: var(--agent); } .tag.gone { background: var(--danger-soft); color: var(--danger); } .tag.exit { height: 26px; border: 1px dashed var(--line-strong); background: var(--surface); color: var(--ink-2); }
 .pin { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 3px; border: 0; border-radius: 9px; background: var(--agent); color: var(--on-agent); font-size: var(--t-sm); font-weight: 550; white-space: nowrap; pointer-events: auto; cursor: pointer; box-shadow: var(--shadow-2); will-change: transform; } .pin::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 9px; height: 9px; margin-left: -5px; rotate: 45deg; background: inherit; } .pin .avatar { width: 24px; height: 24px; border-radius: 7px; } .pin.num { width: 24px; height: 24px; justify-content: center; padding: 0; border-radius: 50%; font-weight: 700; } .pin.num::after { display: none; } .pin[data-off] { visibility: hidden; }

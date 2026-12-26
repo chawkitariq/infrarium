@@ -55,6 +55,20 @@ These thresholds are my proposal, not measurements.
 
 ## Result and decision
 
+The world was drawn again for the new interface. The test now measures that one: 300, 3,000 and 10,000 things in nested places, with about four links for three things. The table of the first version is kept below it.
+
+**New world, without any graphics card** (software drawing on a 4-core cloud machine, short run, middle of three):
+
+| Things | 95 % of frames within | Draw calls | Frames while idle | Click to selection | Memory |
+|---|---|---|---|---|---|
+| 300 | 50 ms | 10 | 0 | 62 ms | 595 MB |
+| 3,000 | 83 ms | 10 | 0 | 103 ms | 621 MB |
+| 10,000 | 167 ms | 10 | 0 | 187 ms | 695 MB |
+
+The time targets are for real graphics cards, and are **still not measured on one**.
+
+### First version of the world
+
 As built, moving dashes on the links stand in for particles, drawn by the graphics card. Timeline scrubbing is left out because the timeline does not exist yet.
 
 First result, **without any graphics card** (software drawing on a 4-core cloud machine, 4 seconds per size). It shows the cost to the processor, not what a person will see:

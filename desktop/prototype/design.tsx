@@ -5,6 +5,7 @@ import "./design.css";
 import { ArrowLeftRight, Bot, Box, Boxes, Check, Cloud, Copy, Ellipsis, Eye as EyeIcon, Globe, Maximize, Network, Pencil, Plus, RotateCw, Server, SquareStack, Trash2, TriangleAlert } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { sayIn } from "../src/ds/words";
 import { Avatar, Badge, Banner, Breadcrumb, Button, Checkbox, Choices, CommandPalette, Dialog, Empty, Facts, Field, Figures, IconButton, Input, Kbd, Line, Menu, More, NavItem, Panel, Progress, Providers, Search, Segmented, Select, Steps, Switch, Tabs, toasts, Tree } from "../src/ds";
 import type { WLink, WPlace, WThing } from "../src/ds/world/layout";
 import { SHAPES } from "../src/ds/world/shapes";
@@ -144,4 +145,5 @@ import { World } from "./ds/world/World";
     </div>
   );
 }
+sayIn("fr");
 createRoot(document.getElementById("root")!).render(<Providers><Page /></Providers>);

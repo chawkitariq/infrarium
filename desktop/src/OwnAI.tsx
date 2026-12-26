@@ -1,8 +1,9 @@
+import { Info } from "lucide-react";
 import { useState } from "react";
 import { AIS, FORMATS, type Format } from "./ais";
 import { call, type Schemas } from "./client";
-import type { Tree } from "./nest";
-import { PlacePicker } from "./Place";
+import { PlaceField, Problem } from "./common";
+import { Banner, Button, Choices, Field, Input, Select } from "./ds";
 import { language, T } from "./text";
 import { explain } from "./words";
 
@@ -10,7 +11,7 @@ type Agent = Schemas["Agent"];
 type KeyIn = "system" | "env" | "none";
 
 /** Makes an agent from an AI the person chooses and a key of theirs. Nothing is chosen for them. */
-export function OwnAI({ tree, onMade }: { tree: Tree; onMade(id: string): Promise<void> }) {
+export function OwnAI({ onMade }: { onMade(id: string): Promise<void> }) {
   const [id, setId] = useState<string>();
   const [format, setFormat] = useState<Format | "">("");
   const [address, setAddress] = useState("");
@@ -68,57 +69,27 @@ export function OwnAI({ tree, onMade }: { tree: Tree; onMade(id: string): Promis
   });
   const hasKey = keyIn === "none" || (keyIn === "env" ? variable.trim() : key.trim());
   return (
-    <form className="form" onSubmit={(e) => { e.preventDefault(); void make(); }}>
-      <fieldset>
-        <legend>{T.whichAI}</legend>
-        <div className="choices">
-          {[...AIS, { id: "other", name: T.otherAI }].map((a) => <label key={a.id} className="check"><input type="radio" name="ai" checked={id === a.id} onChange={() => choose(a.id)} />{a.name}</label>)}
-        </div>
-      </fieldset>
-      {id && <p className="small">{T.aiNote[id]}</p>}
-      {id === "other" && (
-        <div className="fields">
-          <label>{T.aiAddress}<input value={address} placeholder="http://localhost:11434/v1" onChange={(e) => { setAddress(e.target.value); setKey(""); setModels(undefined); }} /></label>
-          <label>{T.aiFormat}
-            <select value={format} onChange={(e) => setFormat(e.target.value as Format)}>
-              <option value="">{T.choosePlease}</option>
-              {FORMATS.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
-          </label>
-        </div>
-      )}
-      {id && format && where && (
-        <>
-          <div className="fields">
-            <label>{T.keyIs}
-              <select value={keyIn} onChange={(e) => { setKeyIn(e.target.value as KeyIn); setModels(undefined); }}>
-                <option value="system">{T.keySystem}</option>
-                <option value="env">{T.keyVariable}</option>
-                {id === "other" && <option value="none">{T.keyNone}</option>}
-              </select>
-            </label>
-            {keyIn === "system" && <label>{T.key}<input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></label>}
-            {keyIn === "env" && <label>{T.variable}<input value={variable} placeholder="MY_AI_KEY" onChange={(e) => setVariable(e.target.value)} /></label>}
-          </div>
-          <p className="small">{keyIn === "env" ? T.keyVariableText : keyIn === "none" ? "" : T.keyText}</p>
-          <div className="row">
-            <label>{T.model}
-              {models?.length
-                ? <select value={model} onChange={(e) => setModel(e.target.value)}><option value="">{T.choosePlease}</option>{models.map((m) => <option key={m}>{m}</option>)}</select>
-                : <input value={model} onChange={(e) => setModel(e.target.value)} />}
-            </label>
-            {keyIn !== "env" && !models?.length && <button type="button" disabled={busy || !hasKey} onClick={list}>{T.listModels}</button>}
-          </div>
-          <div className="fields">
-            <label>{T.monthly}<input type="number" min={1000} step={1000} value={tokens} onChange={(e) => setTokens(e.target.value)} /></label>
-            <label>{T.itsName}<input value={name} maxLength={120} placeholder={known?.name ?? model} onChange={(e) => setName(e.target.value)} /></label>
-          </div>
-          <p className="small">{T.monthlyText}</p>
-          <PlacePicker tree={tree} label={T.maySee} empty={T.everything} value={place} onChange={setPlace} />
-          <div className="row"><button className="main" disabled={busy || !hasKey || !model.trim() || !(Number(tokens) >= 1000)}>{busy ? T.wait : T.addAI}</button></div>
-        </>
-      )}
-      {problem && <p role="alert" className="alert">{problem}</p>}
+    <form className="stack loose" onSubmit={(e) => { e.preventDefault(); void make(); }}>
+      <Choices label={T.whichAI} value={id} onChange={choose} options={[...AIS, { id: "other", name: T.otherAI }].map((a) => ({ value: a.id, label: a.name }))} />
+      {id && <Banner icon={Info}>{T.aiNote[id]}</Banner>}
+      {id === "other" && <>
+        <Field label={T.aiAddress}>{(p) => <Input {...p} value={address} placeholder="http://localhost:11434/v1" onChange={(e) => { setAddress(e.target.value); setKey(""); setModels(undefined); }} />}</Field>
+        <Field label={T.aiFormat}>{(p) => <Select id={p.id} label={T.aiFormat} value={format} onChange={(v) => setFormat(v as Format | "")} options={[{ value: "", label: T.choosePlease }, ...FORMATS.map((f) => ({ value: f.id, label: f.name }))]} />}</Field></>}
+      {id && format && where && <>
+        <Field label={T.keyIs} hint={keyIn === "env" ? T.keyVariableText : keyIn === "none" ? undefined : T.keyText}>{(p) => <Select id={p.id} label={T.keyIs} value={keyIn} onChange={(v) => { setKeyIn(v); setModels(undefined); }}
+          options={[{ value: "system" as KeyIn, label: T.keySystem }, { value: "env" as KeyIn, label: T.keyVariable }, ...(id === "other" ? [{ value: "none" as KeyIn, label: T.keyNone }] : [])]} />}</Field>
+        {keyIn === "system" && <Field label={T.key}>{(p) => <Input {...p} type="password" value={key} onChange={(e) => setKey(e.target.value)} />}</Field>}
+        {keyIn === "env" && <Field label={T.variable}>{(p) => <Input {...p} value={variable} placeholder="MY_AI_KEY" onChange={(e) => setVariable(e.target.value)} />}</Field>}
+        <div className="row" style={{ alignItems: "flex-end" }}><div className="grow"><Field label={T.model}>{(p) => (models?.length
+          ? <Select id={p.id} label={T.model} value={model} onChange={setModel} options={[{ value: "", label: T.choosePlease }, ...models.map((m) => ({ value: m, label: m }))]} />
+          : <Input {...p} value={model} onChange={(e) => setModel(e.target.value)} />)}</Field></div>
+          {keyIn !== "env" && !models?.length && <Button disabled={busy || !hasKey} onClick={list}>{T.listModels}</Button>}</div>
+        <Field label={T.monthly} hint={T.monthlyText}>{(p) => <Input {...p} type="number" min={1000} step={1000} value={tokens} onChange={(e) => setTokens(e.target.value)} />}</Field>
+        <Field label={T.itsName}>{(p) => <Input {...p} value={name} maxLength={120} placeholder={known?.name ?? model} onChange={(e) => setName(e.target.value)} />}</Field>
+        <PlaceField label={T.maySee} empty={T.everything} value={place} onChange={setPlace} />
+        <Button type="submit" variant="primary" size="lg" full busy={busy} disabled={!hasKey || !model.trim() || !(Number(tokens) >= 1000)}>{T.addAI}</Button>
+      </>}
+      {problem && <Problem>{problem}</Problem>}
     </form>
   );
 }

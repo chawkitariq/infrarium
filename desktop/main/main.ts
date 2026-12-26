@@ -30,7 +30,7 @@ const ROUTES = ["GET /status", "GET /discover", "POST /detect", "GET /projects",
   // These change what Infrarium shows, and nothing real.
   "GET /world", `DELETE /projects/${ID}`, `PUT /projects/${ID}/place`, "POST /world/items", `(PATCH|DELETE) /world/items/${ITEM}`, `POST /world/items/${ITEM}/confirm`,
   // An agent only reads. What it was given can be taken back at any time.
-  "GET /shown", "GET /requests", "POST /requests/req_[0-9a-f]{16}/answer", "(GET|POST) /agents", "(PATCH|DELETE) /agents/agt_[0-9a-f]{16}"].map((r) => new RegExp(`^${r}$`));
+  "GET /activity", "GET /shown", "GET /requests", "POST /requests/req_[0-9a-f]{16}/answer", "(GET|POST) /agents", "(PATCH|DELETE) /agents/agt_[0-9a-f]{16}"].map((r) => new RegExp(`^${r}$`));
 
 const ask = (method: string, path: string, body?: string) => fetch(`${engine!.url}/v1${path}`, {
   method,
@@ -41,12 +41,14 @@ const ask = (method: string, path: string, body?: string) => fetch(`${engine!.ur
 
 async function api(request: Request, url: URL): Promise<Response> {
   const path = url.pathname.slice("/api/v1".length);
-  if (url.search || !url.pathname.startsWith("/api/v1/") || !ROUTES.some((r) => r.test(`${request.method} ${path}`))) return refuse(404, "Unknown request.");
+  // Only the list of what was done takes anything after its name.
+  const only = path === "/activity" && request.method === "GET" ? new URLSearchParams([...url.searchParams].filter(([k]) => k === "target" || k === "limit")).toString() : "";
+  if ((url.search && !only) || !url.pathname.startsWith("/api/v1/") || !ROUTES.some((r) => r.test(`${request.method} ${path}`))) return refuse(404, "Unknown request.");
   if (!engine) return refuse(503, "The engine is not running.");
   try {
     const gone = request.method === "DELETE" ? /^\/agents\/(.+)$/.exec(path)?.[1] : undefined;
     const kept = gone && (await builtIn(gone))?.key === "system";
-    const answer = await ask(request.method, path, request.method === "GET" ? undefined : await request.text());
+    const answer = await ask(request.method, only ? `${path}?${only}` : path, request.method === "GET" ? undefined : await request.text());
     if (gone && answer.ok) {
       agents?.end(gone);
       if (kept && (await agents?.forgetKey(gone))) return Response.json({ code: "key_left", message: "The access is taken back, but the key of its AI is still in the system's store, under Infrarium AI key." }, { status: 500 });

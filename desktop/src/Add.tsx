@@ -1,55 +1,48 @@
-import { useEffect, useState } from "react";
+// Adding to the world. Everything here only reads, or writes on the map: nothing real is made.
+import { ArrowLeft, Building2, Cloud, FileCode2, Folder, FolderOpen, Server, Terminal, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { shapeOfThing } from "./atlas";
 import { call, type Schemas } from "./client";
-import type { Tree } from "./nest";
-import { PlacePicker } from "./Place";
+import { PlaceField, useAll, useAttempt } from "./common";
+import { Badge, Banner, Button, Checkbox, Empty, Facts, Field, Input, Line, More, Panel, toasts } from "./ds";
+import type { WThing } from "./ds/world/layout";
+import { Model } from "./ds/world/Model";
 import { T } from "./text";
 
-const TOOL = { opentofu: "OpenTofu", terraform: "Terraform", unknown: "OpenTofu / Terraform" };
-const PLACES = ["site", "host", "cloud", "account", "region", "network", "group", "service"];
-
-/** Runs one request at a time and says beside the button how it went. */
-function useAttempt(reload: () => Promise<void>) {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string>();
-  const [done, setDone] = useState<string>();
-  const attempt = async (work: () => Promise<string | void>) => {
-    setBusy(true);
-    setProblem(undefined);
-    setDone(undefined);
-    try {
-      const added = await work();
-      if (added) {
-        await reload();
-        setDone(T.added(added));
-      }
-    } catch (e) {
-      setProblem((e as Error).message);
-    }
-    setBusy(false);
-  };
-  const said = <div role="status">{done && <p className="done">✓ {done}</p>}{problem && <p role="alert" className="alert">{problem}</p>}</div>;
-  return { busy, attempt, said };
+export type Way = "code" | "servers" | `place ${string}` | `thing ${string}`;
+interface Props {
+  way?: Way; onWay(w?: Way): void; onClose?(): void;
+  /** Where new things go: the place one is in, when a person made it. */
+  place: string; onPlace(id: string): void; onDraft?(t?: WThing): void; onAdded?(id?: string): void;
 }
+const PLACES: [string, LucideIcon][] = [["site", Building2], ["host", Server], ["cloud", Cloud], ["group", Folder]];
+const THINGS = ["compute", "database", "storage", "balancer", "policy", "gateway", "network", "other"] as const;
+const told = (x: string) => void toasts.add({ title: T.added(x) });
 
-export function Add({ tree, reload }: { tree: Tree; reload(): Promise<void> }) {
+export function Add(p: Props) {
+  const { theme } = useAll();
+  if (p.way === "code") return <Code {...p} />;
+  if (p.way === "servers") return <Servers {...p} />;
+  if (p.way) return <Hand key={p.way} {...p} way={p.way} />;
+  const things = <div className="pick">{THINGS.map((k) => <Line key={k} start={<Model kind={shapeOfThing({ id: "", kind: k, label: "" })} theme={theme} />} title={T.thingKind[k]} text={T.thingText[k]} onClick={() => p.onWay(`thing ${k}`)} />)}</div>;
   return (
-    <>
-      <Code tree={tree} reload={reload} />
-      <Servers tree={tree} reload={reload} />
-      <Hand tree={tree} reload={reload} />
-    </>
+    <Panel title={T.add} sub={p.onClose ? T.addText : undefined} onClose={p.onClose}>
+      <div><h3 className="h-section">{T.readIt}</h3>
+        <Line start={<span className="mark agent"><FileCode2 aria-hidden /></span>} title={T.code} text={T.codeShort} onClick={() => p.onWay("code")} />
+        <Line start={<span className="mark agent"><Terminal aria-hidden /></span>} title={T.servers} text={T.serversShort} onClick={() => p.onWay("servers")} /></div>
+      <div><h3 className="h-section">{T.placeByHand}</h3>
+        {PLACES.map(([k, I]) => <Line key={k} start={<I aria-hidden />} title={T.kind[k]} text={T.placeText[k]} onClick={() => p.onWay(`place ${k}`)} />)}</div>
+      {p.onClose ? <div><h3 className="h-section">{T.thingByHand}</h3>{things}</div> : <More title={T.thingByHand}>{things}</More>}
+    </Panel>
   );
 }
 
-type Props = Parameters<typeof Add>[0];
+const Back = ({ onWay }: Pick<Props, "onWay">) => <button type="button" className="link small muted row" onClick={() => onWay()}><ArrowLeft aria-hidden size={14} />{T.add}</button>;
+const key = (e: Pick<Schemas["Environment"], "directory" | "varFile">) => `${e.directory}\n${e.varFile ?? ""}`;
 
-const key = (e: Schemas["Environment"]) => `${e.directory}\n${e.varFile ?? ""}`;
-
-function Code({ tree, reload }: Props) {
-  const [found, setFound] = useState<Schemas["Detection"]>();
-  const [chosen, setChosen] = useState<string[]>([]);
-  const [adding, setAdding] = useState("");
-  const { busy, attempt, said } = useAttempt(reload);
+function Code({ onWay, onClose, onAdded }: Props) {
+  const { world } = useAll(), { busy, attempt, said } = useAttempt();
+  const [found, setFound] = useState<Schemas["Detection"]>(), [chosen, setChosen] = useState<string[]>([]), [adding, setAdding] = useState("");
   const pick = () => attempt(async () => {
     const path = await window.infrarium.pickFolder();
     if (!path) return;
@@ -57,11 +50,10 @@ function Code({ tree, reload }: Props) {
     setFound(undefined);
     setFound(await call("POST", "/detect", { path }));
   });
-  const all = found?.environments ?? [];
-  const known = new Set(tree.world.sources.filter((s) => s.path === found?.path).map((s) => key({ ...s, resources: 0 })));
-  const free = all.filter((e) => !e.problem && !known.has(key(e)));
+  const all = found?.environments ?? [], known = new Set(world.sources.filter((s) => s.path === found?.path).map(key));
+  const free = all.filter((e) => !e.problem && !known.has(key(e))), only = all.length === 1 ? all[0] : undefined;
   // Several projects may have nothing to do with each other, so none is chosen for the person.
-  const wanted = all.length === 1 ? free : free.filter((e) => chosen.includes(key(e)));
+  const wanted = only ? free : free.filter((e) => chosen.includes(key(e)));
   const add = () => attempt(async () => {
     const added: string[] = [];
     try {
@@ -70,121 +62,74 @@ function Code({ tree, reload }: Props) {
         const p = await call<Schemas["Project"]>("POST", "/projects", { path: found!.path, directory, varFile });
         added.push(`${p.name} / ${p.environment}`);
       }
-    } catch (e) {
-      if (added.length) await reload(); // the ones before it are there
-      throw e;
     } finally {
       setAdding("");
     }
-    return added.length === 1 ? added[0]! : T.nProjects(added.length);
-  });
-  const only = all.length === 1 ? all[0]! : undefined;
-  const trouble = (problem: string) => <div role="alert" className="alert">{T.unreadableCode}<small className="code" lang="en">{problem}</small><small>{T.fixThenRetry}</small></div>;
+    told(added.length === 1 ? added[0]! : T.nProjects(added.length));
+  }).then((ok) => ok && onAdded?.());
   return (
-    <section className="card">
-      <h2>{T.code}</h2>
-      <p>{T.codeText}</p>
-      {found && !all.length && <p>{T.noProject}</p>}
-      {found && all.length > 0 && (
-        <dl>
-          <div><dt>{T.folder}</dt><dd>{found.path}</dd></div>
-          <div><dt>{T.toolFound}</dt><dd>{TOOL[found.tool]}</dd></div>
-          {only && !only.problem && <div><dt>{T.inCode}</dt><dd>{only.resources}</dd></div>}
-        </dl>
-      )}
-      {only?.problem && trouble(only.problem)}
-      {all.length > 1 && (
-        <fieldset className="many">
-          <legend>{T.severalProjects(all.length)}</legend>
-          <p>{T.severalText}</p>
-          <div className="checks">
-            {all.map((e) => (
-              <label key={key(e)} className="check">
-                <input type="checkbox" disabled={busy || !free.includes(e)} checked={known.has(key(e)) || chosen.includes(key(e))} onChange={(x) => setChosen(x.target.checked ? [...chosen, key(e)] : chosen.filter((c) => c !== key(e)))} />
-                <span>{e.name}{e.directory !== "." && e.name !== e.directory && <small className="code">{e.directory}</small>}{e.problem && <small lang="en">{e.problem}</small>}</span>
-                <span className="pill">{known.has(key(e)) ? T.alreadyAdded : e.problem ? T.unreadableOne : T.resources(e.resources)}</span>
-              </label>
-            ))}
-          </div>
-          {free.length > 1 && <button className="link" disabled={busy} onClick={() => setChosen(wanted.length === free.length ? [] : free.map(key))}>{wanted.length === free.length ? T.chooseNone : T.chooseAll}</button>}
-        </fieldset>
-      )}
-      {(only ? [only] : wanted).some((e) => !e.problem && !e.resources) && <p className="note">{T.nothingRead}</p>}
-      <div className="row">
-        {all.length > 0 && !only?.problem && <button className="main" disabled={busy || !wanted.length} onClick={add}>{only ? (free.length ? T.import : T.alreadyAdded) : T.importChosen(wanted.length)}</button>}
-        <button disabled={busy} onClick={pick}>{found ? T.chooseOther : T.choose}</button>
-      </div>
+    <Panel title={T.code} sub={T.codeText} onBack={<Back onWay={onWay} />} onClose={onClose}
+      footer={found && all.length > 0 && !only?.problem ? <><Button variant="primary" size="lg" full busy={busy} disabled={!wanted.length} onClick={add}>{only ? (free.length ? T.import : T.alreadyAdded) : T.importChosen(wanted.length)}</Button><Button variant="ghost" full disabled={busy} onClick={pick}>{T.chooseOther}</Button></> : undefined}>
+      {!found && <Empty icon={FolderOpen} title={T.whichFolder} text={T.folderText} action={<Button variant="primary" busy={busy} onClick={pick}>{T.choose}</Button>} />}
+      {found && !all.length && <Empty icon={FolderOpen} title={T.noProject} text={found.path} action={<Button onClick={pick} busy={busy}>{T.chooseOther}</Button>} />}
+      {only && <Facts rows={[[T.folder, found!.path], [T.environment, only.name], ...(only.problem ? [] : [[T.inCode, only.resources] as [string, number]])]} />}
+      {only?.problem && <><div role="alert"><Banner tone="warn"><b>{T.unreadableCode}</b> <span className="code" lang="en">{only.problem}</span></Banner></div><p className="muted">{T.fixThenRetry}</p><Button onClick={pick} busy={busy}>{T.chooseOther}</Button></>}
+      {all.length > 1 && <>
+        <div><p className="h-section">{T.severalProjects(all.length)}</p><p className="muted">{T.severalText}</p></div>
+        {free.length > 1 && <div><Button size="sm" disabled={busy} onClick={() => setChosen(wanted.length === free.length ? [] : free.map(key))}>{wanted.length === free.length ? T.chooseNone : T.chooseAll}</Button></div>}
+        <div className="stack">{all.map((e) => (
+          <Checkbox key={key(e)} label={e.name} hint={<>{e.directory !== "." && e.name !== e.directory && <span className="code">{e.directory} </span>}{e.problem && <span lang="en">{e.problem}</span>}</>} disabled={busy || !free.includes(e)} checked={known.has(key(e)) || chosen.includes(key(e))}
+            end={<Badge tone={e.problem ? "warn" : undefined}>{known.has(key(e)) ? T.alreadyAdded : e.problem ? T.unreadableOne : T.resources(e.resources)}</Badge>} onChange={(on) => setChosen(on ? [...chosen, key(e)] : chosen.filter((c) => c !== key(e)))} />
+        ))}</div></>}
+      {(only ? [only] : wanted).some((e) => !e.problem && !e.resources) && <p className="muted small">{T.nothingRead}</p>}
       {adding && <p role="status">{adding}</p>}
       {said}
-    </section>
+    </Panel>
   );
 }
 
-function Servers({ tree, reload }: Props) {
-  const [hosts, setHosts] = useState<string[]>();
-  const [chosen, setChosen] = useState<string[]>([]);
-  const [parent, setParent] = useState("");
-  const { busy, attempt, said } = useAttempt(reload);
+function Servers({ onWay, onClose, place, onPlace, onAdded }: Props) {
+  const { world } = useAll(), { busy, attempt, said } = useAttempt();
+  const [hosts, setHosts] = useState<string[]>(), [chosen, setChosen] = useState<string[]>([]);
   useEffect(() => void call<Schemas["Discovery"]>("GET", "/discover").then((d) => setHosts(d.sshHosts), () => setHosts([])), []);
-  const known = new Set(tree.world.things.map((t) => t.host));
+  const known = new Set(world.things.map((t) => t.host));
   const add = () => attempt(async () => {
-    for (const host of chosen) await call("POST", "/world/items", { sort: "thing", kind: "compute", name: host, host, parent } satisfies Schemas["NewItem"]);
+    let last: string | undefined;
+    for (const host of chosen) last = (await call<{ id: string }>("POST", "/world/items", { sort: "thing", kind: "compute", name: host, host, parent: place } satisfies Schemas["NewItem"])).id;
+    told(chosen.join(", "));
     setChosen([]);
-    return chosen.join(", ");
+    onAdded?.(last);
   });
   return (
-    <section className="card">
-      <h2>{T.servers}</h2>
-      {hosts && !hosts.length ? <p>{T.noServers}</p> : (
-        <>
-          <p>{T.serversText}</p>
-          <div className="checks">
-            {hosts?.map((h) => (
-              <label key={h} className="check">
-                <input type="checkbox" disabled={known.has(h)} checked={known.has(h) || chosen.includes(h)} onChange={(e) => setChosen(e.target.checked ? [...chosen, h] : chosen.filter((x) => x !== h))} />
-                {h}{known.has(h) && <span className="pill">{T.alreadyAdded}</span>}
-              </label>
-            ))}
-          </div>
-          {chosen.length > 0 && <PlacePicker tree={tree} label={T.inside} value={parent} onChange={setParent} />}
-          <div className="row"><button disabled={busy || !chosen.length} onClick={add}>{T.addChosen(chosen.length)}</button></div>
-        </>
-      )}
+    <Panel title={T.servers} sub={T.serversText} onBack={<Back onWay={onWay} />} onClose={onClose}
+      footer={hosts?.length ? <Button variant="primary" size="lg" full busy={busy} disabled={!chosen.length} onClick={add}>{T.addChosen(chosen.length)}</Button> : undefined}>
+      {hosts && !hosts.length && <Empty icon={Terminal} title={T.noServers} text={T.noServersText} />}
+      <div className="stack">{hosts?.map((h) => <Checkbox key={h} label={h} disabled={known.has(h)} checked={known.has(h) || chosen.includes(h)} end={known.has(h) && <Badge>{T.alreadyAdded}</Badge>} onChange={(on) => setChosen(on ? [...chosen, h] : chosen.filter((x) => x !== h))} />)}</div>
+      {chosen.length > 0 && <PlaceField label={T.where} value={place} onChange={onPlace} />}
       {said}
-    </section>
+    </Panel>
   );
 }
 
-function Hand({ tree, reload }: Props) {
-  const [what, setWhat] = useState("place site");
-  const [name, setName] = useState("");
-  const [parent, setParent] = useState("");
-  const { busy, attempt, said } = useAttempt(reload);
-  const add = (e: React.FormEvent) => {
-    e.preventDefault();
-    void attempt(async () => {
-      const [sort, kind] = what.split(" ") as ["place" | "thing", string];
-      await call("POST", "/world/items", { sort, kind, name, parent } satisfies Schemas["NewItem"]);
-      setName("");
-      return name;
-    });
-  };
+function Hand({ way, onWay, onClose, place, onPlace, onDraft, onAdded }: Props & { way: Way }) {
+  const { theme, world } = useAll(), { busy, attempt, said } = useAttempt(), [name, setName] = useState("");
+  const [sort, kind] = way.split(" ") as ["place" | "thing", string], isThing = sort === "thing", label = (isThing ? T.thingKind : T.kind)[kind]!;
+  const draft = useMemo<WThing | undefined>(() => (isThing ? { id: "draft", name: name.trim() || label, kind: shapeOfThing({ id: "", kind: kind as "other", label: "" }), place, change: "add" } : undefined), [isThing, name, label, kind, place]);
+  useEffect(() => { onDraft?.(draft); return () => onDraft?.(undefined); }, [draft]); // eslint-disable-line
+  const taken = name.trim() && [...world.places, ...world.things].some((x) => x.origin === "hand" && x.name.toLowerCase() === name.trim().toLowerCase());
   return (
-    <form className="card" onSubmit={add}>
-      <h2>{T.hand}</h2>
-      <p>{T.handText}</p>
-      <div className="fields">
-        <label>{T.what}
-          <select value={what} onChange={(e) => setWhat(e.target.value)}>
-            <optgroup label={T.isPlace}>{PLACES.map((k) => <option key={k} value={`place ${k}`}>{T.kind[k]}</option>)}</optgroup>
-            <optgroup label={T.isThing}>{Object.entries(T.thingKind).map(([k, v]) => <option key={k} value={`thing ${k}`}>{v}</option>)}</optgroup>
-          </select>
-        </label>
-        <label>{T.name}<input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} /></label>
-        <PlacePicker tree={tree} label={T.inside} value={parent} onChange={setParent} />
-      </div>
-      <div className="row"><button disabled={busy || !name.trim()}>{T.add}</button></div>
-      {said}
+    <form style={{ height: "100%" }} onSubmit={(e) => { e.preventDefault(); if (name.trim()) void attempt(async () => {
+      const made = await call<{ id: string }>("POST", "/world/items", { sort, kind, name: name.trim(), parent: place } satisfies Schemas["NewItem"]);
+      told(name.trim());
+      onDraft?.(undefined);
+      onAdded?.(made.id);
+    }); }}>
+      <Panel title={label} sub={(isThing ? T.thingText : T.placeText)[kind]} start={draft && <Model kind={draft.kind} theme={theme} size={48} />} onBack={<Back onWay={onWay} />} onClose={onClose}
+        footer={<><Button type="submit" variant="primary" size="lg" full busy={busy} disabled={!name.trim()}>{T.addToMap}</Button><p className="muted small" style={{ textAlign: "center" }}>{T.onlyMap}</p></>}>
+        <Field label={T.name} hint={taken ? T.sameName : undefined}>{(p) => <Input {...p} autoFocus value={name} maxLength={120} placeholder={T.nameLike[kind] ?? label} onChange={(e) => setName(e.target.value)} />}</Field>
+        <PlaceField label={T.where} value={place} onChange={onPlace} />
+        {said}
+      </Panel>
     </form>
   );
 }

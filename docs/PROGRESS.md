@@ -8,7 +8,7 @@
 |---|---|
 | 0 Design | Approved 2026-12-26 |
 | 1 Import and view | Built and tested on Linux. Waiting for the owner to try it on Windows, run the performance test there, and approve |
-| 1b One world, read-only agents | Built and tested on Linux. Waiting for the owner |
+| 1b One world, read-only agents | Built and tested on Linux, with the new interface the owner approved. Waiting for the owner to try it on Windows |
 | 2 Simulate and cost | Not started |
 | 3 Apply, revisions, destroy, rollback | Not started |
 | 4 MCP, CLI, autonomy, rules | Not started |
@@ -37,18 +37,18 @@
 
 ## Milestone 1b, part 2
 
-- The app opens on one world, where it was left. Each level shows its places and what is right inside; a place opens with a double-click, a button or the search.
+- The app opens on one world, where it was left. Each level shows its places and what is right inside; a place opens with a click, the wheel or the search.
 - A menu with World and Settings. Agents and Changes appear when they work.
-- Search at every level, a filter by project or provider, "See it all", closer and farther, and the keyboard: `/`, `0`, `+`, `-`, Escape.
+- Search at every level, a filter by project or provider, "See it all", closer and farther, and the keyboard: Ctrl K, `/`, `0`, `+`, `-`, Escape.
 - English and French. A test keeps the French complete for the engine's words. **Notes about unreadable code, messages from OpenTofu and what tools tell an agent stay in English.**
 - A sign for each kind of thing, the same for every provider.
 - The place, view, filter and choice are kept between visits. The exact camera position is not.
 
 | Proof | Test |
 |---|---|
-| Things stay inside their places at every level, and links end at the edge | `desktop/src/nest.test.ts` |
+| Things stay inside their places at every level, and links end at the edge | `desktop/src/atlas.test.ts` |
 | Four places, going in and up, search, filter, language, forgetting a source, in the real app | `desktop/e2e/app.test.ts` |
-| Thousands of blocks with many places still take 2 draw calls | `npm run perf` |
+| Thousands of blocks with many places still take about 10 draw calls | `npm run perf` |
 
 ## Milestone 1b, part 3
 
@@ -102,7 +102,7 @@ The owner opened the app on Windows, and Claude Code connected over MCP there an
 
 - Sources kept by the Milestone 1 version had no places, so the world named them after the provider in the code, such as "null". The engine now reads such sources again when it starts. If their files are gone, it places them by their type.
 - A folder that holds several projects says so and lists them. None is chosen for the person, and several can be added at once. Names that repeat show their directory.
-- Everything done in Infrarium can be listed, for the whole or one element (`GET /v1/activity`, `infrarium activity`, tool `activity_list`). The app does not show it yet: it belongs to the new interface.
+- Everything done in Infrarium can be listed, for the whole or one element (`GET /v1/activity`, `infrarium activity`, tool `activity_list`). The app shows it for each element, under "Who did what", and the last call of each agent in the world.
 - What an agent can write inside Infrarium is now said on screen: it adds code that it read at once, and suggests other additions, which a person confirms. Only a person removes them. The two tools that take a folder are not given to built-in agents or to agents limited to some places.
 
 | Proof | Test |
@@ -110,6 +110,26 @@ The owner opened the app on Windows, and Claude Code connected over MCP there an
 | Old sources are placed, also without their files, and what was filed by hand stays | `TestWhatAnOlderVersionReadIsPlaced` |
 | Who did what, to what and when, also for what is gone; an agent limited to some places does not see it | `TestActivitySaysWhoDidWhatToWhat` |
 | Many projects in one folder | `TestAFolderOfManyProjects`, `desktop/e2e/app.test.ts` |
+
+## The new interface
+
+After trying Milestone 1b, the owner found its interface raw, overloaded and unclear. A design system and a 3D prototype were made, approved by the owner on 2026-12-26, then put into the app. The engine and the contract did not change for it.
+
+- `desktop/src/ds/` holds every look and the 3D world, shared by the app and the prototype. See its [README](../desktop/src/ds/README.md).
+- One bar on the left (World, Agents, Settings, and the tree of places), one way to add, one panel on the right, one command to search (Ctrl K). Technical details stay folded until asked for.
+- "Right now" in the world says what waits for the person and what each agent did last. A question from an agent is answered beside what it is about.
+- Three ways to look: simple, open to the Internet, and what needs a look.
+- What is drawn by hand appears in its place while it is being named.
+- The wheel zooms out from anywhere, whatever has the focus. It used to stop after a click on a place or a thing.
+
+| Proof | Test |
+|---|---|
+| Every journey of Milestones 1 and 1b, in the real app | `desktop/e2e/app.test.ts` |
+| Zooming out after a click made as a hand does it, and over a name | "the wheel zooms out again" in `desktop/e2e/app.test.ts` |
+| Places, projects and environments stay apart, and every count is right | `desktop/src/atlas.test.ts` |
+| No error, and nothing refused by the page's security policy, during all of it | "nothing went wrong" in `desktop/e2e/app.test.ts` |
+
+Not tested: the new interface on Windows or macOS, and on a real graphics card.
 
 ## Limits of Milestone 1b
 
@@ -135,7 +155,7 @@ Not tested: a real Azure account, or a comparison with the real Azure provider. 
 
 | Proof | Test |
 |---|---|
-| The scene has every resource of the shop, in the right place, with the right links | `engine/adapters/opentofu/static_test.go`, `desktop/src/layout.test.ts`, `desktop/e2e/app.test.ts` |
+| The scene has every resource of the shop, in the right place, with the right links | `engine/adapters/opentofu/static_test.go`, `desktop/src/atlas.test.ts`, `desktop/e2e/app.test.ts` |
 | With the real AWS provider, the plan has the same 33 resources as the static reading | `TestCompareWithAWSProvider` |
 | Project files, state and `tofu plan` are the same before and after | `TestCompareLeavesProjectStateAndPlanUnchanged` |
 | A planted secret never reaches the interface or the database | `noSecrets` in `engine/internal/api/server_test.go`, `TestSensitiveValuesStayHidden` |
@@ -186,3 +206,4 @@ Not tested: a real Azure account, or a comparison with the real Azure provider. 
 - 2026-12-26: independent review of Milestone 1 by a fresh subagent: 20 confirmed findings. The main ones: the page could trust a project without the system's question, comparing could miss the real state or create a workspace, some unknown values were shown as facts, and sensitive values could leak through `for_each`. All fixed, each with a test in `review_test.go`, `server_test.go` or `app.test.ts`, except switching off Electron's unused features (Milestone 6) and absolute paths, both listed above. The corrected version has not had a second review.
 - 2026-12-26: after trying the app, the owner asked for one global view, no provider or AI favoured, infrastructures inside infrastructures, a guided start and a menu (D-29 to D-33), and gave the go-ahead for Milestone 1b.
 - 2026-12-26: Milestone 1b built. Independent review by a fresh subagent: 17 confirmed findings and 4 suspicions, all fixed with tests except where listed here. The main ones: "who can reach what" could promise a way that a rule blocks, or deny one that an address range allows; a Deny for another protocol hid an open port in Azure; an agent limited to some places could read notes about others, or see more after a project moved; and the command to connect an agent lost its `--` in PowerShell, which was reproduced and fixed with a real PowerShell on Linux. The corrected version has not had a second review.
+- 2026-12-26: the owner approved the new design, with Base UI and Lucide (D-37). It replaced the interface of Milestone 1b, and the automatic journeys were rewritten for it. They found a list of choices hidden behind its own window, fixed.

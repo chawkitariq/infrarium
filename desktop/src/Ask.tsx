@@ -1,7 +1,8 @@
+import { MessageCircle, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cite } from "./ais";
-import type { Schemas } from "./client";
-import type { Tree } from "./nest";
+import { Problem, useAll, type Agent } from "./common";
+import { Avatar, Button, Empty, Panel, Select } from "./ds";
 import { language, T } from "./text";
 import { explain } from "./words";
 
@@ -43,44 +44,40 @@ export const named = (talk?: Talk): string[] => {
 };
 
 /** A question about what is on the screen, and the answer beside it. */
-export function Ask({ tree, agents, agent, onAgent, talk = NONE, where, onAsk, onReset, onSee }: {
-  tree: Tree; agents: Schemas["Agent"][]; agent: Schemas["Agent"]; onAgent(id: string): void; talk?: Talk; where: string; onAsk(id: string, text: string, where: string): Promise<boolean>; onReset(id: string): void; onSee(id: string): void;
-}) {
-  const [text, setText] = useState("");
-  const end = useRef<HTMLDivElement>(null);
+export function AskPanel({ agent, onAgent, where, onSee, onClose, onConnect }: { agent?: Agent; onAgent(id: string): void; where: string; onSee(id: string): void; onClose(): void; onConnect(): void }) {
+  const { agents, talks, atlas, onAsk, onReset, example } = useAll(), [text, setText] = useState("");
+  const talk = (agent && talks[agent.id]) || NONE, end = useRef<HTMLDivElement>(null), helpers = agents.filter((a) => a.ai);
   const cited = useMemo(() => talk.lines.map((l) => (l.from === "agent" ? cite(l.text).parts : [{ text: l.text }])), [talk.lines]);
   useEffect(() => void end.current?.scrollIntoView({ block: "nearest" }), [talk.lines.length, talk.doing]);
-  const send = async () => {
-    const q = text.trim();
+  if (!agent || example) return <Panel title={T.askIt} onClose={onClose}><Empty icon={MessageCircle} title={T.noHelper} text={example ? T.notInExample : agents.length ? T.noHelperButProgram(agents.map((a) => a.name).join(", ")) : T.noHelperText} action={!example && <Button variant="primary" onClick={onConnect}>{T.connect}</Button>} /></Panel>;
+  const send = async (q: string) => {
     if (!q || talk.busy) return;
     setText("");
     if (!(await onAsk(agent.id, q, where))) setText(q);
   };
   return (
-    <section className="talk" aria-label={T.askTitle(agent.name)}>
-      {agents.length > 1
-        ? <select aria-label={T.askWho} value={agent.id} onChange={(e) => onAgent(e.target.value)}>{agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
-        : <h2>{agent.name}</h2>}
-      {talk.lines.length > 0 && !talk.busy && <button className="link" onClick={() => onReset(agent.id)}>{T.newTalk}</button>}
-      {(talk.lines.length > 0 || talk.busy) && (
-        <div className="lines" role="log">
-          {talk.lines.map((l, i) => (
-            <p key={i} className={l.from}>
-              {cited[i]!.map((p, k) => ("text" in p ? <span key={k}>{p.text}</span>
-                : tree.chain(p.id).length ? <button key={k} type="button" className="n" title={tree.name(p.id)} aria-label={`${p.n}: ${tree.name(p.id)}`} onClick={() => onSee(p.id)}>{p.n}</button>
-                  : <span key={k} className="small"> ({T.notInWorld})</span>))}
-            </p>
+    <Panel title={T.askTitle(agent.name)} onClose={onClose}
+      sub={helpers.length > 1 && <Select quiet label={T.askWho} value={agent.id} onChange={onAgent} options={helpers.map((a) => ({ value: a.id, label: a.name }))} />}
+      footer={<form className="stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); void send(text.trim()); }}>
+        <textarea className="input" rows={3} maxLength={4000} autoFocus aria-label={T.yourQuestion} placeholder={T.askSomething} value={text} onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text.trim()); } }} />
+        {talk.busy ? <Button full icon={Square} onClick={() => void window.infrarium.aiStop(agent.id)}>{T.stop}</Button> : <Button type="submit" variant="agent" full disabled={!text.trim()}>{T.send}</Button>}
+        {talk.tokens !== undefined && talk.limit && <p className="muted small">{T.used(talk.tokens, talk.limit)}</p>}
+      </form>}>
+      {!talk.lines.length && !talk.busy ? (
+        <div className="stack"><p className="muted">{T.askText}</p>{T.askLike.map((q) => <Button key={q} style={{ justifyContent: "flex-start" }} onClick={() => void send(q)}>{q}</Button>)}</div>
+      ) : (
+        <div className="talk" role="log">
+          {talk.lines.map((l, i) => l.from === "you" ? <p key={i} className="said">{l.text}</p> : l.from === "problem" ? <Problem key={i}>{l.text}</Problem> : (
+            <p key={i} className="answer">{cited[i]!.map((p, k) => ("text" in p ? <span key={k}>{p.text}</span>
+              : atlas.has(p.id) ? <button key={k} type="button" className="ref" title={atlas.name(p.id)} aria-label={`${p.n}: ${atlas.name(p.id)}`} onClick={() => onSee(p.id)}>{p.n}</button>
+                : <span key={k} className="muted small"> ({T.notInWorld})</span>))}</p>
           ))}
-          {talk.busy && <p className="small" role="status">{talk.doing ? T.doing[talk.doing] ?? T.thinking : T.thinking}</p>}
+          {talk.busy && <p className="row muted" role="status"><Avatar name={agent.name} busy />{talk.doing ? T.doing[talk.doing] ?? T.thinking : T.thinking}</p>}
+          {!talk.busy && <div><Button size="sm" variant="ghost" onClick={() => onReset(agent.id)}>{T.newTalk}</Button></div>}
           <div ref={end} />
         </div>
       )}
-      <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
-        <textarea rows={2} maxLength={4000} aria-label={T.askTitle(agent.name)} placeholder={T.askSomething} value={text} onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
-        {talk.busy ? <button type="button" onClick={() => void window.infrarium.aiStop(agent.id)}>{T.stop}</button> : <button className="main" disabled={!text.trim()}>{T.askIt}</button>}
-      </form>
-      {talk.tokens !== undefined && talk.limit && <p className="small">{T.used(talk.tokens, talk.limit)}</p>}
-    </section>
+    </Panel>
   );
 }
