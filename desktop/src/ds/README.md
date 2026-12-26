@@ -42,6 +42,8 @@ Put `Providers` once around the app. Theme: `data-theme="light" | "dark"` on `<h
 | Orange tint, ring and sign | `tone: "warn"` | Needs attention |
 | Faded, no name | outside `level` | Elsewhere |
 
+The wheel zooms wherever the pointer is, also over what floats in the same holder as the world, unless that scrolls. The callbacks given to `MapControls` must never change: if they do between press and release, the controls stay deaf to the wheel.
+
 Things must be stable between renders (`useMemo`), or the layout is computed again.
 
 ## Prototype and reference page
