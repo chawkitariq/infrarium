@@ -1,6 +1,6 @@
 # Progress
 
-**Current milestone: 1, Import and view a project.** Started 2026-12-26 after the owner's go-ahead.
+**Current milestone: 1b, One world, with read-only agents.** Started 2026-12-26 after the owner's go-ahead, on branch `milestone-1b`.
 
 ## State
 
@@ -8,6 +8,7 @@
 |---|---|
 | 0 Design | Approved 2026-12-26 |
 | 1 Import and view | Built and tested on Linux. Waiting for the owner to try it on Windows, run the performance test there, and approve |
+| 1b One world, read-only agents | Part 1 of 6 done: neutral base and nested places, in the engine, API and CLI. The app still opens one project at a time |
 | 2 Simulate and cost | Not started |
 | 3 Apply, revisions, destroy, rollback | Not started |
 | 4 MCP, CLI, autonomy, rules | Not started |
@@ -17,6 +18,22 @@
 ## Needed from the owner
 
 1. Try the portable folder on the Windows computer, and run `Performance test.cmd` in it.
+
+## Milestone 1b, part 1
+
+- Places inside places, to any depth, with a summary at every level: `infrarium world`, `infrarium world PLACE`.
+- Two clouds read with the same words for networks, access and balancers: AWS and Azure.
+- Places, things and links declared by hand. Agents suggest; a human confirms.
+- Any provider's connection instead of an AWS profile. Earlier databases are copied, then upgraded.
+
+| Proof | Test |
+|---|---|
+| An office, a VPS and two clouds in one world, filed and moved without touching the folders | `TestOneWorldFromFourPlaces` |
+| "Can the internet reach this server?" gives the right answer in both clouds | `engine/adapters/opentofu/dialect_test.go` |
+| An unreadable project hides nothing | `TestOneUnreadableProjectHidesNothing` |
+| Agents cannot confirm, move or forget | `TestAgentsSuggestAndHumansDecide` |
+
+Not tested: a real Azure account, or a comparison with the real Azure provider. Azure subscriptions are found from the names Azure CLI saved.
 
 ## What Milestone 1 can do
 
@@ -48,7 +65,7 @@
 - Health, cost, history, agents, changes and the timeline are not built. The app says so where they will appear.
 - "Exists" comes from OpenTofu's comparison. It is as old as that comparison, not live.
 - Never tested against a real AWS account or an S3 state backend: no credentials are used in development.
-- Plain-language names and placement cover common AWS types. Other resources appear as "other", outside the network.
+- Plain-language names and placement cover common AWS and Azure types. Other resources appear as "other", outside the network.
 - Modules from a registry or Git are not downloaded by the static reading; a note says so, and comparing shows them.
 - A module kept outside the chosen folder cannot be read or compared: choose the parent folder.
 - Values the static reading cannot compute are shown as unknown. When that affects how many there are, where something is, or who can reach it, a note says so.
@@ -81,3 +98,4 @@
 - 2026-12-26: owner approved the design and the desktop wireframes; Milestone 1 started.
 - 2026-12-26: Milestone 1 built: engine, command line, desktop app, tests on Linux.
 - 2026-12-26: independent review of Milestone 1 by a fresh subagent: 20 confirmed findings. The main ones: the page could trust a project without the system's question, comparing could miss the real state or create a workspace, some unknown values were shown as facts, and sensitive values could leak through `for_each`. All fixed, each with a test in `review_test.go`, `server_test.go` or `app.test.ts`, except switching off Electron's unused features (Milestone 6) and absolute paths, both listed above. The corrected version has not had a second review.
+- 2026-12-26: after trying the app, the owner asked for one global view, no provider or AI favoured, infrastructures inside infrastructures, a guided start and a menu (D-29 to D-33), and gave the go-ahead for Milestone 1b.

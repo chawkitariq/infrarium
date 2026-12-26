@@ -32,6 +32,12 @@
 | D-26 | Project files are read in a separate process with time and memory limits, because a folder is not trusted yet when it is read | Accepted |
 | D-27 | Trust is given to a project together with one AWS profile, and ends when what its code runs changes | Accepted |
 | D-28 | GitHub Actions runs once at the end of each milestone, not on small changes. Every run needs the owner's yes | Decided by the owner, 2026-12-26 |
+| D-29 | A new Milestone 1b: one world, first launch, menu, settings, and agents connected **read-only**. Acting stays in Milestone 4 | Decided by the owner, 2026-12-26 |
+| D-30 | No provider has a special place. Version 1 manages whatever is described in code, with one autonomy rule everywhere: a known effect may be automatic within the limits, an unknown one asks | Decided by the owner, 2026-12-26 |
+| D-31 | The whole infrastructure is made of infrastructures inside infrastructures, to any depth, and grows by importing or creating | Decided by the owner, 2026-12-26 |
+| D-32 | No AI has a special place. Known agents and models are offered as an equal list, plus any compatible one | Decided by the owner, 2026-12-26 |
+| D-33 | Four menu entries: World, Changes, Agents, Settings | Decided by the owner, 2026-12-26 |
+| D-34 | Trust names one connection per provider at most, instead of one AWS profile (replaces that part of D-27) | Chosen by Claude, easy to change |
 
 D-12, D-19 and D-20 are slightly **stricter than the brief's table** in Full access. Approving the documents accepts that.
 
@@ -47,7 +53,7 @@ D-12, D-19 and D-20 are slightly **stricter than the brief's table** in Full acc
 
 **Cost of this choice.** We maintain an agent loop and provider adapters, users pay their provider directly, and one kind of secret now needs a safe place (D-21).
 
-**Order.** External agents in Milestone 4, built-in agents in Milestone 5. The rules must first be proven against agents we do not control, and unattended repair in Milestone 5 is where built-in agents matter most.
+**Order.** Changed by D-29: both connect in Milestone 1b, read-only, and may act from Milestone 4. The original reason was: external agents in Milestone 4, built-in agents in Milestone 5. The rules must first be proven against agents we do not control, and unattended repair in Milestone 5 is where built-in agents matter most.
 
 ## D-07 Where do prices come from?
 
@@ -80,3 +86,28 @@ The brief's autonomy table does not mention IAM. A role change can grant more th
 This is a schedule, not a permission: **the owner is asked before every run**. Prefer Windows to macOS for extra runs, because macOS costs more per minute. Reconsider once the repository is public, where GitHub's standard machines are free.
 
 For Milestone 1, the run comes after the owner has tried the Windows copy and any problems found are fixed.
+
+## D-31 Infrastructures inside infrastructures
+
+A **place** has one parent and any number of children, with no fixed list of levels: a company, a site, a room, a host, a cloud, an account, a region. Below the places come the networks and things.
+
+- A level says **where** something is. Environment and project are filters across the tree, not levels.
+- Code proposes the place, cloud then region. A person can file a project under another place; that changes the view, never the code.
+- Every level gives the same summary of everything below it, and can be seen alone. A link that leaves the level is counted, and its other end is not named.
+- Agents may suggest places, things and links. Only a human confirms, moves or forgets them.
+
+## D-32 Any agent, any model
+
+**External agents** use the MCP standard or the CLI. The app lists known programs alphabetically, with nothing chosen in advance, plus "Other".
+
+**Built-in agents** speak three common formats, so a new provider rarely needs new code. Checked in the official documentation on 2026-12-26, **none run yet**:
+
+| Provider | Format planned | Source |
+|---|---|---|
+| Claude | Anthropic Messages | Existing design |
+| DeepSeek | Responses or Anthropic Messages; both documented with tools | [Models](https://api-docs.deepseek.com/quick_start/pricing/), [tools](https://api-docs.deepseek.com/guides/tool_calls/) |
+| Gemini | Chat Completions, which Google calls beta | [Compatibility](https://ai.google.dev/gemini-api/docs/openai) |
+| GPT | Responses. From GPT-5.4, Chat Completions refuses tools when reasoning is on | [Migration](https://developers.openai.com/api/docs/guides/migrate-to-responses) |
+| Other, also on the user's own computer | Chat Completions at the address the user gives | |
+
+Model names change every few months, so the app asks the provider for its list rather than shipping one. Each provider's terms must be read before its entry is shown. The list says which providers were really tested.

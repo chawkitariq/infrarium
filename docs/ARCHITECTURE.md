@@ -190,16 +190,16 @@ Agents use Infrarium in **two ways**, and both obey the same policy engine ([D-0
 
 | | External agents | Built-in agents |
 |---|---|---|
-| Examples | Claude Code, Claude Desktop, Codex | An agent inside Infrarium, using the user's own AI API key |
+| Examples | Any program that speaks MCP, such as Claude Code, Codex or Gemini CLI | An agent inside Infrarium, using the user's own AI API key |
 | Connects through | MCP or CLI | The same API, with an agent token |
 | Who runs the AI | The user's own program and account | A separate `infrarium agent` process, calling the AI provider |
 | Has a terminal | Often | **No.** Only Infrarium's tools |
 | Works while the computer is off | If installed and signed in on the runner | Yes, on the runner |
-| Milestone | 4 | 5 |
+| Milestone | 1b read-only, 4 to act | 1b read-only, 4 to act, 5 unattended |
 
 **The engine itself never calls an AI.** `infrarium agent` is the same executable started as another process. It is an ordinary client of the engine: it cannot approve, change a level or reach cloud credentials. An AI failure, a bad answer or a missing key therefore never blocks the engine, the rules or the deterministic repairs.
 
-- **AI providers sit behind an adapter.** Claude comes first, through Anthropic's official Go SDK. Others can follow without changing the agent loop.
+- **AI providers sit behind an adapter.** No provider comes first: the adapter speaks three common formats, and the user picks from an equal list or gives an address ([D-32](DECISIONS.md)).
 - **Tools are identical** for both kinds. The built-in agent uses the same definitions as the MCP server, so neither gets a hidden power.
 - **Unattended repair** starts with a deterministic watcher for known failures. For anything else, the user chooses per environment: a built-in agent, an external program, or "only notify me".
 - **AI spending** has its own monthly limit, separate from the infrastructure budget, plus a limit on steps per task. When it is reached, built-in agents stop and say so.

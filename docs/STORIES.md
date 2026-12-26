@@ -12,7 +12,7 @@ Status: **approved** 2026-12-26 (Milestone 0). Each story reads "As a DevOps eng
 | 1 | Import my project | Must | 1 | AWS project in OpenTofu/Terraform, static first, plan after "I trust this project" |
 | 2 | Use my existing AWS CLI and SSH | Must | 1 | List profiles and host aliases; nothing copied |
 | 3 | Use it on Windows, macOS and Linux | Must | 1 to 6 | CI on all three from the start; installers in 6 |
-| 4 | Connect any agent by MCP, CLI or API | Must | 4 | Claude Code verified, others by the standard |
+| 4 | Connect any agent by MCP, CLI or API | Must | 4 | Read-only in 1b. Known programs offered equally, others by the standard; the app says which were tested |
 | 5 | Describe an app and budget, get designs | Must | 4 | Agent proposes, engine checks and prices; two designs for Node.js with PostgreSQL |
 | **Build** |||||
 | 6 | Simulate with cost first | Must | 2 | Common AWS resources, largest items, savings hints, traffic slider; official prices or the user's own, otherwise "price unknown". AI-researched prices in 5 |
@@ -27,7 +27,7 @@ Status: **approved** 2026-12-26 (Milestone 0). Each story reads "As a DevOps eng
 | **Run** |||||
 | 13 | Repair failures without waking me | Must | 5 | Failed stateless server restarted or replaced within the rules |
 | 14 | Manage while my computer is off | Must | 5 | Runner on a user's Linux server |
-| 14b | Use agents inside Infrarium with my own AI API key | Must | 5 | Claude first; one conversation panel and unattended repair; key in the system store; AI spending limit |
+| 14b | Use agents inside Infrarium with my own AI API key | Must | 5 | Read-only in 1b. Equal list of providers and any compatible address; one conversation panel and unattended repair; key in the system store; AI spending limit |
 | **Control** |||||
 | 15 | Choose autonomy per environment | Must | 4 | Three levels, enforced in the engine |
 | 16 | Stop agents | Must | 4 | One button, effective immediately for new work |

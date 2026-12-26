@@ -119,3 +119,16 @@ The last row is deliberate: a restored machine starts **read-only** and does not
 ## As built in Milestone 1
 
 The current scene of a project is stored as one JSON document, not as rows of things and links. It is always read and replaced whole, and can be rebuilt from the files. Rows arrive with revisions in Milestone 3, when history needs them. Projects, people and events are tables from the start, and every event names a person.
+
+## As built in Milestone 1b, part 1
+
+| Record | What it holds |
+|---|---|
+| **Place** | `id`, `parent`, `kind`, `name`, `provider`, `origin` (`code` or `hand`), `suggested`. One parent, any depth |
+| **Source** | An imported project: its place, its connections, and its last problem. An unreadable source keeps its last good scene, marked as old |
+| **Connection** | A provider and a name, such as an AWS profile or an Azure subscription. Never a key |
+| **Item** | A place, thing or link declared by hand, or suggested by an agent until a human confirms it |
+
+The common world is computed from these on each request and not stored. A thing is identified by its source and its address, so two projects may use the same names. Places read from code get an identifier derived from their position, and moving a project updates what refers to them.
+
+Each provider is described by a **dialect** in `engine/adapters/opentofu`: names, networks, and who can reach what, in common words. AWS and Azure exist. Other providers show their resources as "other", placed under their cloud.
