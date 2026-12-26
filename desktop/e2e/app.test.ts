@@ -1,0 +1,126 @@
+import { _electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const root = join(import.meta.dirname, "..");
+const shots = join(root, "test-results");
+let app: ElectronApplication, page: Page, folder: string, data: string;
+const errors: string[] = [];
+
+/** Every file with its content, to prove that nothing was changed. */
+const contents = (dir: string) => Object.fromEntries(
+  readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
+    .map((e) => [join(e.parentPath, e.name), readFileSync(join(e.parentPath, e.name), "latin1")]));
+
+/** Answers the system's dialogs, which a test cannot click. */
+const answer = (path: string, button: number) => app.evaluate(({ dialog }, [p, b]) => {
+  dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [p as string] });
+  dialog.showMessageBox = () => Promise.resolve({ response: b as number, checkboxChecked: false });
+}, [path, button] as const);
+
+test.beforeAll(async () => {
+  folder = join(mkdtempSync(join(tmpdir(), "infrarium-e2e-")), "shop-website");
+  cpSync(join(root, "..", "fixtures", "shop-website"), folder, { recursive: true });
+  data = mkdtempSync(join(tmpdir(), "infrarium-data-"));
+  // The sandbox cannot run as root, which only happens in containers.
+  const args = process.getuid?.() === 0 ? [root, "--no-sandbox"] : [root];
+  app = await _electron.launch({ args, env: { ...process.env, INFRARIUM_USER_DATA: data } as Record<string, string> });
+  page = await app.firstWindow();
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("pageerror", (e) => errors.push(e.message));
+});
+test.afterAll(() => app.close());
+
+test.describe.configure({ mode: "serial" });
+const block = (name: string) => page.locator(".label.block", { hasText: name });
+
+test("imports the shop and shows the world the code describes", async () => {
+  const before = contents(folder);
+  await answer(folder, 0);
+  await expect(page.getByRole("heading", { name: "See your infrastructure as a world" })).toBeVisible();
+  await page.screenshot({ path: join(shots, "start.png") });
+  await page.getByRole("button", { name: "Choose a folder" }).click();
+  await expect(page.getByText("33", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Import, read only" }).click();
+  for (const name of ["Internet", "Web server 1", "Web server 2", "NAT gateway", "Load balancer", "Database", "shop-production-images"])
+    await expect(block(name)).toBeVisible();
+  await page.screenshot({ path: join(shots, "world-3d.png") });
+  expect(contents(folder)).toEqual(before);
+});
+
+test("the panel, the 2D view, the rules and the list agree", async () => {
+  await block("Web server 1").click();
+  await expect(page.locator("aside")).toContainText("t3.small");
+  await expect(page.locator("aside")).toContainText("Accepts port 3000 from Load balancer");
+  await page.getByRole("button", { name: "2D" }).click();
+  await expect(block("Web server 2")).toBeVisible();
+  await page.screenshot({ path: join(shots, "world-2d.png") });
+  await page.getByRole("button", { name: "3D" }).click();
+  await page.getByRole("button", { name: "Show who can reach what" }).click();
+  await expect(page.locator(".label.port", { hasText: "5432" }).first()).toBeVisible();
+  await page.screenshot({ path: join(shots, "access.png") });
+  await page.getByRole("button", { name: "List" }).click();
+  await expect(page.locator("tbody tr")).toHaveCount(33);
+  await expect(page.locator("tr[aria-selected=true]")).toContainText("aws_instance.web[0]");
+  await page.getByRole("button", { name: "3D" }).click();
+  await page.getByRole("button", { name: "Show who can reach what" }).click();
+});
+
+test("a block can be picked in the picture itself", async () => {
+  for (const view of ["2D", "3D"]) {
+    await page.getByRole("button", { name: view }).click();
+    await block("Web server 2").click();
+    const label = (await block("Web server 2").boundingBox())!; // a selected label sits on its block
+    await block("Internet").click();
+    await expect(page.locator("aside h2").first()).toHaveText("Internet");
+    await page.mouse.click(label.x + label.width / 2, label.y + label.height + 5);
+    await expect(page.locator("aside h2").first(), view).toHaveText("Web server 2");
+  }
+});
+
+test("the page has no Node, no token and no way out", async () => {
+  const seen = await page.evaluate(async () => {
+    const outside = await fetch("https://example.com").then(() => "reached", () => "blocked");
+    const inline = await new Promise((done) => {
+      const s = document.createElement("script");
+      s.textContent = "window.injected = true";
+      document.head.append(s);
+      done((window as { injected?: boolean }).injected ?? false);
+    });
+    return { node: typeof (globalThis as { require?: unknown }).require + typeof (globalThis as { process?: unknown }).process, bridge: Object.keys(window.infrarium), outside, inline, opened: window.open("https://example.com") };
+  });
+  expect(seen).toEqual({ node: "undefinedundefined", bridge: ["pickFolder", "onEvent"], outside: "blocked", inline: false, opened: null });
+  const token = readFileSync(join(data, "engine", "human.token"), "utf8");
+  expect(await page.evaluate(() => document.documentElement.outerHTML + JSON.stringify({ ...localStorage }))).not.toContain(token);
+  errors.length = 0; // the blocked attempts above were reported, as they should be
+});
+
+test("trust needs the person, and comparing changes nothing", async () => {
+  const project = join(mkdtempSync(join(tmpdir(), "infrarium-real-")), "small-project");
+  cpSync(join(root, "..", "fixtures", "built-in"), project, { recursive: true });
+  const tofu = (...a: string[]) => execFileSync("tofu", a, { cwd: project, encoding: "utf8" });
+  tofu("init", "-no-color");
+  tofu("apply", "-auto-approve", "-no-color");
+  writeFileSync(join(project, "main.tf"), readFileSync(join(project, "main.tf"), "utf8").replace("one server", "two servers") + '\nresource "terraform_data" "new" {}\n');
+  const before = contents(project);
+
+  await page.getByLabel("Project", { exact: true }).selectOption("");
+  await answer(project, 0);
+  await page.getByRole("button", { name: "Choose a folder" }).click();
+  await page.getByRole("button", { name: "Import, read only" }).click();
+  const compare = page.getByRole("button", { name: "I trust this project, compare" });
+  await compare.click();
+  await expect(page.getByRole("alert")).toContainText("not trusted");
+  await answer(project, 1);
+  await compare.click();
+  await expect(page.locator(".key.create")).toContainText("1");
+  await expect(page.locator(".key.update")).toContainText("1");
+  await expect(page.locator(".key.present")).toContainText("1");
+  await expect(page.getByText(/^Compared/)).toBeVisible();
+  await page.screenshot({ path: join(shots, "compared.png") });
+  expect(contents(project)).toEqual(before);
+});
+
+test("nothing went wrong on the way", () => expect(errors.filter((e) => !e.includes("403"))).toEqual([]));
