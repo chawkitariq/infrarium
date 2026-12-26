@@ -27,7 +27,7 @@
 | D-22 | Built-in agents get only Infrarium's tools, with no terminal, and have a separate AI spending limit | Accepted |
 | D-20 | The engine's own cloud identity can only be changed by a human, even in Full access | Accepted |
 | D-23 | Every proposed change is played in the 3D world beside its text | Decided by the owner, 2026-12-26 |
-| D-24 | Prepare for teams: a named person on every action, permissions per person | Open |
+| D-24 | Prepare for teams now, build team features later: every action and approval names a person, and permissions are checked per person, even when there is only one | Decided by the owner, 2026-12-26 |
 | D-25 | How the desktop first gets its token from a runner | Open, needed by Milestone 5 |
 
 D-12, D-19 and D-20 are slightly **stricter than the brief's table** in Full access. Approving the documents accepts that.

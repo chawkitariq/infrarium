@@ -61,4 +61,4 @@ The test prints a JSON report with machine, graphics driver, renderer and measur
 - **Pass only with grouping:** make grouping the default above a measured size.
 - **Fail on one system:** 2D becomes the default there, and I come back to you before going further.
 
-**Needed from you:** run one command on each machine you have. No account or credentials are involved.
+**Available machine:** the owner tests on Windows only. The 3D view on real macOS and Linux machines therefore stays **untested** until someone with such a machine runs it. No account or credentials are involved.

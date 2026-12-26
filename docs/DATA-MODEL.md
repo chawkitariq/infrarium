@@ -40,6 +40,8 @@ Append-only: `seq`, `time`, `environment_id`, `subject`, `type`, `actor`, `chang
 
 ## 3. Platform records
 
+Every event, decision and approval names a **person**, and an agent's action also names the person it acts for. Permission checks take a person and an operation, never just "is this the app?".
+
 ```
 project 1─* environment 1─* change 1─* plan
                 │              ├─* decision ── approval
@@ -66,7 +68,8 @@ project 1─* environment 1─* change 1─* plan
 | **revision** | Immutable. See below |
 | **incident** | Subject, evidence, status, linked changes |
 | **price** | Resource or type, amount, currency, unit, source (official, user, AI, unknown), link, date, confirmed by (human) |
-| **client** | Token hash, human or agent, external or built-in, role, last seen |
+| **person** | Name, permissions. One person, the owner, until team features exist |
+| **client** | The person it acts for, token hash, human or agent, external or built-in, role, last seen |
 | **ai_provider** | Provider, model, key *reference*, monthly limit, spending counted so far |
 | **agent_run** | Client, goal, provider and model, steps, tokens, estimated AI cost, linked changes, result |
 

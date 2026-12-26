@@ -48,7 +48,7 @@ Status: **approved** 2026-12-26 (Milestone 0). Each story reads "As a DevOps eng
 | 29 | No dependency of my services on the platform | Must | 6 | Services answer after uninstall |
 | 30 | Restore after a computer reset | Must | 6 | Rebuild from Git, cloud and export |
 
-**Later:** Azure, GCP, Oracle, full VPS and on-premise management, Pulumi, CloudFormation, Ansible, Kubernetes, CI/CD, FinOps with real billing, security posture, plugin marketplace, shared team runners with PostgreSQL, passkey approvals.
+**Later:** team features (accounts, roles, second approver, shared live view; the groundwork is done now), Azure, GCP, Oracle, full VPS and on-premise management, Pulumi, CloudFormation, Ansible, Kubernetes, CI/CD, FinOps with real billing, security posture, plugin marketplace, shared team runners with PostgreSQL, passkey approvals.
 
 ## Observations
 

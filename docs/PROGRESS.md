@@ -16,8 +16,7 @@
 
 ## Needed from the owner
 
-1. The machines (Windows, macOS, Linux) that can run the performance test.
-2. Whether to prepare for teams (D-24).
+1. Run the performance test on the Windows computer.
 
 ## Plan for Milestone 1
 
@@ -32,6 +31,7 @@
 
 ## Known limits
 
+- 3D performance on real macOS and Linux machines is untested: the owner has Windows only.
 - The crash experiments used OpenTofu 1.13.13 on Linux with built-in resources and local state. Not tested yet: a real provider, an S3 backend, Windows, macOS.
 - Graceful interruption of `tofu` is untested: my attempt was inconclusive.
 - The cloud environment used for this session blocks `registry.opentofu.org`. Provider downloads there need the host allowed; otherwise those tests run only in CI or on the owner's machine.
