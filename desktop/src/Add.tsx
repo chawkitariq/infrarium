@@ -43,47 +43,78 @@ export function Add({ tree, reload }: { tree: Tree; reload(): Promise<void> }) {
 
 type Props = Parameters<typeof Add>[0];
 
+const key = (e: Schemas["Environment"]) => `${e.directory}\n${e.varFile ?? ""}`;
+
 function Code({ tree, reload }: Props) {
   const [found, setFound] = useState<Schemas["Detection"]>();
-  const [chosen, setChosen] = useState(0);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [adding, setAdding] = useState("");
   const { busy, attempt, said } = useAttempt(reload);
   const pick = () => attempt(async () => {
     const path = await window.infrarium.pickFolder();
     if (!path) return;
-    setChosen(0);
+    setChosen([]);
     setFound(undefined);
     setFound(await call("POST", "/detect", { path }));
   });
-  const environment = found?.environments[chosen];
-  const known = environment && tree.world.sources.some((s) => s.path === found.path && s.directory === environment.directory && (s.varFile ?? "") === (environment.varFile ?? ""));
+  const all = found?.environments ?? [];
+  const known = new Set(tree.world.sources.filter((s) => s.path === found?.path).map((s) => key({ ...s, resources: 0 })));
+  const free = all.filter((e) => !e.problem && !known.has(key(e)));
+  // Several projects may have nothing to do with each other, so none is chosen for the person.
+  const wanted = all.length === 1 ? free : free.filter((e) => chosen.includes(key(e)));
   const add = () => attempt(async () => {
-    const { directory, varFile } = environment!;
-    const p = await call<Schemas["Project"]>("POST", "/projects", { path: found!.path, directory, varFile });
-    return `${p.name} / ${p.environment}`;
+    const added: string[] = [];
+    try {
+      for (const { directory, varFile, name } of wanted) {
+        if (wanted.length > 1) setAdding(T.addingOne(added.length + 1, wanted.length, name));
+        const p = await call<Schemas["Project"]>("POST", "/projects", { path: found!.path, directory, varFile });
+        added.push(`${p.name} / ${p.environment}`);
+      }
+    } catch (e) {
+      if (added.length) await reload(); // the ones before it are there
+      throw e;
+    } finally {
+      setAdding("");
+    }
+    return added.length === 1 ? added[0]! : T.nProjects(added.length);
   });
+  const only = all.length === 1 ? all[0]! : undefined;
+  const trouble = (problem: string) => <div role="alert" className="alert">{T.unreadableCode}<small className="code" lang="en">{problem}</small><small>{T.fixThenRetry}</small></div>;
   return (
     <section className="card">
       <h2>{T.code}</h2>
       <p>{T.codeText}</p>
-      {found && (environment ? (
-        <>
-          <dl>
-            <div><dt>{T.folder}</dt><dd>{found.path}</dd></div>
-            <div><dt>{T.toolFound}</dt><dd>{TOOL[found.tool]}</dd></div>
-            {!environment.problem && <div><dt>{T.inCode}</dt><dd>{environment.resources}</dd></div>}
-          </dl>
-          <label>{T.environment}
-            <select value={chosen} onChange={(e) => setChosen(Number(e.target.value))}>
-              {found.environments.map((e, i) => <option key={`${e.directory} ${e.varFile}`} value={i}>{e.name}{e.directory === "." ? "" : ` (${e.directory})`}</option>)}
-            </select>
-          </label>
-          {environment.problem && <div role="alert" className="alert">{T.unreadableCode}<small className="code" lang="en">{environment.problem}</small><small>{T.fixThenRetry}</small></div>}
-        </>
-      ) : <p>{T.noProject}</p>)}
+      {found && !all.length && <p>{T.noProject}</p>}
+      {found && all.length > 0 && (
+        <dl>
+          <div><dt>{T.folder}</dt><dd>{found.path}</dd></div>
+          <div><dt>{T.toolFound}</dt><dd>{TOOL[found.tool]}</dd></div>
+          {only && !only.problem && <div><dt>{T.inCode}</dt><dd>{only.resources}</dd></div>}
+        </dl>
+      )}
+      {only?.problem && trouble(only.problem)}
+      {all.length > 1 && (
+        <fieldset className="many">
+          <legend>{T.severalProjects(all.length)}</legend>
+          <p>{T.severalText}</p>
+          <div className="checks">
+            {all.map((e) => (
+              <label key={key(e)} className="check">
+                <input type="checkbox" disabled={busy || !free.includes(e)} checked={known.has(key(e)) || chosen.includes(key(e))} onChange={(x) => setChosen(x.target.checked ? [...chosen, key(e)] : chosen.filter((c) => c !== key(e)))} />
+                <span>{e.name}{e.directory !== "." && e.name !== e.directory && <small className="code">{e.directory}</small>}{e.problem && <small lang="en">{e.problem}</small>}</span>
+                <span className="pill">{known.has(key(e)) ? T.alreadyAdded : e.problem ? T.unreadableOne : T.resources(e.resources)}</span>
+              </label>
+            ))}
+          </div>
+          {free.length > 1 && <button className="link" disabled={busy} onClick={() => setChosen(wanted.length === free.length ? [] : free.map(key))}>{wanted.length === free.length ? T.chooseNone : T.chooseAll}</button>}
+        </fieldset>
+      )}
+      {(only ? [only] : wanted).some((e) => !e.problem && !e.resources) && <p className="note">{T.nothingRead}</p>}
       <div className="row">
-        {environment && !environment.problem && <button className="main" disabled={busy || known} onClick={add}>{known ? T.alreadyAdded : T.import}</button>}
+        {all.length > 0 && !only?.problem && <button className="main" disabled={busy || !wanted.length} onClick={add}>{only ? (free.length ? T.import : T.alreadyAdded) : T.importChosen(wanted.length)}</button>}
         <button disabled={busy} onClick={pick}>{found ? T.chooseOther : T.choose}</button>
       </div>
+      {adding && <p role="status">{adding}</p>}
       {said}
     </section>
   );

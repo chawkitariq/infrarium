@@ -18,7 +18,7 @@ npm install
 npm start
 ```
 
-Choose the folder `fixtures/shop-website`, then an environment, then **Import, read only**. Importing reads files and runs nothing. Comparing runs the project's own code in a private copy, so it asks for your trust first.
+Choose the folder `fixtures/shop-website`, tick an environment, then **Add 1, read only**. Importing reads files and runs nothing. Comparing runs the project's own code in a private copy, so it asks for your trust first.
 
 The same functions exist on the command line while the app is open:
 

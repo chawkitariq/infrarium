@@ -96,6 +96,19 @@ Tried by hand on Linux with the real programs and a stand-in for the AI: Claude 
 
 **No provider was tried with a real key.** The system's key store was used for real on Linux with GNOME Keyring, not on Windows or macOS. Answers arrive in one piece, not word by word. The limit counts what the provider reports, so a limit at the provider is the only certain one.
 
+## After the first try on Windows
+
+The owner opened the app on Windows, and Claude Code connected over MCP there and answered one call. That is all that was tried on Windows.
+
+- Sources kept by the Milestone 1 version had no places, so the world named them after the provider in the code, such as "null". The engine now reads such sources again when it starts. If their files are gone, it places them by their type.
+- A folder that holds several projects says so and lists them. None is chosen for the person, and several can be added at once. Names that repeat show their directory.
+- What an agent can write inside Infrarium is now said on screen: it adds code that it read at once, and suggests other additions, which a person confirms. Only a person removes them. The two tools that take a folder are not given to built-in agents or to agents limited to some places.
+
+| Proof | Test |
+|---|---|
+| Old sources are placed, also without their files, and what was filed by hand stays | `TestWhatAnOlderVersionReadIsPlaced` |
+| Many projects in one folder | `TestAFolderOfManyProjects`, `desktop/e2e/app.test.ts` |
+
 ## Limits of Milestone 1b
 
 - "Who can reach what" reads access rules only. It never proves a route or an address, and answers "not known" when a range of addresses may or may not include what is asked about.

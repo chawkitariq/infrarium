@@ -140,7 +140,25 @@ func Detect(path string) (Detection, error) {
 			add(name, "")
 		}
 	}
+	tellApart(d.Environments)
 	return d, nil
+}
+
+// tellApart adds the directory to a name that several environments share.
+func tellApart(all []Environment) {
+	times := map[string]int{}
+	for _, e := range all {
+		times[e.Name]++
+	}
+	for i, e := range all {
+		if times[e.Name] < 2 || e.Directory == "." {
+			continue
+		}
+		all[i].Name = e.Directory
+		if e.VarFile != "" {
+			all[i].Name += "/" + e.Name
+		}
+	}
 }
 
 // isVarFile finds files that must be named to be used, one for each environment.

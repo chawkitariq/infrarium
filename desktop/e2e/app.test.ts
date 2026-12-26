@@ -55,8 +55,11 @@ test("imports the shop and shows the world the code describes", async () => {
   await expect(page.getByRole("heading", { name: "Where is your infrastructure?" })).toBeVisible();
   await page.screenshot({ path: join(shots, "start.png") });
   await page.getByRole("button", { name: "Choose a folder" }).click();
-  await expect(page.getByText("33", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Add, read only" }).click();
+  // Two environments: none is chosen for the person.
+  await expect(page.getByText("This folder holds 2 separate projects or environments")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add, read only" })).toBeDisabled();
+  await page.getByRole("checkbox", { name: /^production.*33 resources/ }).check();
+  await page.getByRole("button", { name: "Add 1, read only" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Which AI agent do you use?" })).toBeVisible();
   await page.getByRole("button", { name: "Skip for now" }).click();
@@ -142,7 +145,7 @@ test("trust needs the person, and comparing changes nothing", async () => {
   await answer(project, 0);
   await page.getByRole("button", { name: "Choose a folder" }).click();
   await page.getByRole("button", { name: "Add, read only" }).click();
-  await expect(page.getByText("small-project / default was added.")).toBeVisible();
+  await expect(page.getByText("small-project / default: added.")).toBeVisible();
   await page.getByRole("button", { name: "Back to the world" }).click();
   await page.locator("details.source summary", { hasText: "small-project" }).click();
   const compare = page.getByRole("button", { name: "I trust this project, compare" });
@@ -204,13 +207,13 @@ test("a person adds, files and links things by hand, and a server is only asked 
   const hand = page.locator("form.card");
   await hand.getByLabel("Name").fill("Lyon office");
   await hand.getByRole("button", { name: "Add" }).click();
-  await expect(hand.getByText("Lyon office was added.")).toBeVisible();
+  await expect(hand.getByText("Lyon office: added.")).toBeVisible();
   const servers = page.locator("section.card", { hasText: "Servers by SSH" });
   await expect(servers.getByRole("checkbox", { name: "lyon-server" })).not.toBeChecked();
   await servers.getByRole("checkbox", { name: "lyon-server" }).check();
   await servers.getByLabel("Inside").selectOption({ label: "Lyon office" });
   await servers.getByRole("button", { name: "Add 1" }).click();
-  await expect(servers.getByText("lyon-server was added.")).toBeVisible();
+  await expect(servers.getByText("lyon-server: added.")).toBeVisible();
   await page.screenshot({ path: join(shots, "add.png"), fullPage: true });
   await page.getByRole("button", { name: "Back to the world" }).click();
 
@@ -351,6 +354,35 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   await page.getByRole("button", { name: "World" }).click();
   await expect(talk).toHaveCount(0);
   await page.getByRole("button", { name: "Everything", exact: true }).click();
+});
+
+test("a folder of many projects is explained, and several are added at once", async () => {
+  const many = join(mkdtempSync(join(tmpdir(), "infrarium-many-")), "guides");
+  for (const [dir, code] of Object.entries({ "one/web": 'resource "null_resource" "fake" {}\n', "two/web": 'resource "null_resource" "other" {}\n', empty: 'module "far" {\n  source = "example/far/any"\n}\n', broken: 'resource "a" "b" {\n' })) {
+    mkdirSync(join(many, dir), { recursive: true });
+    writeFileSync(join(many, dir, "main.tf"), code);
+  }
+  const before = contents(many);
+  await answer(many, 0);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "Choose a folder" }).click();
+  await expect(page.getByText("This folder holds 4 separate projects or environments")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /^broken/ })).toBeDisabled();
+  await page.getByRole("button", { name: "Choose them all" }).click();
+  await expect(page.getByText(/^Where it says 0 resources/)).toBeVisible();
+  await page.screenshot({ path: join(shots, "many-projects.png") });
+  await page.getByRole("checkbox", { name: /^empty/ }).uncheck();
+  await page.getByRole("button", { name: "Add 2, read only" }).click();
+  await expect(page.getByText("2 projects: added.")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /^one\/web/ })).toBeDisabled();
+  await page.getByRole("button", { name: "Back to the world" }).click();
+  await expect(page.locator("details.source summary", { hasText: "guides / two/web" })).toBeVisible();
+  // What only helps the code never takes the name of its provider.
+  await expect(page.locator(".label.zone", { hasText: /null/i })).toHaveCount(0);
+  expect(contents(many)).toEqual(before);
+  await page.getByRole("button", { name: "Settings" }).click();
+  for (const name of ["guides / one/web", "guides / two/web"]) await expect(page.getByRole("button", { name: `Show ${name}` })).toBeVisible();
+  await page.getByRole("button", { name: "World", exact: true }).click();
 });
 
 test("a broken file is explained before it is added", async () => {

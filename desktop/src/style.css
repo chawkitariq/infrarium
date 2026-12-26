@@ -136,6 +136,11 @@ input:not([type="checkbox"]) { width: 100%; min-height: 44px; padding: 0 14px; b
 .checks { display: grid; gap: 2px; max-height: 260px; overflow: auto; }
 .check { flex-direction: row; align-items: center; gap: 10px; min-height: 36px; color: var(--ink); }
 .check input { flex: none; width: 18px; height: 18px; }
+.check .pill { margin-left: auto; white-space: nowrap; }
+.check small { display: block; overflow-wrap: anywhere; }
+.many { display: grid; gap: 10px; }
+.many legend { color: var(--ink); font-weight: 600; }
+.many .link { justify-self: start; }
 .done { font-weight: 600; }
 .line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; }
 .banner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 8px 20px; border-bottom: 1.3px dashed var(--grey); }

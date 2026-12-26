@@ -204,6 +204,13 @@ func engine(dir string, stay bool) error {
 			return err
 		}
 	}
+	// Files on a computer that does not answer must not keep the app closed.
+	short, done := context.WithTimeout(context.Background(), 10*time.Second)
+	err = s.ReadOld(short, policy.Caller{Person: owner.ID, Role: owner.Role, Actor: "human"})
+	done()
+	if err != nil {
+		return err
+	}
 	addr := ln.Addr().String()
 	b, _ := json.Marshal(endpoint{URL: "http://" + addr, PID: os.Getpid()})
 	if err := private(filepath.Join(dir, "engine.json"), b); err != nil {

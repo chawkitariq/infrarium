@@ -61,6 +61,16 @@ var known = map[string]model.Step{
 var helpers = map[string]bool{"random": true, "tls": true, "null": true, "local": true, "time": true, "terraform": true, "archive": true,
 	"external": true, "http": true, "template": true, "cloudinit": true}
 
+// Place fills in where things are, for a graph that was read before places
+// existed and whose files are gone.
+func Place(g *model.Graph) {
+	for i, t := range g.Things {
+		if len(t.Location) == 0 && t.Type != "" {
+			_, g.Things[i].Location = locate(&Resource{Type: t.Type})
+		}
+	}
+}
+
 // locate says where a resource is, from the widest place to the narrowest. It
 // stops where the files stop.
 func locate(r *Resource) (provider string, steps []model.Step) {

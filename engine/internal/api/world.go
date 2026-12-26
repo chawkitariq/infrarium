@@ -11,8 +11,10 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/chawkitariq/infrarium/engine/adapters/opentofu"
 	"github.com/chawkitariq/infrarium/engine/adapters/ssh"
 	"github.com/chawkitariq/infrarium/engine/internal/model"
+	"github.com/chawkitariq/infrarium/engine/internal/policy"
 	"github.com/chawkitariq/infrarium/engine/internal/store"
 	"github.com/chawkitariq/infrarium/engine/internal/world"
 )
@@ -380,6 +382,32 @@ func (s *Server) RemoveProject(ctx context.Context, r RemoveProjectRequestObject
 	}
 	out, err := s.world(ctx, "")
 	return RemoveProject200JSONResponse(out), err
+}
+
+// ReadOld reads again what a version without places had read. Its things would
+// otherwise be shown under the name of their provider in the code. No file is
+// changed, and a project whose files are gone keeps what was known.
+func (s *Server) ReadOld(ctx context.Context, by policy.Caller) error {
+	ctx = context.WithValue(ctx, callerKey{}, by)
+	projects, err := s.Store.Projects()
+	if err != nil {
+		return err
+	}
+	for _, p := range projects {
+		old, err := s.Store.Graph(p.ID)
+		if err != nil || !slices.ContainsFunc(old.Things, func(t model.Thing) bool { return t.ID != world.Internet && len(t.Location) == 0 }) {
+			continue // a damaged one says so by itself
+		}
+		_, _, g, err := s.current(ctx, p.ID)
+		if err != nil {
+			g = old
+			opentofu.Place(&g)
+		}
+		if err := s.saveGraph(ctx, p.ID, g); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // saveGraph keeps the places that code no longer names, when something was

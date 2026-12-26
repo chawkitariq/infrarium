@@ -154,7 +154,7 @@ var All = []Tool{
 	tool(Tool{Name: "project_detect", Title: "Look for code in a folder", ReadOnly: true, Files: true, Covers: []string{"detect"},
 		Description: "Look for OpenTofu or Terraform projects and their environments in a folder. Runs nothing."}, detect),
 	tool(Tool{Name: "project_import", Title: "Add code to the world", Files: true, Covers: []string{"importProject"},
-		Description: "Add one environment of a project to Infrarium, by reading its files. Runs and changes nothing in the folder."}, importProject),
+		Description: "Add one environment of a project to Infrarium, by reading its files. It is added at once; only the person can remove it. Runs and changes nothing in the folder."}, importProject),
 	tool(Tool{Name: "project_refresh", Title: "Read the code again", Covers: []string{"refreshProject"},
 		Description: "Read a project's files again, after they changed."}, refresh),
 	tool(Tool{Name: "project_compare", Title: "Compare code and reality", Covers: []string{"compareProject"},
@@ -619,6 +619,9 @@ func detect(ctx context.Context, call Call, in folderIn) (string, error) {
 		return "No OpenTofu or Terraform project was found there.", nil
 	}
 	out := []string{fmt.Sprintf("%s, tool: %s.", line(d.Path), d.Tool)}
+	if n := len(d.Environments); n > 1 {
+		out = append(out, fmt.Sprintf("It holds %d separate projects or environments. Each is added on its own. Unless the person already said which ones are theirs, ask before adding.", n))
+	}
 	for _, e := range d.Environments {
 		x := fmt.Sprintf("- %s: directory %q", line(e.Name), e.Directory)
 		if e.VarFile != nil {
