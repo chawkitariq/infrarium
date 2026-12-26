@@ -8,7 +8,7 @@
 |---|---|
 | 0 Design | Approved 2026-12-26 |
 | 1 Import and view | Built and tested on Linux. Waiting for the owner to try it on Windows, run the performance test there, and approve |
-| 1b One world, read-only agents | Parts 1 to 3 of 6 done: neutral base, nested places, one world in the app, first launch and adding things |
+| 1b One world, read-only agents | Parts 1 to 4 of 6 done: neutral base, nested places, one world in the app, first launch and adding things, external agents |
 | 2 Simulate and cost | Not started |
 | 3 Apply, revisions, destroy, rollback | Not started |
 | 4 MCP, CLI, autonomy, rules | Not started |
@@ -60,6 +60,22 @@
 | Reading a server, against a real SSH server on this computer | `engine/adapters/ssh/look_test.go` |
 | Only a human may connect, a refusal is explained, and the older answer is kept | `TestServersAreAskedOnlyByAHuman` |
 | First launch, example, adding, linking and removing in the real app | `desktop/e2e/app.test.ts` |
+
+## Milestone 1b, part 4
+
+- An agent program gets its own access from the Agents page, limited to some places if wanted, and taken back at once. Its command holds an id, never a key.
+- 13 tools, the same over MCP (`infrarium mcp`) and on the command line (`infrarium call`). An agent reads, explains who can reach what, points at things in the window, suggests additions and asks the person.
+- Programs are offered in alphabetical order with none chosen, plus "Other" with the usual MCP configuration.
+
+| Proof | Test |
+|---|---|
+| Every operation has a tool, or is reserved to humans, or says why not | `TestEveryOperationHasATool` |
+| An agent never sees or names what is outside its places | `TestAnAgentKeepsToItsPlaces`, `TestALimitFollowsItsPlace` |
+| Every human-only operation is refused and written down; a removed agent stops at once | `TestAnAccessIsTakenBackAtOnce` |
+| A neutral MCP client uses the real program, also after the engine restarts | `TestAnAgentOverMCP` |
+| Connect, ask, point, answer and remove in the real app | `desktop/e2e/app.test.ts` |
+
+Tried by hand on Linux with the real programs and a stand-in for the AI: Claude Code 2.1.358, Codex 0.180.0 and Gemini CLI 0.74.1 each took the command, started Infrarium and used a tool. Antigravity CLI is not tried: its download is blocked here. None was tried on Windows or macOS, or with a real AI.
 
 Not tested: a real Azure account, or a comparison with the real Azure provider. Azure subscriptions are found from the names Azure CLI saved.
 

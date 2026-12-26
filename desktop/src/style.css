@@ -142,3 +142,18 @@ input:not([type="checkbox"]) { width: 100%; min-height: 44px; padding: 0 14px; b
 .brand { font-weight: 700; }
 .points { display: grid; gap: 6px; padding-left: 20px; }
 .steps { display: flex; justify-content: space-between; }
+.count { min-width: 20px; margin-left: auto; padding: 0 6px; border-radius: 99px; background: var(--orange); color: #fff; font-size: 12px; line-height: 20px; text-align: center; }
+.app > nav button { position: relative; }
+.pill.on { border-color: var(--ink); color: var(--ink); }
+textarea { width: 100%; padding: 10px 14px; border: 1.3px solid var(--line); border-radius: 6px; font: inherit; color: var(--ink); resize: vertical; }
+textarea.code { background: var(--soft); font: 13px/1.5 ui-monospace, Consolas, monospace; }
+fieldset { margin: 0; padding: 0; border: 0; }
+legend { padding: 0; color: var(--grey); }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 2px 12px; }
+.howto, .said { display: grid; gap: 10px; }
+.said { padding: 14px 0 4px; border-top: 1px solid #dfe2e6; }
+.said .link { margin-right: 10px; }
+.quote { padding-left: 12px; border-left: 3px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pointed ol { display: grid; gap: 4px; margin: 0; padding-left: 24px; }
+aside .pointed + .link { margin-top: 22px; }
+@media (max-width: 1180px) { .count { position: absolute; top: 2px; right: 0; } }

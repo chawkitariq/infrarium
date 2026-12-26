@@ -1,7 +1,7 @@
 import { T } from "./text";
 
-export type Step = "welcome" | "infrastructure";
-export const STEPS: Step[] = ["welcome", "infrastructure"];
+export type Step = "welcome" | "infrastructure" | "agent";
+export const STEPS: Step[] = ["welcome", "infrastructure", "agent"];
 
 /** One question at a time. Each can be passed, and everything is also in the app afterwards. */
 export function Welcome({ step, onStep, onExample, onDone, children }: { step: Step; onStep(s: Step): void; onExample(): void; onDone(): void; children: Partial<Record<Step, { title: string; text: string; body: React.ReactNode; done: boolean }>> }) {

@@ -26,7 +26,9 @@ const ID = "prj_[0-9a-f]{16}", ITEM = "(plc|thg|lnk)_[0-9a-f]{16}";
 const ROUTES = ["GET /status", "GET /discover", "POST /detect", "GET /projects", "POST /projects",
   `GET /projects/${ID}/scene`, `POST /projects/${ID}/refresh`, `POST /projects/${ID}/compare`,
   // These change what Infrarium shows, and nothing real.
-  "GET /world", `DELETE /projects/${ID}`, `PUT /projects/${ID}/place`, "POST /world/items", `(PATCH|DELETE) /world/items/${ITEM}`, `POST /world/items/${ITEM}/confirm`].map((r) => new RegExp(`^${r}$`));
+  "GET /world", `DELETE /projects/${ID}`, `PUT /projects/${ID}/place`, "POST /world/items", `(PATCH|DELETE) /world/items/${ITEM}`, `POST /world/items/${ITEM}/confirm`,
+  // An agent only reads. What it was given can be taken back at any time.
+  "GET /shown", "GET /requests", "POST /requests/req_[0-9a-f]{16}/answer", "(GET|POST) /agents", "(PATCH|DELETE) /agents/agt_[0-9a-f]{16}"].map((r) => new RegExp(`^${r}$`));
 
 const ask = (method: string, path: string, body?: string) => fetch(`${engine!.url}/v1${path}`, {
   method,
@@ -153,8 +155,10 @@ else {
   });
   void app.whenReady().then(async () => {
     session.defaultSession.setSpellCheckerDictionaryDownloadURL(`${ORIGIN}/none/`); // it would download a dictionary
-    session.defaultSession.setPermissionRequestHandler((_w, _p, answer) => answer(false));
-    session.defaultSession.setPermissionCheckHandler(() => false);
+    // Only writing text to the clipboard, which needs a click. Never reading it.
+    const allowed = "clipboard-sanitized-write";
+    session.defaultSession.setPermissionRequestHandler((_w, p, answer) => answer(p === allowed));
+    session.defaultSession.setPermissionCheckHandler((_w, p) => p === allowed);
     protocol.handle("app", (request) => {
       const url = new URL(request.url);
       if (url.host !== "infrarium") return new Response(null, { status: 404 });

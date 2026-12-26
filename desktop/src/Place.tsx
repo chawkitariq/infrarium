@@ -3,7 +3,7 @@ import type { Tree } from "./nest";
 import { T } from "./text";
 
 /** Every place, in its order and depth. With `own`, only those a person added, for what must not follow the code. */
-export function PlacePicker({ tree, label, value, own, not, onChange }: { tree: Tree; label: string; value: string; own?: boolean; not?: string; onChange(id: string): void }) {
+export function PlacePicker({ tree, label, value, own, empty, not, onChange }: { tree: Tree; label: string; value: string; empty?: string; own?: boolean; not?: string; onChange(id: string): void }) {
   const options = useMemo(() => {
     const byParent = new Map<string, typeof tree.world.places>();
     for (const p of tree.world.places) {
@@ -25,7 +25,7 @@ export function PlacePicker({ tree, label, value, own, not, onChange }: { tree: 
   return (
     <label>{label}
       <select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{own ? T.byCode : T.top}</option>
+        <option value="">{empty ?? (own ? T.byCode : T.top)}</option>
         {options.map((o) => <option key={o.id} value={o.id}>{o.text}</option>)}
       </select>
     </label>

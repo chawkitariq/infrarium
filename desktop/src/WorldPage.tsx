@@ -13,10 +13,12 @@ import { WithoutWorld, World as Picture, type Eye, type View } from "./World";
 /** What a person is looking at. It is kept between visits. */
 export interface Seen { level: string; view: View | "list"; access: boolean; filter: Filter; selected?: string; source?: string }
 
-export function WorldPage({ world, seen, see, status, reload, onAdd, example }: {
+export function WorldPage({ world, seen, see, status, reload, onAdd, example, pointed, onClose }: {
   world: World; seen: Seen; see(change: Partial<Seen>): void; status?: Schemas["Status"]; reload(): Promise<void>; onAdd(): void;
   /** The made-up world: everything can be looked at, and nothing changed. */
   example?: { onLeave(): void };
+  /** What an agent last pointed at. The person chooses to look. */
+  pointed?: Schemas["Shown"]; onClose?(): void;
 }) {
   const lang = language();
   const tree = useMemo(() => new Tree(world), [world]);
@@ -76,10 +78,33 @@ export function WorldPage({ world, seen, see, status, reload, onAdd, example }: 
     return () => removeEventListener("keydown", key);
   }, [drawer, selected, see, up]);
 
+  const [looking, setLooking] = useState(false);
+  const there = useMemo(() => (pointed?.ids ?? []).map((id, i) => ({ id, n: i + 1 })).filter((x) => tree.chain(x.id).length), [pointed, tree]);
+  useEffect(() => setLooking(false), [pointed]);
+  /** The numbers of what is pointed at, on the blocks that are or hold it here. */
+  const marks = useMemo(() => {
+    const m = new Map<string, number[]>();
+    if (looking) for (const { id, n } of there) {
+      const on = layout.shows(id);
+      if (on) m.set(on, [...(m.get(on) ?? []), n]);
+    }
+    return m;
+  }, [looking, there, layout]);
+  const look = () => {
+    // The closest level that holds them all.
+    const [first, ...rest] = there.map((x) => ["", ...tree.chain(tree.home(x.id)).filter(Boolean).reverse()]);
+    if (!first) return;
+    let level = "";
+    first.forEach((x, i) => { if (rest.every((c) => c[i] === x) && (i === 0 || first.slice(0, i).every((y, k) => rest.every((c) => c[k] === y)))) level = x; });
+    see({ level, selected: undefined, filter: {}, view: seen.view === "list" ? "3d" : seen.view });
+    setLooking(true);
+    setDrawer(true);
+  };
   const nameOf = useCallback((b: Block, title: string) => {
     if (b.toward) return T.toward(b.thing.name);
-    return b.place ? `${b.place.name} · ${b.place.summary.things}` : title;
-  }, []);
+    const n = marks.get(b.place?.id ?? b.thing.id);
+    return (n ? `${n.join(", ")} ▸ ` : "") + (b.place ? `${b.place.name} · ${b.place.summary.things}` : title);
+  }, [marks]);
 
   const rows = useMemo(() => part.things.filter((t) => t.id !== INTERNET && tree.within(t.id, level)), [part, tree, level]);
   const nearSources = useMemo(() => {
@@ -119,6 +144,10 @@ export function WorldPage({ world, seen, see, status, reload, onAdd, example }: 
     <div className="project">
       <main>
         {example && <div className="banner"><span><b>{T.example}</b> {T.exampleText}</span><button className="main" onClick={example.onLeave}>{T.exampleLeave}</button></div>}
+        {pointed && there.length > 0 && !looking && (
+          <div className="banner"><span><b>{T.pointsAt(pointed.agent ?? T.commandLine, there.length)}</b> {pointed.note}</span>
+            <span className="row"><button className="main" onClick={look}>{T.look}</button><button onClick={onClose}>{T.close}</button></span></div>
+        )}
         <div className="bar">
           <nav className="crumbs" aria-label={T.path}>
             {level && <button className="link" onClick={() => see({ level: "", selected: undefined })}>{T.all}</button>}
@@ -181,6 +210,14 @@ export function WorldPage({ world, seen, see, status, reload, onAdd, example }: 
       </main>
       <button className="drawer" aria-expanded={drawer} onClick={() => setDrawer(!drawer)}>{drawer ? T.close : T.details}</button>
       <aside className={drawer ? "open" : ""}>
+        {looking && pointed && (
+          <section className="pointed" aria-label={T.pointsAt(pointed.agent ?? T.commandLine, there.length)}>
+            <h2>{T.pointsAt(pointed.agent ?? T.commandLine, there.length)}</h2>
+            {pointed.note && <p className="quote">{pointed.note}</p>}
+            <ol>{there.map(({ id, n }) => <li key={id} value={n}><button className="link" onClick={() => goTo(id)}>{tree.name(id)}</button></li>)}</ol>
+            <button onClick={() => { setLooking(false); onClose?.(); }}>{T.close}</button>
+          </section>
+        )}
         {selected ? (
           <>
             <button className="link" onClick={() => select(undefined)}>‹ {level ? tree.name(level) : T.all}</button>

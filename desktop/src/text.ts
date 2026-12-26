@@ -3,6 +3,18 @@
 export type Lang = "en" | "fr";
 
 const en = {
+  agents: "Agents", agentsText: "Use the AI you want. An agent reads your world, explains it, points at things and asks you. It cannot change anything real yet.", whichAgent: "Which AI agent do you use?",
+  waiting: (n: number) => `${n} ${n === 1 ? "question waits" : "questions wait"} for you`, answeredBefore: (n: number) => `Answers you gave (${n})`, yourAnswer: "Your answer", answer: "Answer", answerText: "The agent reads your answer the next time it looks. An answer gives it no new right.", about: "About:", you: "You:", commandLine: "Command line",
+  connected: "Your agents", isConnected: "Connected", notYet: "Waiting for its first call", seesAll: "It sees everything.", sees: (x: string) => `It sees only: ${x}.`, gone: "a place that is gone", lastSeen: (t: string) => `Last call: ${t}.`, neverSeen: "It has not called yet.",
+  maySee: "What it may see", everything: "Everything", takeBack: "Take its access back", disconnect: "Take it back", disconnectText: (x: string) => `${x} stops seeing your world at once. Nothing else changes.`,
+  simple: "Simple mode", simpleText: "Simple mode: these limits hold inside Infrarium. An agent that has a terminal on this computer runs with your rights, and could go around them.",
+  connect: "Connect an agent", connectText: "Your program stays yours, with its own account. Infrarium gives it tools that read.", which: "Program", other: "Other", itsName: "Its name", giveAccess: "Give it an access", another: "Connect another one",
+  connectNote: "What the agent reads goes to its AI provider, under your own account and its terms.",
+  runThis: (x: string) => `Run this once in a terminal, then open ${x} again:`, pasteThis: "Add this to the MCP settings of your program:", command: "Command", configuration: "Configuration", copy: "Copy", copied: "Copied",
+  thenAsk: "Then ask it, for example:", firstQuestion: "What is in my infrastructure? Use Infrarium.", itWorks: (x: string) => `${x} made its first call. It can see your world.`,
+  testedLinux: "Tested on Linux with a stand-in for the AI. Not tested yet on Windows or macOS.", untested: "This command follows its documentation. It is not tested yet.",
+  programNote: { antigravity: "", "claude-code": "Start it in a folder that you trust.", codex: "", gemini: "It only starts tools in a folder that you trust. For free and Google One accounts, Google replaced it with Antigravity CLI." } as Record<string, string>,
+  pointsAt: (x: string, n: number) => `${x} points at ${n === 1 ? "something" : `${n} things`}.`, look: "Look",
   world: "World", settings: "Settings", menu: "Menu", readOnly: "Read only", all: "Everything",
   search: "Search everywhere", searchNone: "Nothing has this name.", view: "View", list: "List", access: "Who can reach what",
   filter: "Show", filterAll: "Everything", filterProject: "Project and environment", filterProvider: "Provider",
@@ -68,6 +80,18 @@ export type Text = typeof en;
 
 const s = (n: number) => (n > 1 ? "s" : "");
 const fr: Text = {
+  agents: "Agents", agentsText: "Utilise l’IA de ton choix. Un agent lit ton monde, l’explique, montre des éléments et te pose des questions. Il ne peut encore rien changer de réel.", whichAgent: "Quel agent IA utilises-tu ?",
+  waiting: (n) => `${n} question${s(n)} t’attend${n > 1 ? "ent" : ""}`, answeredBefore: (n) => `Réponses données (${n})`, yourAnswer: "Ta réponse", answer: "Répondre", answerText: "L’agent lira ta réponse la prochaine fois qu’il regarde. Une réponse ne lui donne aucun droit de plus.", about: "À propos de :", you: "Toi :", commandLine: "Ligne de commande",
+  connected: "Tes agents", isConnected: "Connecté", notYet: "En attente du premier appel", seesAll: "Il voit tout.", sees: (x) => `Il voit seulement : ${x}.`, gone: "un lieu qui n’existe plus", lastSeen: (t) => `Dernier appel : ${t}.`, neverSeen: "Il n’a encore rien appelé.",
+  maySee: "Ce qu’il peut voir", everything: "Tout", takeBack: "Reprendre son accès", disconnect: "Reprendre l’accès", disconnectText: (x) => `${x} cesse aussitôt de voir ton monde. Rien d’autre ne change.`,
+  simple: "Mode simple", simpleText: "Mode simple : ces limites valent dans Infrarium. Un agent qui a un terminal sur cet ordinateur agit avec tes droits, et pourrait les contourner.",
+  connect: "Connecter un agent", connectText: "Ton programme reste le tien, avec son propre compte. Infrarium lui donne des outils de lecture.", which: "Programme", other: "Autre", itsName: "Son nom", giveAccess: "Lui donner un accès", another: "En connecter un autre",
+  connectNote: "Ce que l’agent lit part chez son fournisseur d’IA, sous ton propre compte et selon ses conditions.",
+  runThis: (x) => `Lance ceci une fois dans un terminal, puis rouvre ${x} :`, pasteThis: "Ajoute ceci aux réglages MCP de ton programme :", command: "Commande", configuration: "Configuration", copy: "Copier", copied: "Copié",
+  thenAsk: "Puis demande-lui, par exemple :", firstQuestion: "Que contient mon infrastructure ? Utilise Infrarium.", itWorks: (x) => `${x} a fait son premier appel. Il voit ton monde.`,
+  testedLinux: "Essayé sous Linux avec une IA simulée. Pas encore essayé sous Windows ni macOS.", untested: "Cette commande suit sa documentation. Elle n’est pas encore essayée.",
+  programNote: { antigravity: "", "claude-code": "Démarre-le dans un dossier de confiance.", codex: "", gemini: "Il ne démarre des outils que dans un dossier de confiance. Pour les comptes gratuits et Google One, Google l’a remplacé par Antigravity CLI." },
+  pointsAt: (x, n) => `${x} montre ${n === 1 ? "un élément" : `${n} éléments`}.`, look: "Regarder",
   world: "Monde", settings: "Réglages", menu: "Menu", readOnly: "Lecture seule", all: "Tout",
   search: "Rechercher partout", searchNone: "Rien ne porte ce nom.", view: "Vue", list: "Liste", access: "Qui peut joindre quoi",
   filter: "Afficher", filterAll: "Tout", filterProject: "Projet et environnement", filterProvider: "Fournisseur",

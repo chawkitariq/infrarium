@@ -55,7 +55,9 @@ test("imports the shop and shows the world the code describes", async () => {
   await page.getByRole("button", { name: "Choose a folder" }).click();
   await expect(page.getByText("33", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add, read only" }).click();
-  await page.getByRole("button", { name: "See my world" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Which AI agent do you use?" })).toBeVisible();
+  await page.getByRole("button", { name: "Skip for now" }).click();
   await expect(page.getByLabel("Details")).toContainText("33 resources in code");
   for (const name of ["Internet", "Web server 1", "Web server 2", "NAT gateway", "Load balancer", "Database", "shop-production-images"])
     await expect(block(name)).toBeVisible();
@@ -229,6 +231,53 @@ test("a person adds, files and links things by hand, and a server is only asked 
   await panel.getByRole("button", { name: "Remove from Infrarium" }).click();
   await panel.getByRole("button", { name: "Remove it" }).click();
   await expect(block("lyon-server")).toBeHidden();
+});
+
+test("an agent connects for real, asks, points at things, and loses its access", async () => {
+  await page.getByRole("button", { name: "Agents" }).click();
+  const programs = page.getByRole("radio");
+  await expect(programs).toHaveCount(5);
+  for (const p of await programs.all()) await expect(p).not.toBeChecked(); // nobody is chosen in advance
+  await page.getByRole("radio", { name: "Codex" }).check();
+  await page.getByRole("button", { name: "Give it an access" }).click();
+  const command = await page.getByRole("textbox", { name: "Command" }).inputValue();
+  expect(command).toMatch(/^codex mcp add infrarium -- .*mcp agt_[0-9a-f]{16}$/);
+  await expect(page.getByText("Waiting for its first call").first()).toBeVisible();
+  await page.getByRole("button", { name: "Copy" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  await page.screenshot({ path: join(shots, "agents.png"), fullPage: true });
+
+  const id = /agt_[0-9a-f]{16}/.exec(command)![0];
+  const bin = join(root, "out", "bin", process.platform === "win32" ? "infrarium.exe" : "infrarium");
+  const use = (tool: string, args: object) => execFileSync(bin, ["--data-dir", join(data, "engine"), "--agent", id, "call", tool, JSON.stringify(args)], { encoding: "utf8" });
+  const found = use("world_search", { text: "database" });
+  await expect(page.getByText("Codex made its first call.")).toBeVisible();
+  const thing = /id (prj_[^,)]+)/.exec(found)![1]!;
+  use("human_request", { text: "May I read the billing code?", about: [thing] });
+  await expect(page.getByText("1 question waits for you")).toBeVisible();
+  await page.getByLabel("Your answer").fill("Not this week.");
+  await page.getByRole("button", { name: "Answer", exact: true }).click();
+  await expect(page.getByText("Answers you gave (1)")).toBeVisible();
+  expect(use("human_answers", {})).toContain("Not this week.");
+
+  // It points; the person decides to look.
+  use("world_show", { ids: [thing], note: "Only the app reaches it." });
+  await page.getByRole("button", { name: "World" }).click();
+  await expect(page.locator(".banner")).toContainText("Codex points at something. Only the app reaches it.");
+  await page.getByRole("button", { name: "Look", exact: true }).click();
+  await expect(page.locator(".label.block", { hasText: "1 ▸" })).toBeVisible();
+  await page.screenshot({ path: join(shots, "pointed.png") });
+  await page.locator("aside .pointed").getByRole("button", { name: "Close" }).click();
+  await expect(page.locator(".label.block", { hasText: "1 ▸" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Agents" }).click();
+  await page.locator("details.source summary", { hasText: "Codex" }).click();
+  await page.getByRole("button", { name: "Take its access back" }).click();
+  await page.getByRole("button", { name: "Take it back" }).click();
+  await expect(page.locator("details.source")).toHaveCount(0);
+  expect(() => execFileSync(bin, ["--data-dir", join(data, "engine"), "--agent", id, "call", "world_overview"], { stdio: "pipe" })).toThrow(/no access/);
+  await page.getByRole("button", { name: "World" }).click();
+  await page.getByRole("button", { name: "Everything", exact: true }).click();
 });
 
 test("a broken file is explained before it is added", async () => {
