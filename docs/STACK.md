@@ -34,6 +34,8 @@ SSH: use the user's `ssh` program, and `ssh -G <host>` to resolve aliases, rathe
 | Three.js | 0.188.0 | MIT | |
 | React Three Fiber | 9.8.2 | MIT | Requires React `>=19 <19.4`, so React stays pinned below 19.4 |
 | drei | 10.7.9 | MIT | Import only what is needed |
+| Base UI (`@base-ui/react`) | 1.10.0 | MIT | For the new interface: menus, lists, dialogs and focus, without looks. Accepted by the owner 2026-12-26 ([D-37](DECISIONS.md)) |
+| Lucide (`lucide-react`) | 1.96.0 | ISC | Icons of the new interface, without provider logos. Accepted with it |
 | Zustand | 5.1.1 | MIT | Small UI state store |
 | Playwright | 1.66.1 | Apache-2.0 | Tests only |
 | TypeScript | 7.1.2 | Apache-2.0 | **!** see below |

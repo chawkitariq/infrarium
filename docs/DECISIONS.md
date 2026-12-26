@@ -40,6 +40,7 @@
 | D-34 | Trust names one connection per provider at most, instead of one AWS profile (replaces that part of D-27) | Chosen by Claude, easy to change |
 | D-35 | Built-in agents speak the three HTTP formats directly, without a provider's library. Replaces the planned `anthropic-sdk-go`, which would have given one provider a path of its own | Chosen by Claude, easy to change |
 | D-36 | The limit of a built-in agent is a number of tokens a month, not a price, because prices per model are not known yet | Chosen by Claude, easy to change |
+| D-37 | The new interface uses Base UI and Lucide. They come in with it, once the owner approved its design | Accepted by the owner, 2026-12-26 |
 
 D-12, D-19 and D-20 are slightly **stricter than the brief's table** in Full access. Approving the documents accepts that.
 
