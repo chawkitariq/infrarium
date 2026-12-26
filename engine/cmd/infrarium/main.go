@@ -16,6 +16,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -71,6 +72,12 @@ An agent puts --agent AGENT before the command, to act with its own access.`
 func main() {
 	opentofu.RunChild()
 	if err := run(os.Args[1:]); err != nil {
+		var p agent.Problem
+		if slices.Contains(os.Args, "--json") && errors.As(err, &p) { // the code lets a program say it in its own way
+			b, _ := json.Marshal(api.Problem{Code: p.Code, Message: p.Message})
+			fmt.Fprintln(os.Stderr, string(b))
+			os.Exit(1)
+		}
 		fmt.Fprintln(os.Stderr, "infrarium:", err)
 		os.Exit(1)
 	}

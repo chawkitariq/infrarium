@@ -29,14 +29,18 @@ const PROBLEMS: Record<string, string> = {
   unknown_environment: "Cet environnement est introuvable dans le dossier.", unknown_connection: "Cette connexion est introuvable sur cet ordinateur.", two_connections: "Choisis une seule connexion par fournisseur.",
   not_trusted: "Comparer lance le code du projet. Un humain doit d’abord lui faire confiance, et à nouveau quand ce code change.", busy: "Une comparaison est déjà en cours pour ce projet.",
   connection_gone: "Cette connexion n’est plus sur cet ordinateur. Choisis-en une autre.", unknown_host: "Ce nom n’est pas dans ta configuration SSH.", ssh_missing: "Le programme ssh est introuvable sur cet ordinateur.", ssh_key: "Cet ordinateur ne connaît pas encore la clé de ce serveur, ou elle a changé. Connecte-toi une fois dans un terminal et vérifie-la.", ssh_sign_in: "Le serveur a refusé la connexion. Elle doit marcher dans un terminal sans demander de mot de passe.",
+  invalid_address: "Donne l’adresse de base de l’IA, comme https://exemple.com/v1.", clear_address: "L’adresse doit commencer par https, sauf si l’IA tourne sur cet ordinateur.", invalid_model: "Donne le nom d’un modèle.", invalid_key: "Le nom de la variable n’est pas valide.", limit_reached: "Cet agent a utilisé tout ce qu’il pouvait ce mois-ci. Tu peux relever sa limite sur la page Agents.",
+  key_left: "L’accès est repris, mais la clé de son IA est encore dans le coffre du système, sous le nom Infrarium AI key.", no_store: "Infrarium n’a pas trouvé de coffre sûr pour la clé sur cet ordinateur. Mets la clé dans une variable d’environnement, et donne son nom.", no_key: "La clé de cet agent est introuvable. Retire l’agent, puis ajoute-le à nouveau.", bad_key: "Cela ne ressemble pas à une clé.", no_variable: "La variable d’environnement est vide, ou n’existait pas au démarrage d’Infrarium.",
+  ai_cut: "La réponse était trop longue et a été coupée. Pose une question plus précise.", ai_refused: "L’IA a refusé de répondre à cela.", ai_format: "L’IA a répondu d’une façon qu’Infrarium ne comprend pas. Vérifie l’adresse et le format.", ai_unreachable: "L’IA est injoignable.", ai_key: "Le fournisseur d’IA a refusé la clé.",
+  ai_busy: "Le fournisseur d’IA dit que trop de choses ont été demandées, ou que le compte n’a plus de crédit.", ai_down: "Le fournisseur d’IA a un problème. Réessaie plus tard.", ai_empty: "L’IA n’a rien répondu. Demande autrement.", too_many_steps: "L’agent a regardé beaucoup de choses sans arriver à une réponse. Pose une question plus précise.", stopped: "Arrêté.",
   no_agent: "Cet agent est introuvable.", too_many_agents: "Trop d’agents. Retires-en un d’abord.", too_many_questions: "Trop de questions attendent déjà une réponse.", answered: "Une réponse a déjà été donnée.", invalid_text: "Écris un texte plus court, sans caractères spéciaux.",
   ssh_time: "Le serveur n’a pas répondu à temps.", ssh_no_answer: "Le serveur est injoignable.", ssh_answer: "Le serveur a répondu, mais pas d’une façon qu’Infrarium comprend.", invalid_name: "Il faut un nom de 120 caractères au plus.", unknown_end: "Un lien a besoin de deux bouts différents.", too_many: "Trop d’éléments ont été ajoutés à la main.", unknown_place: "Ce lieu est introuvable.", inside_itself: "Un lieu ne peut pas être placé dans lui-même.",
 };
 /** What a tool said stays in its own words, after a sentence people can read. */
-const QUOTED: Record<string, string> = { unreadable_code: "Le projet n’a pas pu être lu", compare_failed: "La comparaison a échoué" };
+const QUOTED: Record<string, string> = { ai_said: "Le fournisseur d’IA a répondu", unreadable_code: "Le projet n’a pas pu être lu", compare_failed: "La comparaison a échoué" };
 
 export function explain(p: Schemas["Problem"]): string {
   if (language() !== "fr") return p.message;
-  if (QUOTED[p.code]) return `${QUOTED[p.code]} : ${p.message.replace(/^The project could not be read: /, "")}`;
+  if (QUOTED[p.code]) return `${QUOTED[p.code]} : ${p.message.replace(/^(The project could not be read|The AI provider answered): /, "")}`;
   return PROBLEMS[p.code] ?? p.message;
 }

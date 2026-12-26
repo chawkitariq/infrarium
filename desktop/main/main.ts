@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell, type IpcMainInvokeEvent } from "electron";
 import { readFile, writeFile } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
+import { Agents, Agreed, type Refusal } from "./ai";
 import { follow, ORIGIN, startEngine, type Engine } from "./engine";
 
 const out = join(import.meta.dirname, "..");
@@ -18,6 +19,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: t
 
 let engine: Engine | undefined;
 let window: BrowserWindow | undefined;
+let agents: Agents | undefined;
 
 const refuse = (status: number, message: string) => Response.json({ code: "app", message }, { status });
 
@@ -42,7 +44,13 @@ async function api(request: Request, url: URL): Promise<Response> {
   if (url.search || !url.pathname.startsWith("/api/v1/") || !ROUTES.some((r) => r.test(`${request.method} ${path}`))) return refuse(404, "Unknown request.");
   if (!engine) return refuse(503, "The engine is not running.");
   try {
+    const gone = request.method === "DELETE" ? /^\/agents\/(.+)$/.exec(path)?.[1] : undefined;
+    const kept = gone && (await builtIn(gone))?.key === "system";
     const answer = await ask(request.method, path, request.method === "GET" ? undefined : await request.text());
+    if (gone && answer.ok) {
+      agents?.end(gone);
+      if (kept && (await agents?.forgetKey(gone))) return Response.json({ code: "key_left", message: "The access is taken back, but the key of its AI is still in the system's store, under Infrarium AI key." }, { status: 500 });
+    }
     return new Response(answer.body, { status: answer.status, headers: { "Content-Type": "application/json" } });
   } catch {
     return refuse(503, "The engine does not answer.");
@@ -73,8 +81,55 @@ async function trust(id: unknown, chosen: unknown, lang: unknown): Promise<strin
   return answer.ok ? undefined : ((await answer.json()) as { message: string }).message;
 }
 
+const AGENT = /^agt_[0-9a-f]{16}$/;
+const builtIn = async (id: string) => ((await (await ask("GET", "/agents")).json()) as { id: string; ai?: { address: string; key: string } }[]).find((a) => a.id === id)?.ai;
+
+/** Before anything leaves for an address, the system asks the person, once for each address. */
+async function mayReach(address: string, lang: unknown): Promise<Refusal | undefined> {
+  const agreed = new Agreed(join(app.getPath("userData"), "ai-addresses.json"));
+  if (await agreed.has(address)) return undefined;
+  let host: string;
+  try {
+    host = new URL(address).host;
+  } catch {
+    return { code: "invalid_address", message: "This address is not valid." };
+  }
+  const fr = lang === "fr";
+  const { response } = await dialog.showMessageBox(window!, {
+    type: "question",
+    message: fr ? `Utiliser l’IA de ${host} ?` : `Use the AI at ${host}?`,
+    detail: fr
+      ? `${address}\n\nQuand tu poses une question à cet agent, voici ce qui part à cette adresse : ta question, et ce que l’agent lit pour répondre, comme les noms, les réglages et les chemins de dossiers de ton infrastructure. Ta clé d’IA y part aussi, pour ouvrir l’accès.\n\nLes conditions et les prix sont ceux de ce fournisseur. Tes mots de passe et les clés de tes serveurs ou de tes clouds ne sont jamais lus.`
+      : `${address}\n\nWhen you ask this agent something, this goes to that address: your question, and what the agent reads to answer, such as names, settings and folder paths of your infrastructure. Your AI key goes there too, to open the access.\n\nThe terms and prices are those of that provider. Your passwords and the keys of your servers or clouds are never read.`,
+    buttons: fr ? ["Annuler", "Utiliser cette IA"] : ["Cancel", "Use this AI"],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  });
+  if (response !== 1) return { code: "cancelled", message: "" };
+  await agreed.add(address);
+  return undefined;
+}
+
+const text = (x: unknown): x is string => typeof x === "string" && x.length <= 8000;
+
+async function aiModels(format: unknown, address: unknown, key: unknown, lang: unknown): Promise<{ models?: string[]; refusal?: Refusal }> {
+  if (!agents || !text(format) || !text(address) || !text(key) || !/^(messages|responses|chat)$/.test(format) || !/^https?:/.test(address)) return { refusal: { code: "invalid_address", message: "This address is not valid." } };
+  const refusal = await mayReach(address, lang);
+  return refusal ? { refusal } : agents.models(format, address, key);
+}
+
+async function aiAsk(id: unknown, question: unknown, where: unknown, lang: unknown): Promise<Refusal | undefined> {
+  if (!agents || !text(id) || !text(question) || !text(where) || !AGENT.test(id)) return { code: "no_agent", message: "Unknown agent." };
+  const ai = await builtIn(id);
+  if (!ai) return { code: "no_agent", message: "Unknown agent." };
+  const refusal = await mayReach(ai.address, lang);
+  if (!refusal) agents.ask(id, question, where);
+  return refusal;
+}
+
 /** The first connection to a server is also asked by the system. */
-async function askServer(id: unknown, lang: unknown): Promise<{ code: string; message: string } | undefined> {
+async function askServer(id: unknown, lang: unknown): Promise<Refusal | undefined> {
   if (!engine || typeof id !== "string" || !new RegExp(`^${ITEM}$`).test(id)) return { code: "app", message: "Unknown server." };
   const { things } = (await (await ask("GET", "/world")).json()) as { things: { id: string; name: string; host?: string; askedAt?: string }[] };
   const server = things.find((t) => t.id === id);
@@ -171,11 +226,17 @@ else {
     });
     ipcMain.handle("trust", (e, id, connections, lang) => (ours(e) ? trust(id, connections, lang) : "Unknown project."));
     ipcMain.handle("ask", (e, id, lang) => (ours(e) ? askServer(id, lang) : { code: "app", message: "Unknown server." }));
+    ipcMain.handle("ai-models", (e, format, address, key, lang) => (ours(e) ? aiModels(format, address, key, lang) : {}));
+    ipcMain.handle("ai-key", (e, id, key) => (ours(e) && agents && text(id) && text(key) && AGENT.test(id) ? agents.saveKey(id, key) : { code: "no_agent", message: "Unknown agent." }));
+    ipcMain.handle("ai-ask", (e, id, text, where, lang) => (ours(e) ? aiAsk(id, text, where, lang) : { code: "no_agent", message: "Unknown agent." }));
+    ipcMain.handle("ai-stop", (e, id) => (ours(e) && text(id) ? agents?.stop(id) : undefined));
     if (process.platform !== "darwin") Menu.setApplicationMenu(null);
     if (perf) await runPerf();
     else {
       try {
-        engine = await startEngine(binary, join(app.getPath("userData"), "engine"));
+        const dir = join(app.getPath("userData"), "engine");
+        engine = await startEngine(binary, dir);
+        agents = new Agents(binary, dir, (agent, event) => window?.webContents.send("agent", agent, event));
         follow(engine, (event) => window?.webContents.send("event", event));
       } catch (e) {
         dialog.showErrorBox("Infrarium could not start its engine", e instanceof Error ? e.message : String(e));
@@ -186,5 +247,8 @@ else {
     open();
   });
   app.on("window-all-closed", () => app.quit());
-  app.on("quit", () => engine?.stop());
+  app.on("quit", () => {
+    agents?.endAll();
+    engine?.stop();
+  });
 }

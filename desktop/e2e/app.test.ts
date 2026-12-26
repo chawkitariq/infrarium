@@ -3,12 +3,14 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { standIn } from "./ai";
 import { mixed } from "./mixed";
 
 const root = join(import.meta.dirname, "..");
 const shots = join(root, "test-results");
 let app: ElectronApplication, page: Page, folder: string, data: string;
 const errors: string[] = [];
+const KEY = "sk-seeded-never-shown";
 
 /** Every file with its content, to prove that nothing was changed. */
 const contents = (dir: string) => Object.fromEntries(
@@ -32,7 +34,7 @@ test.beforeAll(async () => {
   mkdirSync(join(home, ".ssh"));
   writeFileSync(join(home, ".ssh", "config"), "Host lyon-server\n  HostName 127.0.0.1\n  Port 1\n");
   // Where ssh ignores that home, the name does not exist anywhere either.
-  app = await _electron.launch({ args, env: { ...process.env, HOME: home, USERPROFILE: home, INFRARIUM_USER_DATA: data } as Record<string, string> });
+  app = await _electron.launch({ args, env: { ...process.env, HOME: home, USERPROFILE: home, INFRARIUM_USER_DATA: data, TEST_AI_KEY: KEY } as Record<string, string> });
   page = await app.firstWindow();
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(e.message));
@@ -115,7 +117,7 @@ test("the page has no Node, no token and no way out", async () => {
     });
     return { node: typeof (globalThis as { require?: unknown }).require + typeof (globalThis as { process?: unknown }).process, bridge: Object.keys(window.infrarium), outside, inline, opened: window.open("https://example.com") };
   });
-  expect(seen).toEqual({ node: "undefinedundefined", bridge: ["pickFolder", "trust", "ask", "onEvent"], outside: "blocked", inline: false, opened: null });
+  expect(seen).toEqual({ node: "undefinedundefined", bridge: ["pickFolder", "trust", "ask", "aiModels", "aiKey", "aiAsk", "aiStop", "onAgent", "onEvent"], outside: "blocked", inline: false, opened: null });
   const ways = await page.evaluate(async () => {
     const [{ id }] = await (await fetch("/api/v1/projects")).json();
     const paths = [`/projects/${id}/trust`, `/projects/${id}/%74rust`, `/projects//${id}/trust`, `/projects/${id}/trust/`, `/projects/${id}/x/../trust`];
@@ -236,9 +238,12 @@ test("a person adds, files and links things by hand, and a server is only asked 
 test("an agent connects for real, asks, points at things, and loses its access", async () => {
   await page.getByRole("button", { name: "Agents" }).click();
   const programs = page.getByRole("radio");
-  await expect(programs).toHaveCount(5);
-  for (const p of await programs.all()) await expect(p).not.toBeChecked(); // nobody is chosen in advance
-  await page.getByRole("radio", { name: "Codex" }).check();
+  await expect(programs).toHaveCount(2);
+  for (const p of await programs.all()) await expect(p).not.toBeChecked();
+  await page.getByRole("radio", { name: "I already use an AI program" }).check();
+  await expect(programs).toHaveCount(7);
+  for (const p of (await programs.all()).slice(2)) await expect(p).not.toBeChecked(); // nobody is chosen in advance
+  await page.getByRole("radio", { name: "Codex", exact: true }).check();
   await page.getByRole("button", { name: "Give it an access" }).click();
   const command = await page.getByRole("textbox", { name: "Command" }).inputValue();
   expect(command).toMatch(/^codex mcp add infrarium -- .*mcp agt_[0-9a-f]{16}$/);
@@ -277,6 +282,72 @@ test("an agent connects for real, asks, points at things, and loses its access",
   await expect(page.locator("details.source")).toHaveCount(0);
   expect(() => execFileSync(bin, ["--data-dir", join(data, "engine"), "--agent", id, "call", "world_overview"], { stdio: "pipe" })).toThrow(/no access/);
   await page.getByRole("button", { name: "World" }).click();
+  await page.getByRole("button", { name: "Everything", exact: true }).click();
+});
+
+test("a built-in agent answers beside the world, with an AI and a key of one's own", async () => {
+  const bin = join(root, "out", "bin", process.platform === "win32" ? "infrarium.exe" : "infrarium");
+  const found = execFileSync(bin, ["--data-dir", join(data, "engine"), "call", "world_search", '{"text":"database"}'], { encoding: "utf8" });
+  const database = /id (prj_[^,)]+)/.exec(found)![1]!;
+  const ai = await standIn(KEY, () => `Your data is in the **database** [[${database}]]. This one is made up [[thg_0]].`);
+  await page.getByRole("button", { name: "Agents" }).click();
+  await page.getByRole("radio", { name: "I have an AI key" }).check();
+  const choices = page.locator("input[name=ai]");
+  await expect(choices).toHaveCount(5);
+  for (const c of await choices.all()) await expect(c).not.toBeChecked();
+  await page.getByRole("radio", { name: "DeepSeek" }).check();
+  await expect(page.getByRole("textbox", { name: "Model" })).toHaveValue(""); // no model is chosen either
+  await page.screenshot({ path: join(shots, "own-ai.png"), fullPage: true });
+  await page.getByRole("radio", { name: "Other, or on this computer" }).check();
+  await page.getByRole("textbox", { name: "Address" }).fill(ai.address);
+  await page.getByRole("combobox", { name: "Format" }).selectOption("chat");
+  await page.getByLabel("Key", { exact: true }).fill(KEY);
+  // The system asks before anything leaves, and no means no.
+  await answer(folder, 0);
+  await page.getByRole("button", { name: "Show the models" }).click();
+  await expect(page.getByRole("button", { name: "Show the models" })).toBeEnabled();
+  expect(ai.seen).toEqual([]);
+  await answer(folder, 1);
+  await page.getByRole("button", { name: "Show the models" }).click();
+  await page.getByRole("combobox", { name: "Model" }).selectOption("small-1");
+  await page.getByLabel("Where the key is").selectOption("env");
+  await page.getByLabel("Name of the variable").fill("TEST_AI_KEY");
+  await page.getByRole("textbox", { name: "Model" }).fill("small-1");
+  await page.getByLabel("Monthly limit").fill("4000");
+  await page.getByLabel("Its name").fill("Helper");
+  await page.getByRole("button", { name: "Add this agent" }).click();
+  await expect(page.getByText("Helper is ready.")).toBeVisible();
+
+  await page.getByRole("button", { name: "World" }).click();
+  const talk = page.getByRole("region", { name: "Ask Helper" });
+  const ask = async (q: string) => {
+    await talk.getByRole("textbox").fill(q);
+    await talk.getByRole("button", { name: "Ask" }).click();
+  };
+  await ask("Where is my data?");
+  await expect(talk.getByRole("log")).toContainText("Your data is in the database1. This one is made up (not in your world).");
+  await expect(talk).toContainText("2,400 of 4,000 tokens used this month.");
+  await expect(page.locator(".label.block", { hasText: "1 ▸" })).toBeVisible(); // the place that holds it, from up here
+  await talk.getByRole("button", { name: /^1: / }).click();
+  await expect(page.locator(".about")).toContainText("db.t4g.small");
+  await expect(page.locator(".label.block", { hasText: "1 ▸ Database" })).toBeVisible();
+  await page.screenshot({ path: join(shots, "asked.png") });
+  await ask("And the backups?");
+  await expect(talk).toContainText("4,800 of 4,000");
+  await ask("More?");
+  await expect(talk).toContainText("This agent used all it may use this month.");
+  ai.close();
+  expect(ai.seen.join()).toContain("has selected");
+  // The key is only where the person put it.
+  expect(JSON.stringify(contents(join(data, "engine"))) + (await page.content()) + ai.seen.join()).not.toContain(KEY);
+
+  await page.getByRole("button", { name: "Agents" }).click();
+  await page.locator("details.source summary", { hasText: "Helper" }).click();
+  await page.getByRole("button", { name: "Take its access back" }).click();
+  await page.getByRole("button", { name: "Take it back" }).click();
+  await expect(page.locator("details.source")).toHaveCount(0);
+  await page.getByRole("button", { name: "World" }).click();
+  await expect(talk).toHaveCount(0);
   await page.getByRole("button", { name: "Everything", exact: true }).click();
 });
 

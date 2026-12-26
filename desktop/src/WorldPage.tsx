@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Ask, named, type Talks } from "./Ask";
 import type { Schemas } from "./client";
 import { PlaceDetails, ThingDetails, Totals } from "./Inspector";
 import type { Block } from "./layout";
@@ -11,14 +12,15 @@ import { word } from "./words";
 import { WithoutWorld, World as Picture, type Eye, type View } from "./World";
 
 /** What a person is looking at. It is kept between visits. */
-export interface Seen { level: string; view: View | "list"; access: boolean; filter: Filter; selected?: string; source?: string }
+export interface Seen { level: string; view: View | "list"; access: boolean; filter: Filter; selected?: string; source?: string; agent?: string }
 
-export function WorldPage({ world, seen, see, status, reload, onAdd, example, pointed, onClose }: {
+export function WorldPage({ world, seen, see, status, reload, onAdd, example, pointed, onClose, agents = [], talks = {}, onAsk }: {
   world: World; seen: Seen; see(change: Partial<Seen>): void; status?: Schemas["Status"]; reload(): Promise<void>; onAdd(): void;
   /** The made-up world: everything can be looked at, and nothing changed. */
   example?: { onLeave(): void };
   /** What an agent last pointed at. The person chooses to look. */
   pointed?: Schemas["Shown"]; onClose?(): void;
+  agents?: Schemas["Agent"][]; talks?: Talks; onAsk?(id: string, text: string, where: string): Promise<boolean>;
 }) {
   const lang = language();
   const tree = useMemo(() => new Tree(world), [world]);
@@ -81,15 +83,20 @@ export function WorldPage({ world, seen, see, status, reload, onAdd, example, po
   const [looking, setLooking] = useState(false);
   const there = useMemo(() => (pointed?.ids ?? []).map((id, i) => ({ id, n: i + 1 })).filter((x) => tree.chain(x.id).length), [pointed, tree]);
   useEffect(() => setLooking(false), [pointed]);
+  const helpers = agents.filter((a) => a.ai);
+  const helper = helpers.find((a) => a.id === seen.agent) ?? helpers[0];
+  const talk = helper && talks[helper.id];
+  const told = useMemo(() => named(talk).map((id, i) => ({ id, n: i + 1 })), [talk]);
+  const about = [level ? `the place ${tree.name(level)} [[${level}]]` : "everything", selected && selected !== INTERNET && `and has selected ${tree.name(selected)} [[${selected}]]`].filter(Boolean).join(" ");
   /** The numbers of what is pointed at, on the blocks that are or hold it here. */
   const marks = useMemo(() => {
     const m = new Map<string, number[]>();
-    if (looking) for (const { id, n } of there) {
+    for (const { id, n } of looking ? there : told) {
       const on = layout.shows(id);
       if (on) m.set(on, [...(m.get(on) ?? []), n]);
     }
     return m;
-  }, [looking, there, layout]);
+  }, [looking, there, told, layout]);
   const look = () => {
     // The closest level that holds them all.
     const [first, ...rest] = there.map((x) => ["", ...tree.chain(tree.home(x.id)).filter(Boolean).reverse()]);
@@ -210,6 +217,7 @@ export function WorldPage({ world, seen, see, status, reload, onAdd, example, po
       </main>
       <button className="drawer" aria-expanded={drawer} onClick={() => setDrawer(!drawer)}>{drawer ? T.close : T.details}</button>
       <aside className={drawer ? "open" : ""}>
+        <div className="about">
         {looking && pointed && (
           <section className="pointed" aria-label={T.pointsAt(pointed.agent ?? T.commandLine, there.length)}>
             <h2>{T.pointsAt(pointed.agent ?? T.commandLine, there.length)}</h2>
@@ -244,6 +252,8 @@ export function WorldPage({ world, seen, see, status, reload, onAdd, example, po
             )}
           </>
         )}
+        </div>
+        {helper && onAsk && <Ask key={helper.id} tree={tree} agents={helpers} agent={helper} onAgent={(a) => see({ agent: a })} talk={talk} where={about} onAsk={onAsk} onSee={goTo} />}
       </aside>
     </div>
   );

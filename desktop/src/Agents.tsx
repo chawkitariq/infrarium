@@ -2,6 +2,8 @@ import { useState } from "react";
 import { call, type Schemas } from "./client";
 import type { Tree } from "./nest";
 import { PlacePicker } from "./Place";
+import { aiName } from "./ais";
+import { OwnAI } from "./OwnAI";
 import { commandFor, PROGRAMS } from "./programs";
 import { T, time } from "./text";
 
@@ -77,6 +79,7 @@ function Question({ tree, request, reload, onSee }: { tree: Tree; request: Schem
 }
 
 function State({ agent }: { agent: Agent }) {
+  if (agent.ai) return <span className="pill">{T.builtIn}</span>;
   return agent.seenAt ? <span className="pill on">✓ {T.isConnected}</span> : <span className="pill">{T.notYet}</span>;
 }
 
@@ -90,7 +93,7 @@ function One({ tree, agent, reload }: { tree: Tree; agent: Agent; reload(): Prom
       <div>
         <p>{seesText(tree, agent)} {agent.seenAt ? T.lastSeen(time(agent.seenAt)) : T.neverSeen}</p>
         <PlacePicker tree={tree} label={T.maySee} empty={T.everything} value={agent.places[0] ?? ""} onChange={(p) => work(() => call("PATCH", path, { places: p ? [p] : [] } satisfies Schemas["AgentChange"]))} />
-        <HowTo agent={agent} />
+        {agent.ai ? <Brain agent={agent} work={work} busy={busy} /> : <HowTo agent={agent} />}
         {asking ? (
           <div className="ask">
             <p>{T.disconnectText(agent.name)}</p>
@@ -103,6 +106,25 @@ function One({ tree, agent, reload }: { tree: Tree; agent: Agent; reload(): Prom
         {said}
       </div>
     </details>
+  );
+}
+
+/** The AI of a built-in agent. Its address is fixed, because its key was given for that address. */
+function Brain({ agent, work, busy }: { agent: Agent; busy: boolean; work(f: () => Promise<unknown>): Promise<void> }) {
+  const ai = agent.ai!;
+  const [model, setModel] = useState(ai.model);
+  const [tokens, setTokens] = useState(String(ai.monthlyTokens));
+  const change: Schemas["AgentChange"] = { model: model.trim(), monthlyTokens: Number(tokens) };
+  return (
+    <form className="form" onSubmit={(e) => { e.preventDefault(); void work(() => call("PATCH", `/agents/${agent.id}`, change)); }}>
+      <p>{T.usesAI(aiName(ai.address))} {T.used(agent.usage?.tokens ?? 0, ai.monthlyTokens)}</p>
+      <p className="small">{T.keyKept(ai.key)}</p>
+      <div className="fields">
+        <label>{T.model}<input value={model} onChange={(e) => setModel(e.target.value)} /></label>
+        <label>{T.monthly}<input type="number" min={1000} step={1000} value={tokens} onChange={(e) => setTokens(e.target.value)} /></label>
+      </div>
+      <div className="row"><button disabled={busy || !change.model || !(Number(tokens) >= 1000) || (change.model === ai.model && change.monthlyTokens === ai.monthlyTokens)}>{T.save}</button></div>
+    </form>
   );
 }
 
@@ -122,6 +144,7 @@ function HowTo({ agent }: { agent: Agent }) {
 
 /** Every known program is offered the same way, and none is chosen for the person. */
 export function Connect({ tree, agents, reload }: { tree: Tree; agents: Agent[]; reload(): Promise<void> }) {
+  const [way, setWay] = useState<"program" | "ai">();
   const [program, setProgram] = useState<string>();
   const [name, setName] = useState("");
   const [place, setPlace] = useState("");
@@ -129,21 +152,39 @@ export function Connect({ tree, agents, reload }: { tree: Tree; agents: Agent[];
   const { busy, work, said } = useWork(reload);
   const agent = agents.find((a) => a.id === made);
   const label = PROGRAMS.find((p) => p.id === program)?.name ?? name.trim();
+  const again = () => { setMade(undefined); setWay(undefined); setProgram(undefined); setName(""); setPlace(""); };
+  if (agent?.ai) return (
+    <section className="card">
+      <h2>{agent.name} <State agent={agent} /></h2>
+      <p role="status">{T.aiReady(agent.name)}</p>
+      <div className="row"><button onClick={again}>{T.another}</button></div>
+    </section>
+  );
   if (agent) return (
     <section className="card">
       <h2>{agent.name} <State agent={agent} /></h2>
       <HowTo agent={agent} />
       <p role="status">{agent.seenAt ? T.itWorks(agent.name) : T.thenAsk}</p>
       {!agent.seenAt && <p className="quote">{T.firstQuestion}</p>}
-      <div className="row"><button onClick={() => { setMade(undefined); setProgram(undefined); setName(""); setPlace(""); }}>{T.another}</button></div>
+      <div className="row"><button onClick={again}>{T.another}</button></div>
     </section>
   );
   return (
-    <form className="card" onSubmit={(e) => {
+    <section className="card">
+      <h2>{T.connect}</h2>
+      <fieldset>
+        <legend>{T.howConnect}</legend>
+        <div className="ways">
+          {(["program", "ai"] as const).map((w) => (
+            <label key={w} className="check"><input type="radio" name="way" checked={way === w} onChange={() => setWay(w)} /><span><b>{T.way[w]}</b><small>{T.wayText[w]}</small></span></label>
+          ))}
+        </div>
+      </fieldset>
+      {way === "ai" && <OwnAI tree={tree} onMade={async (id) => { await reload(); setMade(id); }} />}
+      {way === "program" && <form className="form" onSubmit={(e) => {
       e.preventDefault();
       void work(async () => setMade((await call<Agent>("POST", "/agents", { name: label, program: program === "other" ? "" : program, places: place ? [place] : [] } satisfies Schemas["NewAgent"])).id));
     }}>
-      <h2>{T.connect}</h2>
       <p>{T.connectText}</p>
       <fieldset>
         <legend>{T.which}</legend>
@@ -158,6 +199,7 @@ export function Connect({ tree, agents, reload }: { tree: Tree; agents: Agent[];
       <div className="row"><button className={program ? "main" : ""} disabled={busy || !label}>{T.giveAccess}</button></div>
       <p className="small">{T.connectNote}</p>
       {said}
-    </form>
+      </form>}
+    </section>
   );
 }

@@ -121,7 +121,7 @@ func (c client) ai(cmd string, a []string, w io.Writer) (bool, error) {
 		}
 		address, err := api.CheckAddress(a[1])
 		if err != nil {
-			return true, err
+			return true, agent.Problem{Code: "invalid_address", Message: err.Error()}
 		}
 		key, err := readKey()
 		if err != nil {

@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Add } from "./Add";
 import { Agents, Connect } from "./Agents";
 import { call, type Schemas } from "./client";
+import { useTalks } from "./Ask";
 import { Tree, type World } from "./nest";
 import { Settings } from "./Settings";
 import { speak, T, type Lang } from "./text";
@@ -41,6 +42,7 @@ export function App() {
   const [requests, setRequests] = useState<Schemas["Request"][]>([]);
   const [shown, setShown] = useState<Schemas["Shown"]>();
   const [problem, setProblem] = useState<string>();
+  const { talks, ask } = useTalks();
   const [example, setExample] = useState(false);
   const tree = useMemo(() => world && new Tree(world), [world]);
   const { page, lang, seen, start, closed } = state;
@@ -98,7 +100,7 @@ export function App() {
       <Welcome step={start} onStep={step} onExample={() => setExample(true)} onDone={() => step(undefined)}>
         {{
           infrastructure: { title: T.whereIs, text: T.whereText, body: adding, done: !empty },
-          agent: { title: T.whichAgent, text: T.agentsText, body: <Connect tree={tree} agents={agents} reload={load} />, done: agents.some((a) => a.seenAt) },
+          agent: { title: T.whichAgent, text: T.agentsText, body: <Connect tree={tree} agents={agents} reload={load} />, done: agents.some((a) => a.seenAt ?? a.ai) },
         }}
       </Welcome>
     </div>
@@ -126,7 +128,7 @@ export function App() {
             {adding}
           </main>
         )}
-        {page === "world" && <WorldPage world={world} seen={seen} see={see} status={status} reload={load} onAdd={() => go("add")}
+        {page === "world" && <WorldPage world={world} seen={seen} see={see} status={status} reload={load} onAdd={() => go("add")} agents={agents} talks={talks} onAsk={ask}
           pointed={shown?.at && shown.at !== closed ? shown : undefined} onClose={() => setState((s) => ({ ...s, closed: shown?.at }))} />}
       </div>
     </div>
