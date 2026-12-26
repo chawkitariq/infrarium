@@ -42,7 +42,7 @@
 
 - **The app on Windows and macOS is unconfirmed.** The owner chose to leave GitHub Actions out of this milestone. In the last run before that, the engine passed on both except one test, and the app test stopped early on both. The two causes were reproduced and fixed on Linux: a temporary folder reached through a link, and names hidden in a small window. The fixes have not run on Windows or macOS.
 - The same run could not take a screenshot on GitHub's Linux machine. That cause is not known; it does not happen in our own Linux environment.
-- The real AWS provider test last ran on GitHub before the review fixes, on all three systems, and again on Linux after them. It cannot run in our own environment, which cannot reach the provider registry.
+- The real AWS provider test passed on GitHub on all three systems, after the review fixes. It cannot run in our own environment, which cannot reach the provider registry, so the small fix made since then was only tested without it.
 - The portable Windows folder is made on Linux and has never been opened on Windows.
 
 - Health, cost, history, agents, changes and the timeline are not built. The app says so where they will appear.
