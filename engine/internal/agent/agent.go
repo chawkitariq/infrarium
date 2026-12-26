@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sync"
 
 	"github.com/chawkitariq/infrarium/engine/internal/api"
@@ -24,6 +25,7 @@ type Event struct {
 const (
 	maxSteps  = 16        // calls to the AI for one question
 	maxResult = 60 * 1024 // of one tool, in bytes
+	maxKept   = 200_000   // of the conversation before a new question, in bytes
 )
 
 const rules = `
@@ -43,7 +45,46 @@ type Agent struct {
 	Key  func(id, address, reference string) (string, error)
 	mu   sync.Mutex
 	talk messages
-	of   string // the format of talk
+	of   string // the format and model of talk
+	// turns says where each question begins, and whole where the last answer ends.
+	turns []int
+	whole int
+}
+
+// Reset starts a new conversation.
+func (a *Agent) Reset() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.talk, a.turns, a.whole = nil, nil, 0
+}
+
+// forget drops the oldest questions with their answers, so that a long
+// conversation neither fills the AI's memory nor costs more and more.
+func (a *Agent) forget() {
+	a.turns = slices.DeleteFunc(a.turns, func(i int) bool { return i >= a.whole }) // what failed was cut
+	size := 0
+	for i := len(a.turns) - 1; i >= 0; i-- {
+		end := a.whole
+		if i+1 < len(a.turns) {
+			end = a.turns[i+1]
+		}
+		for _, x := range a.talk[a.turns[i]:end] {
+			size += len(x)
+		}
+		if size > maxKept {
+			end := a.turns[min(i+1, len(a.turns)-1)]
+			if i == len(a.turns)-1 {
+				end = a.whole
+			}
+			a.talk = slices.Clone(a.talk[end:])
+			var left []int
+			for _, t := range a.turns[i+1:] {
+				left = append(left, t-end)
+			}
+			a.turns, a.whole = left, a.whole-end
+			return
+		}
+	}
 }
 
 // offers lists the tools it gets: the same as others, without those that take a folder.
@@ -73,10 +114,9 @@ func toProblem(err error) Problem {
 func (a *Agent) Ask(ctx context.Context, question, where string, say func(Event)) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	before := len(a.talk)
 	if err := a.ask(ctx, question, where, say); err != nil {
 		// A conversation cut in the middle of a tool would be refused later.
-		a.talk = a.talk[:min(before, len(a.talk))]
+		a.talk = a.talk[:a.whole]
 		p := toProblem(err)
 		say(Event{Type: "problem", Code: p.Code, Message: p.Message})
 	}
@@ -101,8 +141,10 @@ func (a *Agent) ask(ctx context.Context, question, where string, say func(Event)
 		return errFormat
 	}
 	if key := ai.Format + " " + ai.Model; a.of != key { // what one model wrote may mean nothing to another
-		a.talk, a.of = nil, key
+		a.talk, a.turns, a.whole, a.of = nil, nil, 0, key
 	}
+	a.forget()
+	a.turns = append(a.turns, len(a.talk))
 	if where != "" {
 		question += "\n\n[The person is looking at: " + where + "]"
 	}
@@ -125,6 +167,7 @@ func (a *Agent) ask(ctx context.Context, question, where string, say func(Event)
 			if turn.Text == "" {
 				return Problem{"ai_empty", "The AI gave no answer. Ask in another way."}
 			}
+			a.whole = len(a.talk)
 			say(Event{Type: "answer", Text: turn.Text, Tokens: usage.Tokens, Limit: self.Ai.MonthlyTokens})
 			return nil
 		}

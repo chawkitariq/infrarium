@@ -705,7 +705,7 @@ type Access struct {
 	// Notes What the reading could not work out
 	Notes []string `json:"notes"`
 
-	// Result direct: a rule allows it. through: only by passing through other things. none_found: nothing in the code allows it. unknown: the code does not say enough
+	// Result direct: a rule lets it in. through: only by passing through other things. none_found: the rules were read and none allows it. unknown: the code does not say enough; the steps then show a way that is not proven
 	Result AccessResult `json:"result"`
 
 	// Steps The shortest way, in order
@@ -713,7 +713,7 @@ type Access struct {
 	To    string      `json:"to"`
 }
 
-// AccessResult direct: a rule allows it. through: only by passing through other things. none_found: nothing in the code allows it. unknown: the code does not say enough
+// AccessResult direct: a rule lets it in. through: only by passing through other things. none_found: the rules were read and none allows it. unknown: the code does not say enough; the steps then show a way that is not proven
 type AccessResult string
 
 // Agent defines model for Agent.

@@ -494,17 +494,20 @@ func access(ctx context.Context, call Call, in accessIn) (string, error) {
 		return s
 	}
 	says := map[string]string{
-		"direct":     "Yes. The code lets %s reach %s directly.",
-		"through":    "Not directly. The code lets traffic from %s arrive at %s by passing through other things.",
-		"none_found": "No way was found in the code from %s to %s.",
-		"unknown":    "Not known. The code read here does not say whether %s can reach %s.",
+		"direct":     "The access rules let %s in to %s directly.",
+		"through":    "No rule lets it in directly, but the access rules give %s a way to %s through other things.",
+		"none_found": "No access rule read in the code gives a way from %s to %s.",
+		"unknown":    "Not known. The code read here does not prove whether %s can reach %s.",
 	}
 	out := []string{dataNote + fmt.Sprintf(says[string(a.Result)], name[a.From], name[a.To])}
+	if a.Result == "unknown" && len(a.Steps) > 0 {
+		out = append(out, "A possible way, not proven:")
+	}
 	for _, l := range a.Steps {
 		out = append(out, step(l))
 	}
 	if len(a.Direct) > 0 {
-		out = append(out, "", "Everything that reaches it directly:")
+		out = append(out, "", "All that its rules let in, or that is sent to it:")
 		for i, l := range a.Direct {
 			if i == maxFound {
 				out = append(out, fmt.Sprintf("... and %d more.", len(a.Direct)-maxFound))
@@ -522,7 +525,7 @@ func access(ctx context.Context, call Call, in accessIn) (string, error) {
 			out = append(out, "- "+line(n))
 		}
 	}
-	return strings.Join(append(out, "", "This is what the code says. Nothing was measured."), "\n"), nil
+	return strings.Join(append(out, "", "This is what the code says about access rules. A route and an address are needed too. Nothing was measured."), "\n"), nil
 }
 
 func show(ctx context.Context, call Call, in showIn) (string, error) {

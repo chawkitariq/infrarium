@@ -85,9 +85,10 @@ const AGENT = /^agt_[0-9a-f]{16}$/;
 const builtIn = async (id: string) => ((await (await ask("GET", "/agents")).json()) as { id: string; ai?: { address: string; key: string } }[]).find((a) => a.id === id)?.ai;
 
 /** Before anything leaves for an address, the system asks the person, once for each address. */
-async function mayReach(address: string, lang: unknown): Promise<Refusal | undefined> {
+async function mayReach(address: string, lang: unknown, variable = ""): Promise<Refusal | undefined> {
   const agreed = new Agreed(join(app.getPath("userData"), "ai-addresses.json"));
-  if (await agreed.has(address)) return undefined;
+  const agreement = variable ? `${address} ${variable}` : address; // each variable is agreed on its own
+  if (await agreed.has(agreement)) return undefined;
   let host: string;
   try {
     host = new URL(address).host;
@@ -99,15 +100,15 @@ async function mayReach(address: string, lang: unknown): Promise<Refusal | undef
     type: "question",
     message: fr ? `Utiliser l’IA de ${host} ?` : `Use the AI at ${host}?`,
     detail: fr
-      ? `${address}\n\nQuand tu poses une question à cet agent, voici ce qui part à cette adresse : ta question, et ce que l’agent lit pour répondre, comme les noms, les réglages et les chemins de dossiers de ton infrastructure. Ta clé d’IA y part aussi, pour ouvrir l’accès.\n\nLes conditions et les prix sont ceux de ce fournisseur. Tes mots de passe et les clés de tes serveurs ou de tes clouds ne sont jamais lus.`
-      : `${address}\n\nWhen you ask this agent something, this goes to that address: your question, and what the agent reads to answer, such as names, settings and folder paths of your infrastructure. Your AI key goes there too, to open the access.\n\nThe terms and prices are those of that provider. Your passwords and the keys of your servers or clouds are never read.`,
+      ? `${address}\n\nQuand tu poses une question à cet agent, voici ce qui part à cette adresse : ta question, et ce que l’agent lit pour répondre, comme les noms, les réglages et les chemins de dossiers de ton infrastructure. ${variable ? `Le contenu de la variable ${variable}` : "Ta clé d’IA"} y part aussi, pour ouvrir l’accès.\n\nLes conditions et les prix sont ceux de ce fournisseur. Tes mots de passe et les clés de tes serveurs ou de tes clouds ne sont jamais lus.`
+      : `${address}\n\nWhen you ask this agent something, this goes to that address: your question, and what the agent reads to answer, such as names, settings and folder paths of your infrastructure. ${variable ? `What the variable ${variable} holds` : "Your AI key"} goes there too, to open the access.\n\nThe terms and prices are those of that provider. Your passwords and the keys of your servers or clouds are never read.`,
     buttons: fr ? ["Annuler", "Utiliser cette IA"] : ["Cancel", "Use this AI"],
     defaultId: 0,
     cancelId: 0,
     noLink: true,
   });
   if (response !== 1) return { code: "cancelled", message: "" };
-  await agreed.add(address);
+  await agreed.add(agreement);
   return undefined;
 }
 
@@ -123,7 +124,7 @@ async function aiAsk(id: unknown, question: unknown, where: unknown, lang: unkno
   if (!agents || !text(id) || !text(question) || !text(where) || !AGENT.test(id)) return { code: "no_agent", message: "Unknown agent." };
   const ai = await builtIn(id);
   if (!ai) return { code: "no_agent", message: "Unknown agent." };
-  const refusal = await mayReach(ai.address, lang);
+  const refusal = await mayReach(ai.address, lang, /^env:(.+)$/.exec(ai.key)?.[1]);
   if (!refusal) agents.ask(id, question, where);
   return refusal;
 }
@@ -229,6 +230,7 @@ else {
     ipcMain.handle("ai-models", (e, format, address, key, lang) => (ours(e) ? aiModels(format, address, key, lang) : {}));
     ipcMain.handle("ai-key", (e, id, key) => (ours(e) && agents && text(id) && text(key) && AGENT.test(id) ? agents.saveKey(id, key) : { code: "no_agent", message: "Unknown agent." }));
     ipcMain.handle("ai-ask", (e, id, text, where, lang) => (ours(e) ? aiAsk(id, text, where, lang) : { code: "no_agent", message: "Unknown agent." }));
+    ipcMain.handle("ai-reset", (e, id) => (ours(e) && text(id) ? agents?.reset(id) : undefined));
     ipcMain.handle("ai-stop", (e, id) => (ours(e) && text(id) ? agents?.stop(id) : undefined));
     if (process.platform !== "darwin") Menu.setApplicationMenu(null);
     if (perf) await runPerf();

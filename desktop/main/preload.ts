@@ -14,6 +14,8 @@ const bridge = {
   aiKey: (agent: string, key: string): Promise<Refusal | undefined> => ipcRenderer.invoke("ai-key", agent, key),
   aiAsk: (agent: string, text: string, where: string, lang: string): Promise<Refusal | undefined> => ipcRenderer.invoke("ai-ask", agent, text, where, lang),
   aiStop: (agent: string): Promise<void> => ipcRenderer.invoke("ai-stop", agent),
+  /** Starts a new conversation. */
+  aiReset: (agent: string): Promise<void> => ipcRenderer.invoke("ai-reset", agent),
   onAgent: (f: (agent: string, event: AgentEvent) => void) => {
     const listen = (_: unknown, agent: string, event: AgentEvent) => f(agent, event);
     ipcRenderer.on("agent", listen);

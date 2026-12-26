@@ -141,10 +141,17 @@ func (s *Store) migrate(path string) error {
 		// Kept, so that a mistake here never costs the user their data.
 		backup := fmt.Sprintf("%s.version-%d", path, v)
 		if _, err := os.Stat(backup); errors.Is(err, os.ErrNotExist) {
-			if _, err := s.db.Exec("VACUUM INTO ?", backup); err != nil {
+			// Under another name until it is whole, so that a crash never leaves half a copy to trust.
+			part := backup + ".part"
+			_ = os.Remove(part)
+			_, err := s.db.Exec("VACUUM INTO ?", part)
+			if err == nil {
+				_ = os.Chmod(part, 0o600)
+				err = os.Rename(part, backup)
+			}
+			if err != nil {
 				return fmt.Errorf("the data could not be copied before updating it: %w", err)
 			}
-			_ = os.Chmod(backup, 0o600)
 		}
 	}
 	for ; v < len(migrations); v++ {
@@ -355,16 +362,19 @@ func (s *Store) RemoveItem(id string) error {
 
 // Renamed updates what items refer to, after places read from code changed
 // their identifier because they moved.
-func (s *Store) Renamed(ids map[string]string) error {
+// An agent only follows to a place that is new: one that already existed may
+// hold more than the agent was given.
+func (s *Store) Renamed(ids map[string]string, existed map[string]bool) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 	for old, now := range ids {
-		// An agent keeps seeing the same place, and no other.
-		if _, err := tx.Exec(`UPDATE agent SET places = replace(places, json_quote(?), json_quote(?))`, old, now); err != nil {
-			return err
+		if !existed[now] {
+			if _, err := tx.Exec(`UPDATE agent SET places = replace(places, json_quote(?), json_quote(?))`, old, now); err != nil {
+				return err
+			}
 		}
 		for _, column := range []string{"parent", "from_id", "to_id"} {
 			if _, err := tx.Exec("UPDATE item SET "+column+" = ? WHERE "+column+" = ?", now, old); err != nil {

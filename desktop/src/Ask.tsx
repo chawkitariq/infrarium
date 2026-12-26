@@ -24,11 +24,16 @@ export function useTalks() {
   })), [change]);
   const ask = useCallback(async (id: string, text: string, where: string) => {
     change(id, (t) => ({ ...t, busy: true, lines: [...t.lines, { from: "you", text }] }));
-    const refusal = await window.infrarium.aiAsk(id, text, where, language());
+    // The engine may be gone, and the question must not wait for ever.
+    const refusal = await window.infrarium.aiAsk(id, text, where, language()).catch(() => ({ code: "app", message: T.noEngine }));
     if (refusal) change(id, (t) => ({ ...t, busy: false, lines: refusal.code === "cancelled" ? t.lines.slice(0, -1) : [...t.lines, { from: "problem", text: explain(refusal) }] }));
     return !refusal;
   }, [change]);
-  return { talks, ask };
+  const reset = useCallback((id: string) => {
+    void window.infrarium.aiReset(id);
+    change(id, (t) => ({ ...t, lines: [] }));
+  }, [change]);
+  return { talks, ask, reset };
 }
 
 /** The numbers of the last answer, for the world to show. */
@@ -38,8 +43,8 @@ export const named = (talk?: Talk): string[] => {
 };
 
 /** A question about what is on the screen, and the answer beside it. */
-export function Ask({ tree, agents, agent, onAgent, talk = NONE, where, onAsk, onSee }: {
-  tree: Tree; agents: Schemas["Agent"][]; agent: Schemas["Agent"]; onAgent(id: string): void; talk?: Talk; where: string; onAsk(id: string, text: string, where: string): Promise<boolean>; onSee(id: string): void;
+export function Ask({ tree, agents, agent, onAgent, talk = NONE, where, onAsk, onReset, onSee }: {
+  tree: Tree; agents: Schemas["Agent"][]; agent: Schemas["Agent"]; onAgent(id: string): void; talk?: Talk; where: string; onAsk(id: string, text: string, where: string): Promise<boolean>; onReset(id: string): void; onSee(id: string): void;
 }) {
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
@@ -56,6 +61,7 @@ export function Ask({ tree, agents, agent, onAgent, talk = NONE, where, onAsk, o
       {agents.length > 1
         ? <select aria-label={T.askWho} value={agent.id} onChange={(e) => onAgent(e.target.value)}>{agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
         : <h2>{agent.name}</h2>}
+      {talk.lines.length > 0 && !talk.busy && <button className="link" onClick={() => onReset(agent.id)}>{T.newTalk}</button>}
       {(talk.lines.length > 0 || talk.busy) && (
         <div className="lines" role="log">
           {talk.lines.map((l, i) => (

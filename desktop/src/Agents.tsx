@@ -27,7 +27,8 @@ function useWork(reload: () => Promise<void>) {
   return { busy, work, said: problem && <p role="alert" className="alert">{problem}</p> };
 }
 
-const seesText = (tree: Tree, a: Agent) => (a.places.length ? T.sees(a.places.map((p) => (tree.chain(p).length ? tree.name(p) : T.gone)).join(", ")) : T.seesAll);
+const placeNames = (tree: Tree, a: Agent) => a.places.map((p) => (tree.chain(p).length ? tree.name(p) : T.gone)).join(", ");
+const seesText = (tree: Tree, a: Agent) => (a.places.length ? T.sees(placeNames(tree, a)) : T.seesAll);
 
 export function Agents({ tree, agents, requests, simple, reload, onSee }: {
   tree: Tree; agents: Agent[]; requests: Schemas["Request"][]; simple: boolean; reload(): Promise<void>; onSee(id: string): void;
@@ -92,7 +93,7 @@ function One({ tree, agent, reload }: { tree: Tree; agent: Agent; reload(): Prom
       <summary>{agent.name} <State agent={agent} /></summary>
       <div>
         <p>{seesText(tree, agent)} {agent.seenAt ? T.lastSeen(time(agent.seenAt)) : T.neverSeen}</p>
-        <PlacePicker tree={tree} label={T.maySee} empty={T.everything} value={agent.places[0] ?? ""} onChange={(p) => work(() => call("PATCH", path, { places: p ? [p] : [] } satisfies Schemas["AgentChange"]))} />
+        <PlacePicker tree={tree} label={T.maySee} empty={T.everything} value={agent.places.join(" ")} current={placeNames(tree, agent)} onChange={(p) => work(() => call("PATCH", path, { places: p ? [p] : [] } satisfies Schemas["AgentChange"]))} />
         {agent.ai ? <Brain agent={agent} work={work} busy={busy} /> : <HowTo agent={agent} />}
         {asking ? (
           <div className="ask">

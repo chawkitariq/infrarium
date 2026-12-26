@@ -330,7 +330,11 @@ func awsAccess(b *builder) {
 			if typ, _ := bare(r.Attrs["type"]).(string); r.Type == "aws_security_group_rule" && typ != "ingress" {
 				continue
 			}
-			for _, to := range b.refs(r.Attrs["security_group_id"], "aws_security_group") {
+			groups := b.refs(r.Attrs["security_group_id"], "aws_security_group")
+			if len(groups) == 0 {
+				b.note("%s: which security group it belongs to is not known from the files.", a)
+			}
+			for _, to := range groups {
 				allow(to, a, r.Attrs)
 			}
 		}

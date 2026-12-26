@@ -14,13 +14,13 @@ import { WithoutWorld, World as Picture, type Eye, type View } from "./World";
 /** What a person is looking at. It is kept between visits. */
 export interface Seen { level: string; view: View | "list"; access: boolean; filter: Filter; selected?: string; source?: string; agent?: string }
 
-export function WorldPage({ world, seen, see, status, reload, onAdd, example, pointed, onClose, agents = [], talks = {}, onAsk }: {
+export function WorldPage({ world, seen, see, status, reload, onAdd, example, pointed, onClose, agents = [], talks = {}, onAsk, onReset }: {
   world: World; seen: Seen; see(change: Partial<Seen>): void; status?: Schemas["Status"]; reload(): Promise<void>; onAdd(): void;
   /** The made-up world: everything can be looked at, and nothing changed. */
   example?: { onLeave(): void };
   /** What an agent last pointed at. The person chooses to look. */
   pointed?: Schemas["Shown"]; onClose?(): void;
-  agents?: Schemas["Agent"][]; talks?: Talks; onAsk?(id: string, text: string, where: string): Promise<boolean>;
+  agents?: Schemas["Agent"][]; talks?: Talks; onAsk?(id: string, text: string, where: string): Promise<boolean>; onReset?(id: string): void;
 }) {
   const lang = language();
   const tree = useMemo(() => new Tree(world), [world]);
@@ -253,7 +253,7 @@ export function WorldPage({ world, seen, see, status, reload, onAdd, example, po
           </>
         )}
         </div>
-        {helper && onAsk && <Ask key={helper.id} tree={tree} agents={helpers} agent={helper} onAgent={(a) => see({ agent: a })} talk={talk} where={about} onAsk={onAsk} onSee={goTo} />}
+        {helper && onAsk && onReset && <Ask key={helper.id} tree={tree} agents={helpers} agent={helper} onAgent={(a) => see({ agent: a })} talk={talk} where={about} onAsk={onAsk} onReset={onReset} onSee={goTo} />}
       </aside>
     </div>
   );

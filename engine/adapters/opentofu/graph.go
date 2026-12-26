@@ -259,7 +259,7 @@ func (b *builder) allow(members []string, r rule) {
 			continue
 		}
 		for _, t := range members {
-			f := model.Fact{Name: "Also open to", Value: s + " on " + portName(r.port), Provenance: b.things[r.origin].Provenance}
+			f := model.Fact{Name: model.AlsoOpenTo, Value: s + " on " + portName(r.port), Provenance: b.things[r.origin].Provenance}
 			if x := b.things[t]; !slices.Contains(x.Facts, f) {
 				x.Facts = append(x.Facts, f)
 			}

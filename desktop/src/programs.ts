@@ -17,13 +17,15 @@ export function quote(arg: string, windows: boolean): string {
 export function commandFor(agent: Pick<Schemas["Agent"], "program" | "command" | "args">): string {
   const windows = /^[a-z]:\\|^\\\\/i.test(agent.command);
   const q = (a: string) => quote(a, windows);
+  // Without quotes, PowerShell keeps it for itself when a program was installed by npm.
+  const rest = windows ? `"--"` : "--";
   const [program, args] = [q(agent.command), agent.args.map(q).join(" ")];
   switch (agent.program) {
-    case "antigravity": return `agy mcp add infrarium -- ${program} ${args}`;
-    case "claude-code": return `claude mcp add --transport stdio --scope user infrarium -- ${program} ${args}`;
-    case "codex": return `codex mcp add infrarium -- ${program} ${args}`;
+    case "antigravity": return `agy mcp add infrarium ${rest} ${program} ${args}`;
+    case "claude-code": return `claude mcp add --transport stdio --scope user infrarium ${rest} ${program} ${args}`;
+    case "codex": return `codex mcp add infrarium ${rest} ${program} ${args}`;
     // Its own options come first; a dash after the program would be taken for one of them.
-    case "gemini": return `gemini mcp add -s user infrarium ${program} ${agent.args[0]?.startsWith("-") ? "-- " : ""}${args}`;
+    case "gemini": return `gemini mcp add -s user infrarium ${program} ${agent.args[0]?.startsWith("-") ? `${rest} ` : ""}${args}`;
     default: return JSON.stringify({ mcpServers: { infrarium: { command: agent.command, args: agent.args } } }, null, 2);
   }
 }

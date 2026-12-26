@@ -187,13 +187,15 @@ func (c client) converse(ctx context.Context, in io.Reader, out io.Writer) error
 	for lines.Scan() {
 		var x struct {
 			Text, Where string
-			Stop        bool
+			Stop, Reset bool
 		}
 		if err := json.Unmarshal(lines.Bytes(), &x); err != nil {
 			return errors.New("that line is not JSON")
 		}
 		stop() // a new question replaces the one before
-		if !x.Stop {
+		if x.Reset {
+			go brain.Reset()
+		} else if !x.Stop {
 			one, cancel := context.WithCancel(ctx)
 			stop = cancel
 			go brain.Ask(one, x.Text, x.Where, func(e agent.Event) { say <- e })

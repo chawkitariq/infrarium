@@ -67,6 +67,8 @@ export class Agents {
 
   stop = (id: string) => void this.running.get(id)?.stdin.write('{"stop":true}\n');
 
+  reset = (id: string) => void this.running.get(id)?.stdin.write('{"reset":true}\n');
+
   end(id: string) {
     const child = this.running.get(id);
     this.running.delete(id);

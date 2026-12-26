@@ -224,7 +224,8 @@ func TestExplainAccess(t *testing.T) {
 	if a, _ := get(hand.ID, ""); a.Result != "unknown" {
 		t.Error("something declared by hand was called safe")
 	}
-	if a, _ := get(id("aws_db_instance.main"), hand.ID); a.Result != "none_found" {
+	// Like anyone outside, it can use what is open to everyone.
+	if a, _ := get(id("aws_db_instance.main"), hand.ID); a.Result != "through" {
 		t.Error(a.Result, a.Notes)
 	}
 	if _, code := get("nothing", ""); code != 404 {
@@ -285,5 +286,109 @@ func TestABuiltInAgentOnlyKeepsAReferenceAndALimit(t *testing.T) {
 	_, other := r.connect("Codex")
 	if code, _ := r.do(other, "POST", "/v1/self/usage", Used{Tokens: 1}); code != 400 {
 		t.Error(code)
+	}
+}
+
+// Two regions in one project, and an agent that sees only one of them.
+func TestALimitedAgentHearsNothingOfTheRest(t *testing.T) {
+	r := start(t)
+	code := func(region string) string {
+		return `provider "aws" { region = "` + region + `" }
+			provider "aws" {
+				alias  = "far"
+				region = "us-east-1"
+			}
+			resource "aws_vpc" "v" {}
+			resource "aws_security_group" "g" { vpc_id = aws_vpc.v.id }
+			resource "aws_instance" "web" { vpc_security_group_ids = [aws_security_group.g.id] }
+			variable "x" {}
+			resource "aws_instance" "secret_payroll" {
+				provider = aws.far
+				vpc_security_group_ids = var.x
+			}`
+	}
+	dir := t.TempDir()
+	put := func(region string) {
+		if err := os.WriteFile(filepath.Join(dir, "main.tf"), []byte(code(region)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("eu-west-3")
+	company := r.add(r.human, NewItem{Sort: "place", Kind: p("group"), Name: p("Company")})
+	x := r.importProject(dir, "")
+	if code, out := r.do(r.human, "PUT", "/v1/projects/"+x.ID+"/place", MoveRequest{Place: &company.ID}); code != 200 {
+		t.Fatal(out)
+	}
+	paris := place(t, r.world(""), "eu-west-3")
+	a, key := r.connect("Limited", paris.ID)
+	code2, out := r.do(key, "GET", "/v1/access?to="+x.ID+":aws_instance.web", nil)
+	if code2 != 200 || strings.Contains(out, "payroll") || !strings.Contains(out, "outside what you see") {
+		t.Error(code2, out)
+	}
+	if _, out := r.do(key, "GET", "/v1/world", nil); strings.Contains(out, company.ID) || strings.Contains(out, "payroll") {
+		t.Error("the place above was named")
+	}
+	// What was filed by hand stays where it was when the code names another region.
+	nas := r.add(r.human, NewItem{Sort: "thing", Kind: p("storage"), Name: p("NAS"), Parent: &paris.ID})
+	put("eu-north-1")
+	if code, out := r.do(r.human, "POST", "/v1/projects/"+x.ID+"/refresh", nil); code != 200 {
+		t.Fatal(out)
+	}
+	w := r.world("")
+	i := slices.IndexFunc(w.Things, func(t WorldThing) bool { return t.ID == nas.ID })
+	if w.Things[i].Parent == nil || *w.Things[i].Parent != paris.ID || place(t, w, "eu-west-3").ID != paris.ID {
+		t.Errorf("%+v", w.Things[i])
+	}
+	// Moving onto a place that already holds something else never widens what the agent sees.
+	other := t.TempDir()
+	if err := os.WriteFile(filepath.Join(other, "main.tf"), []byte(`provider "aws" { region = "eu-north-1" }
+		resource "aws_instance" "private_other" {}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.importProject(other, "")
+	var north string
+	for _, q := range r.world("").Places {
+		if q.Name == "eu-north-1" && slices.ContainsFunc(r.world(q.ID).Things, func(t WorldThing) bool { return t.ID == x.ID+":aws_instance.web" }) {
+			north = q.ID
+		}
+	}
+	if code, out := r.do(r.human, "PATCH", "/v1/agents/"+a.ID, map[string][]string{"places": {north}}); code != 200 {
+		t.Fatal(out)
+	}
+	top := ""
+	r.do(r.human, "PUT", "/v1/projects/"+x.ID+"/place", MoveRequest{Place: &top})
+	if _, out := r.do(key, "GET", "/v1/world", nil); strings.Contains(out, "private_other") {
+		t.Error("the agent sees more than before")
+	}
+}
+
+func TestAnOpenStreamEndsWhenTheAgentIsLimited(t *testing.T) {
+	r := start(t)
+	paris := r.add(r.human, NewItem{Sort: "place", Kind: p("site"), Name: p("Paris")})
+	a, key := r.connect("Codex")
+	c, _, err := websocket.Dial(t.Context(), strings.Replace(r.url, "http", "ws", 1)+"/v1/events", &websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + key}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.CloseNow()
+	r.do(r.human, "PATCH", "/v1/agents/"+a.ID, map[string][]string{"places": {paris.ID}})
+	for {
+		var e Event
+		if err := wsjson.Read(t.Context(), c, &e); err != nil {
+			break
+		}
+		if e.Type == "agent.changed" {
+			t.Error("it still hears")
+			break
+		}
+	}
+}
+
+func TestAnAgentCannotReachAnotherComputerByItsPath(t *testing.T) {
+	r := start(t)
+	for _, x := range []string{`\\server\share`, "//server/share"} {
+		if code, out := r.do(r.agent, "POST", "/v1/detect", DetectRequest{Path: x}); code != 403 {
+			t.Error(x, code, out)
+		}
 	}
 }

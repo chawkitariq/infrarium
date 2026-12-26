@@ -15,6 +15,7 @@ import (
 	"unicode"
 
 	"github.com/chawkitariq/infrarium/engine/adapters/opentofu"
+	"github.com/chawkitariq/infrarium/engine/internal/model"
 	"github.com/chawkitariq/infrarium/engine/internal/policy"
 	"github.com/chawkitariq/infrarium/engine/internal/store"
 	"github.com/chawkitariq/infrarium/engine/internal/world"
@@ -48,8 +49,8 @@ func (s *Server) noteCall(c policy.Caller) {
 	}
 }
 
-// stillAllowed ends what an agent left open when its access is taken back.
-func (s *Server) stillAllowed(c policy.Caller) bool {
+// stillAllowed ends what an agent left open when its access is taken back or limited.
+func (s *Server) stillAllowed(c policy.Caller, operation string) bool {
 	if c.Agent == "" {
 		return true
 	}
@@ -57,7 +58,7 @@ func (s *Server) stillAllowed(c policy.Caller) bool {
 	defer s.access.RUnlock()
 	for _, x := range s.callers {
 		if x.Agent == c.Agent {
-			return true
+			return policy.Allow(x, operation) == ""
 		}
 	}
 	return false
@@ -501,9 +502,26 @@ func (s *Server) ExplainAccess(ctx context.Context, r ExplainAccessRequestObject
 	target := w.Things[i]
 	a := w.Access(from, to)
 	out := Access{Result: AccessResult(a.Result), From: from, To: to, Steps: worldLinks(a.Steps), Direct: worldLinks(a.Direct), Notes: []string{}}
+	out.Notes = append(out.Notes, a.Why...)
+	for _, f := range target.Facts {
+		if f.Name == model.AlsoOpenTo {
+			out.Notes = append(out.Notes, "It is also open to "+f.Value+".")
+		}
+	}
+	seen := map[string]bool{}
+	for _, t := range w.Things {
+		seen[t.ID] = true
+	}
+	limited, kept := len(who(ctx).Places) > 0, false
 	for _, x := range sources {
 		if x.ID == target.Source {
-			out.Notes = append(out.Notes, x.Graph.Notes...)
+			for _, n := range x.Graph.Notes { // each begins with the address of what it is about
+				if about, _, ok := strings.Cut(n, ": "); limited && !(ok && seen[world.ThingID(x.ID, about)]) {
+					kept = true
+					continue
+				}
+				out.Notes = append(out.Notes, n)
+			}
 			if a.Result == "none_found" && slices.ContainsFunc(x.Graph.Notes, opentofu.Uncertain) {
 				out.Result = "unknown"
 			}
@@ -512,7 +530,10 @@ func (s *Server) ExplainAccess(ctx context.Context, r ExplainAccessRequestObject
 			}
 		}
 	}
-	if len(who(ctx).Places) > 0 {
+	if kept {
+		out.Notes = append(out.Notes, "Something else in this code could not be read fully. It is outside what you see.")
+	}
+	if limited {
 		out.Notes = append(out.Notes, "You see only some places. Ways that pass through others are not counted.")
 	}
 	return ExplainAccess200JSONResponse(out), nil

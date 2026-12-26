@@ -9,7 +9,7 @@ it("offers programs in alphabetical order, each with a command", () => {
 });
 
 it("keeps a folder with a space in one piece, on each system", () => {
-  expect(commandFor({ program: "codex", command: "C:\\Program Files\\Infrarium\\infrarium.exe", args: ["mcp", id] })).toBe(`codex mcp add infrarium -- "C:\\Program Files\\Infrarium\\infrarium.exe" mcp ${id}`);
+  expect(commandFor({ program: "codex", command: "C:\\Program Files\\Infrarium\\infrarium.exe", args: ["mcp", id] })).toBe(`codex mcp add infrarium "--" "C:\\Program Files\\Infrarium\\infrarium.exe" mcp ${id}`);
   expect(commandFor({ program: "codex", command: "/home/it's me/infrarium", args: ["mcp", id] })).toBe(`codex mcp add infrarium -- '/home/it'\\''s me/infrarium' mcp ${id}`);
   expect(commandFor({ program: "gemini", command: "/opt/infrarium", args: ["--data-dir", "/x y", "mcp", id] })).toBe(`gemini mcp add -s user infrarium /opt/infrarium -- --data-dir '/x y' mcp ${id}`);
 });

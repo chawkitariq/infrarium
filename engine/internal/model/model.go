@@ -15,6 +15,12 @@ const (
 	Estimated Provenance = "estimated"
 )
 
+// Names of facts that say who can reach a thing.
+const (
+	AlsoOpenTo     = "Also open to"
+	OpenToInternet = "Open to the internet"
+)
+
 // Fact is a value that may be shown. It cannot exist without a provenance.
 type Fact struct {
 	Name       string     `json:"name"`

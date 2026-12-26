@@ -258,3 +258,45 @@ func TestEveryToolCanBeOfferedToAnyAI(t *testing.T) {
 		t.Error("some AIs accept only one type for a value")
 	}
 }
+
+func TestAConversationStaysWhole(t *testing.T) {
+	fail := false
+	var last string
+	fake := &fakeai.Fake{Key: secret, Answer: "ok"}
+	a, e := setup(t, "chat", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		last = string(b)
+		if fail && strings.Contains(last, "call-1") {
+			w.WriteHeader(400)
+			return
+		}
+		r.Body = io.NopCloser(strings.NewReader(last))
+		fake.ServeHTTP(w, r)
+	}))
+	e.ai.MonthlyTokens = 1e9
+	ask(a, "q-first")
+	ask(a, "q-second")
+	e.ai.Model, fail = "big-1", true
+	if got := types(ask(a, "q-third")); got != "tool problem:ai_said done" {
+		t.Fatal(got)
+	}
+	fail = false
+	ask(a, "q-fourth")
+	if strings.Contains(last, "q-third") || strings.Contains(last, "q-first") {
+		t.Error("a failed question or another model's words came back")
+	}
+	// Old questions leave once the conversation is long, always as a whole.
+	big := strings.Repeat("x", 90_000)
+	for _, q := range []string{"A", "B", "C", "D"} {
+		if got := types(ask(a, q+big)); got != "tool answer done" {
+			t.Fatal(got)
+		}
+	}
+	if strings.Contains(last, `"Ax`) || !strings.Contains(last, `"Cx`) || !strings.Contains(last, `"Dx`) || len(fake.Strange) > 0 {
+		t.Error("the wrong questions were kept", len(last), fake.Strange)
+	}
+	a.Reset()
+	if ask(a, "new"); strings.Contains(last, `"Dx`) {
+		t.Error("a new conversation remembers the old one")
+	}
+}

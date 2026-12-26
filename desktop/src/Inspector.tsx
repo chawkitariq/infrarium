@@ -64,7 +64,7 @@ export function ThingDetails({ tree, id, shown, onSelect, onOpen }: { tree: Tree
         {source && <div><dt>{T.environment}</dt><dd>{source.name} / {source.environment}</dd></div>}
         {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="stack">{v}</dd></div>)}
         {thing.facts.map((f) => (
-          <div key={f.name}><dt>{word(f.name)}</dt><dd>{word(f.value)}{f.provenance !== thing.provenance && <small>{T.sure[f.provenance]}</small>}</dd></div>
+          <div key={`${f.name} ${f.value}`}><dt>{word(f.name)}</dt><dd>{word(f.value)}{f.provenance !== thing.provenance && <small>{T.sure[f.provenance]}</small>}</dd></div>
         ))}
         {thing.file && <div><dt>{T.written}</dt><dd className="code">{thing.file}:{thing.line}</dd></div>}
         {thing.address && <div><dt>{T.address}</dt><dd className="code">{thing.address}</dd></div>}

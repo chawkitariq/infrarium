@@ -117,7 +117,7 @@ test("the page has no Node, no token and no way out", async () => {
     });
     return { node: typeof (globalThis as { require?: unknown }).require + typeof (globalThis as { process?: unknown }).process, bridge: Object.keys(window.infrarium), outside, inline, opened: window.open("https://example.com") };
   });
-  expect(seen).toEqual({ node: "undefinedundefined", bridge: ["pickFolder", "trust", "ask", "aiModels", "aiKey", "aiAsk", "aiStop", "onAgent", "onEvent"], outside: "blocked", inline: false, opened: null });
+  expect(seen).toEqual({ node: "undefinedundefined", bridge: ["pickFolder", "trust", "ask", "aiModels", "aiKey", "aiAsk", "aiStop", "aiReset", "onAgent", "onEvent"], outside: "blocked", inline: false, opened: null });
   const ways = await page.evaluate(async () => {
     const [{ id }] = await (await fetch("/api/v1/projects")).json();
     const paths = [`/projects/${id}/trust`, `/projects/${id}/%74rust`, `/projects//${id}/trust`, `/projects/${id}/trust/`, `/projects/${id}/x/../trust`];
@@ -246,7 +246,7 @@ test("an agent connects for real, asks, points at things, and loses its access",
   await page.getByRole("radio", { name: "Codex", exact: true }).check();
   await page.getByRole("button", { name: "Give it an access" }).click();
   const command = await page.getByRole("textbox", { name: "Command" }).inputValue();
-  expect(command).toMatch(/^codex mcp add infrarium -- .*mcp agt_[0-9a-f]{16}$/);
+  expect(command).toMatch(/^codex mcp add infrarium "?--"? .*mcp agt_[0-9a-f]{16}$/);
   await expect(page.getByText("Waiting for its first call").first()).toBeVisible();
   await page.getByRole("button", { name: "Copy" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
@@ -334,6 +334,8 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   await page.screenshot({ path: join(shots, "asked.png") });
   await ask("And the backups?");
   await expect(talk).toContainText("4,800 of 4,000");
+  await talk.getByRole("button", { name: "New conversation" }).click();
+  await expect(talk.getByRole("log")).toHaveCount(0);
   await ask("More?");
   await expect(talk).toContainText("This agent used all it may use this month.");
   ai.close();

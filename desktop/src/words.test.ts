@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { WORDS } from "./words";
+import { speak, T } from "./text";
+import { word, WORDS } from "./words";
 
 const go = (f: string) => readFileSync(new URL(`../../engine/adapters/opentofu/${f}`, import.meta.url), "utf8");
 
@@ -8,5 +9,18 @@ it("knows the French for every word the engine names", () => {
   const said = [...["aws.go", "azure.go"].flatMap((f) => [...go(f).matchAll(/\{"\w+", "([^"]+)", "\w+", \w+, /g)].map((m) => m[1]!)),
     ...[...go("catalog.go").match(/var shown = [\s\S]*?\n}/)![0].matchAll(/": "([^"]+)"/g)].map((m) => m[1]!)];
   expect(said.length).toBeGreaterThan(70);
+  // Values and names of facts that the reading writes itself.
+  said.push("Yes", "No", ...[...readFileSync(new URL("../../engine/internal/model/model.go", import.meta.url), "utf8").matchAll(/^\t(?:AlsoOpenTo|OpenToInternet)\s+= "([^"]+)"/gm)].map((m) => m[1]!),
+    ...[...go("graph.go").matchAll(/(?:Value|Label): "([^"]+)"/g), ...go("dialect.go").matchAll(/Kind: "code", Name: "([^"]+)"/g)].map((m) => m[1]!));
+  expect(said).toContain("Also open to");
   expect(said.filter((w) => !WORDS[w])).toEqual([]);
+});
+
+it("says ports and ranges in French", () => {
+  speak("fr");
+  expect(word("10.0.0.0/16 on port 22")).toBe("10.0.0.0/16 sur le port 22");
+  expect(word("its own network on every port")).toBe("son propre réseau sur tous les ports");
+  expect(T.accepts("every port")).toBe("Accepte tous les ports depuis");
+  speak("en");
+  expect(T.accepts("every port")).toBe("Accepts every port from");
 });

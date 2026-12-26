@@ -59,7 +59,7 @@ export function OwnAI({ tree, onMade }: { tree: Tree; onMade(id: string): Promis
     } satisfies Schemas["NewAgent"]);
     const refusal = keyIn === "system" ? await window.infrarium.aiKey(agent.id, key.trim()) : undefined;
     if (refusal) {
-      await call("DELETE", `/agents/${agent.id}`); // without its key it is of no use
+      await call("DELETE", `/agents/${agent.id}`).catch(() => undefined); // without its key it is of no use, and why it has none matters more
       return explain(refusal);
     }
     setKey("");

@@ -211,7 +211,19 @@ func detect(ctx context.Context, path string) (opentofu.Detection, error) {
 	return d, nil
 }
 
+// near refuses a folder on another computer to agents: opening one can make
+// this computer sign in there.
+func near(ctx context.Context, path string) error {
+	if p := strings.ReplaceAll(path, `\`, "/"); who(ctx).Actor != "human" && strings.HasPrefix(p, "//") {
+		return problem{403, "refused", "Only a human can choose a folder on another computer."}
+	}
+	return nil
+}
+
 func (s *Server) Detect(ctx context.Context, r DetectRequestObject) (DetectResponseObject, error) {
+	if err := near(ctx, r.Body.Path); err != nil {
+		return nil, err
+	}
 	d, err := detect(ctx, r.Body.Path)
 	if err != nil {
 		return nil, err
@@ -269,6 +281,9 @@ func read(ctx context.Context, p store.Project) (opentofu.StaticResult, model.Gr
 }
 
 func (s *Server) ImportProject(ctx context.Context, r ImportProjectRequestObject) (ImportProjectResponseObject, error) {
+	if err := near(ctx, r.Body.Path); err != nil {
+		return nil, err
+	}
 	d, err := detect(ctx, r.Body.Path)
 	if err != nil {
 		return nil, err
@@ -366,7 +381,7 @@ func (s *Server) RefreshProject(ctx context.Context, r RefreshProjectRequestObje
 	if err != nil {
 		return nil, err
 	}
-	if err := s.Store.SaveGraph(p.ID, g); err != nil {
+	if err := s.saveGraph(ctx, p.ID, g); err != nil {
 		return nil, err
 	}
 	if err := s.record(ctx, "project.read", p.ID); err != nil {
@@ -447,7 +462,7 @@ func (s *Server) CompareProject(ctx context.Context, r CompareProjectRequestObje
 	g := opentofu.BuildGraph(merged, notes)
 	now := time.Now().UTC()
 	g.ComparedAt = &now
-	if err := s.Store.SaveGraph(p.ID, g); err != nil {
+	if err := s.saveGraph(ctx, p.ID, g); err != nil {
 		return nil, err
 	}
 	if err := s.record(ctx, "compare.finished", p.ID); err != nil {
@@ -484,7 +499,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	signal, stop := s.Store.Watch()
 	defer stop()
 	for {
-		if !s.stillAllowed(who(ctx)) {
+		if !s.stillAllowed(who(ctx), "streamEvents") {
 			return
 		}
 		list, err := s.Store.Events(ctx, after)

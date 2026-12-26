@@ -8,7 +8,7 @@ export const WORDS: Record<string, string> = {
   Database: "Base de données", "Database cluster": "Groupe de bases de données", "Database server": "Serveur de base de données", Table: "Table", Cache: "Cache", Bucket: "Espace de stockage", "Shared files": "Fichiers partagés", Disk: "Disque",
   "Storage account": "Compte de stockage", "Image registry": "Registre d’images", "Load balancer": "Répartiteur de charge", "NAT gateway": "Passerelle NAT", "API gateway": "Passerelle d’API", "Content delivery": "Diffusion de contenu",
   "Private connection (VPN)": "Connexion privée (VPN)", "Domain name": "Nom de domaine", Queue: "File d’attente", Notifications: "Notifications", "Encryption key": "Clé de chiffrement", Secret: "Secret", "Secret store": "Coffre à secrets", "Resource group": "Groupe de ressources",
-  Internet: "Internet", "Everyone outside": "Tout l’extérieur", Storage: "Stockage", Gateway: "Passerelle", Network: "Réseau", "Access rules": "Règles d’accès", Identity: "Identité", Other: "Autre",
+  Internet: "Internet", Storage: "Stockage", Gateway: "Passerelle", Network: "Réseau", "Access rules": "Règles d’accès", Identity: "Identité", Other: "Autre",
   "App hosting plan": "Offre d’hébergement", "Bucket setting": "Réglage de l’espace de stockage", "Cache subnets": "Sous-réseaux du cache", "Database content": "Contenu de la base", "Database settings": "Réglages de la base", "Database subnets": "Sous-réseaux de la base",
   "Disk link": "Lien de disque", "Health check": "Contrôle de santé", "Internet gateway": "Passerelle Internet", Listener: "Point d’écoute", "Listener rule": "Règle d’écoute", "Load balancer rule": "Règle de répartition", "NAT gateway link": "Lien de passerelle NAT",
   Name: "Nom", "Network card": "Carte réseau", "Network link": "Lien réseau", "Network rules": "Règles réseau", "Private name": "Nom privé", "Public address": "Adresse publique", "Public address link": "Lien d’adresse publique",
@@ -18,10 +18,14 @@ export const WORDS: Record<string, string> = {
   Size: "Taille", Engine: "Moteur", Version: "Version", "Storage (GB)": "Stockage (Go)", "Standby copy": "Copie de secours", Encrypted: "Chiffré", "Open to the internet": "Ouvert à Internet", Addresses: "Adresses", Zone: "Zone", Port: "Port", Protocol: "Protocole",
   "From port": "Depuis le port", "To port": "Jusqu’au port", Type: "Type", "Internal only": "Interne seulement", Wanted: "Voulu", Minimum: "Minimum", Maximum: "Maximum", Runtime: "Environnement d’exécution", "Memory (MB)": "Mémoire (Mo)", "Timeout (s)": "Délai (s)",
   "Runs on": "Tourne sur", Billing: "Facturation", "Deletion protection": "Protégé contre la suppression", "Backups kept (days)": "Sauvegardes gardées (jours)", "Skips final backup": "Sans dernière sauvegarde", Destination: "Destination",
-  "Can be destroyed with its content": "Peut être supprimé avec son contenu", yes: "oui", no: "non", true: "oui", false: "non",
+  "Can be destroyed with its content": "Peut être supprimé avec son contenu", yes: "oui", no: "non", true: "oui", false: "non", Yes: "Oui", No: "Non",
+  "Also open to": "Ouvert aussi à", "Known when it runs": "Connu à l’exécution", "Only in the code": "Seulement dans le code", "Everyone outside": "Tout l’extérieur",
 };
 
-export const word = (w: string) => (language() === "fr" ? WORDS[w] ?? w : w);
+/** What a rule lets in, and on which port, such as "10.0.0.0/16 on port 22". */
+const range = (w: string) => w.replace(/ on every port$/, " sur tous les ports").replace(/ on a port that is not known$/, " sur un port inconnu").replace(/ on port (\S+)$/, " sur le port $1").replace(/^its own network/, "son propre réseau")
+  .replace(/^the health checks of load balancers/, "les contrôles de santé des répartiteurs de charge").replace(/^every service in Azure, including those of other customers/, "tous les services d’Azure, y compris ceux d’autres clients").replace(/^(\S+) to (\S+)/, "$1 à $2");
+export const word = (w: string) => (language() === "fr" ? WORDS[w] ?? range(w) : w);
 
 const PROBLEMS: Record<string, string> = {
   not_found: "Introuvable.", internal: "Le moteur a rencontré un problème.", invalid: "La demande n’a pas pu être lue.", refused: "Seul un humain peut faire cela.",

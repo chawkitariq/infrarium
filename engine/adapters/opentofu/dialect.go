@@ -12,6 +12,7 @@ import (
 type dialect struct {
 	id, name, kind string
 	prefix         string // of its resource types
+	regionAttr     string // where a resource names its own region
 	catalog        map[string]entry
 	families       map[string]entry // by prefix, for types the catalog does not name
 	global         []string         // prefixes of what belongs to no region
@@ -29,6 +30,7 @@ type dialect struct {
 var dialects []*dialect
 
 func init() {
+	aws.regionAttr, azure.regionAttr = "region", "location"
 	aws.zones, aws.networkOf, aws.traffic, aws.access = awsZones, awsNetworkOf, awsTraffic, awsAccess
 	azure.zones, azure.networkOf, azure.traffic, azure.access = azureZones, azureNetworkOf, azureTraffic, azureAccess
 	dialects = []*dialect{aws, azure}
@@ -82,7 +84,11 @@ func locate(r *Resource) (provider string, steps []model.Step) {
 		}
 	}
 	region := r.Region
-	for _, k := range []string{"region", "location"} {
+	names := []string{"region", "location"}
+	if d != nil { // elsewhere the same word can mean something else, such as a data center
+		names = []string{d.regionAttr}
+	}
+	for _, k := range names {
 		if v, ok := r.Attrs[k]; ok && v != nil {
 			region, _ = bare(v).(string) // written here, it wins, known or not
 		}

@@ -694,7 +694,7 @@ export interface components {
         };
         Access: {
             /**
-             * @description direct: a rule allows it. through: only by passing through other things. none_found: nothing in the code allows it. unknown: the code does not say enough
+             * @description direct: a rule lets it in. through: only by passing through other things. none_found: the rules were read and none allows it. unknown: the code does not say enough; the steps then show a way that is not proven
              * @enum {string}
              */
             result: "direct" | "through" | "none_found" | "unknown";

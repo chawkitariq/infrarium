@@ -99,7 +99,11 @@ func (s *Server) world(ctx context.Context, within string) (World, error) {
 	out.Sources = []Project{}
 	for _, p := range projects {
 		if slices.Contains(kept, p.ID) {
-			out.Sources = append(out.Sources, project(p))
+			x := project(p)
+			if x.Place != nil && !slices.ContainsFunc(w.Places, func(q world.Place) bool { return q.ID == *x.Place }) {
+				x.Place = nil // outside what is shown
+			}
+			out.Sources = append(out.Sources, x)
 		}
 	}
 	return out, nil
@@ -378,6 +382,64 @@ func (s *Server) RemoveProject(ctx context.Context, r RemoveProjectRequestObject
 	return RemoveProject200JSONResponse(out), err
 }
 
+// saveGraph keeps the places that code no longer names, when something was
+// filed in them by hand or an agent is limited to them.
+func (s *Server) saveGraph(ctx context.Context, project string, g model.Graph) error {
+	s.items.Lock()
+	defer s.items.Unlock()
+	before, _, _, err := s.everything()
+	if err != nil {
+		return err
+	}
+	if err := s.Store.SaveGraph(project, g); err != nil {
+		return err
+	}
+	after, _, _, err := s.everything()
+	if err != nil {
+		return err
+	}
+	was, now := map[string]world.Place{}, map[string]bool{}
+	for _, p := range before.Places {
+		was[p.ID] = p
+	}
+	for _, p := range after.Places {
+		now[p.ID] = true
+	}
+	var used []string
+	for _, t := range before.Things {
+		if t.Origin == "hand" {
+			used = append(used, t.Parent)
+		}
+	}
+	for _, p := range before.Places {
+		if p.Origin == "hand" {
+			used = append(used, p.Parent)
+		}
+	}
+	for _, l := range before.Links {
+		if l.Origin == "hand" {
+			used = append(used, l.From, l.To)
+		}
+	}
+	agents, err := s.Store.Agents()
+	if err != nil {
+		return err
+	}
+	for _, a := range agents {
+		used = append(used, a.Places...)
+	}
+	for _, x := range used {
+		for p := was[x]; p.ID != "" && !now[p.ID]; p = was[p.Parent] {
+			now[p.ID] = true
+			c := who(ctx)
+			if err := s.Store.AddItem(store.Item{ID: p.ID, Sort: "place", Parent: p.Parent, Kind: p.Kind, Name: p.Name, Provider: p.Provider, AddedBy: c.Person, ConfirmedBy: c.Person}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // moving runs a change of the tree. Places read from code are named after
 // where they are, so what refers to them by hand must follow.
 func (s *Server) moving(change func(world.World) error) error {
@@ -411,6 +473,10 @@ func (s *Server) moving(change func(world.World) error) error {
 		return m
 	}
 	was, is := name(before), name(after)
+	existed := map[string]bool{}
+	for id := range was {
+		existed[id] = true
+	}
 	for _, t := range before.Things { // the same thing is in the same place, whatever its new identifier
 		x, y := t.Parent, where[t.ID]
 		for was[x].Origin == "code" && is[y].Origin == "code" && was[x].Kind == is[y].Kind && was[x].Name == is[y].Name {
@@ -423,7 +489,7 @@ func (s *Server) moving(change func(world.World) error) error {
 	if len(renamed) == 0 {
 		return nil
 	}
-	if err := s.Store.Renamed(renamed); err != nil {
+	if err := s.Store.Renamed(renamed, existed); err != nil {
 		return err
 	}
 	s.limitCallers()

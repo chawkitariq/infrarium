@@ -17,7 +17,9 @@
 
 ## Needed from the owner
 
-1. Try the portable folder on the Windows computer, and run `Performance test.cmd` in it.
+1. Try the portable folder of Milestone 1b on the Windows computer, and run `Performance test.cmd` in it.
+2. Say yes or no to one GitHub Actions run, for Milestones 1 and 1b together.
+3. Approve Milestone 1b, or say what to change. Milestone 2 waits for that.
 
 ## Milestone 1b, part 1
 
@@ -38,7 +40,7 @@
 - The app opens on one world, where it was left. Each level shows its places and what is right inside; a place opens with a double-click, a button or the search.
 - A menu with World and Settings. Agents and Changes appear when they work.
 - Search at every level, a filter by project or provider, "See it all", closer and farther, and the keyboard: `/`, `0`, `+`, `-`, Escape.
-- English and French. A test keeps the French complete for the engine's words. **Notes about unreadable code and messages from OpenTofu stay in English.**
+- English and French. A test keeps the French complete for the engine's words. **Notes about unreadable code, messages from OpenTofu and what tools tell an agent stay in English.**
 - A sign for each kind of thing, the same for every provider.
 - The place, view, filter and choice are kept between visits. The exact camera position is not.
 
@@ -94,6 +96,14 @@ Tried by hand on Linux with the real programs and a stand-in for the AI: Claude 
 
 **No provider was tried with a real key.** The system's key store was used for real on Linux with GNOME Keyring, not on Windows or macOS. Answers arrive in one piece, not word by word. The limit counts what the provider reports, so a limit at the provider is the only certain one.
 
+## Limits of Milestone 1b
+
+- "Who can reach what" reads access rules only. It never proves a route or an address, and answers "not known" when a range of addresses may or may not include what is asked about.
+- A thing filed by hand inside a network goes back to the top if the code stops naming that network. In a cloud or region, it stays where it was.
+- An agent limited to some places still reads the folder path and connection names of a project that is in them.
+- The page can choose one place for an agent; the command line can give several.
+- Long conversations forget their oldest questions.
+
 Not tested: a real Azure account, or a comparison with the real Azure provider. Azure subscriptions are found from the names Azure CLI saved.
 
 ## What Milestone 1 can do
@@ -123,7 +133,7 @@ Not tested: a real Azure account, or a comparison with the real Azure provider. 
 - The real AWS provider test passed on GitHub on all three systems, after the review fixes. It cannot run in our own environment, which cannot reach the provider registry, so the small fix made since then was only tested without it.
 - The portable Windows folder is made on Linux and has never been opened on Windows.
 
-- Health, cost, history, agents, changes and the timeline are not built. The app says so where they will appear.
+- Health, cost, history, changes and the timeline are not built. The app says so where they will appear.
 - "Exists" comes from OpenTofu's comparison. It is as old as that comparison, not live.
 - Never tested against a real AWS account or an S3 state backend: no credentials are used in development.
 - Plain-language names and placement cover common AWS and Azure types. Other resources appear as "other", outside the network.
@@ -160,3 +170,4 @@ Not tested: a real Azure account, or a comparison with the real Azure provider. 
 - 2026-12-26: Milestone 1 built: engine, command line, desktop app, tests on Linux.
 - 2026-12-26: independent review of Milestone 1 by a fresh subagent: 20 confirmed findings. The main ones: the page could trust a project without the system's question, comparing could miss the real state or create a workspace, some unknown values were shown as facts, and sensitive values could leak through `for_each`. All fixed, each with a test in `review_test.go`, `server_test.go` or `app.test.ts`, except switching off Electron's unused features (Milestone 6) and absolute paths, both listed above. The corrected version has not had a second review.
 - 2026-12-26: after trying the app, the owner asked for one global view, no provider or AI favoured, infrastructures inside infrastructures, a guided start and a menu (D-29 to D-33), and gave the go-ahead for Milestone 1b.
+- 2026-12-26: Milestone 1b built. Independent review by a fresh subagent: 17 confirmed findings and 4 suspicions, all fixed with tests except where listed here. The main ones: "who can reach what" could promise a way that a rule blocks, or deny one that an address range allows; a Deny for another protocol hid an open port in Azure; an agent limited to some places could read notes about others, or see more after a project moved; and the command to connect an agent lost its `--` in PowerShell, which was reproduced and fixed with a real PowerShell on Linux. The corrected version has not had a second review.

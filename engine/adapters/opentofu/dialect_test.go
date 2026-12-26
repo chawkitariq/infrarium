@@ -120,6 +120,8 @@ func TestAzureRulesFollowPriorities(t *testing.T) {
 		"closed after":               {rule("a", "Allow", "*", "22", 200) + rule("b", "Deny", "*", "*", 300), "", true, ""},
 		"closed to one address only": {rule("a", "Allow", "*", "22", 200) + rule("b", "Deny", "198.51.100.7", "*", 100), "", true, ""},
 		"partly closed":              {rule("a", "Allow", "*", "1-100", 200) + rule("b", "Deny", "*", "50", 100), "", false, "another rule may close it"},
+		"another protocol is closed": {rule("a", "Allow", "*", "22", 200) + strings.Replace(rule("b", "Deny", "*", "*", 100), `protocol = "*"`, `protocol = "Udp"`, 1), "", false, "another rule may close it"},
+		"only another protocol":      {strings.Replace(rule("a", "Allow", "*", "22", 200), `protocol = "*"`, `protocol = "Tcp"`, 1) + strings.Replace(rule("b", "Deny", "*", "*", 100), `protocol = "*"`, `protocol = "Udp"`, 1), "", true, ""},
 		"both agree":                 {rule("a", "Allow", "*", "22", 200), rule("a", "Allow", "*", "22", 200), true, ""},
 		"the subnet disagrees":       {rule("a", "Allow", "*", "22", 200), rule("a", "Allow", "*", "443", 200), false, "they differ"},
 		"unknown source": {`security_rule {
@@ -138,6 +140,33 @@ func TestAzureRulesFollowPriorities(t *testing.T) {
 		if open != c.open || (c.note != "" && !noted(g, c.note)) {
 			t.Errorf("%s: open %v, notes %v", name, open, g.Notes)
 		}
+	}
+}
+
+func TestARuleNamesItsGroupAsText(t *testing.T) {
+	const code = `resource "azurerm_network_security_group" "g" { name = "front" }
+		resource "azurerm_network_interface" "c" {}
+		resource "azurerm_linux_virtual_machine" "m" { network_interface_ids = [azurerm_network_interface.c.id] }
+		resource "azurerm_network_interface_security_group_association" "g" {
+			network_interface_id = azurerm_network_interface.c.id
+			network_security_group_id = azurerm_network_security_group.g.id
+		}
+		resource "azurerm_network_security_rule" "r" {
+			network_security_group_name = "NAME"
+			priority = 100
+			direction = "Inbound"
+			access = "Allow"
+			protocol = "Tcp"
+			source_port_range = "*"
+			destination_port_range = "22"
+			source_address_prefix = "*"
+			destination_address_prefix = "*"
+		}`
+	if _, g := one(t, strings.Replace(code, "NAME", "front", 1)); !has(g, InternetID, "azurerm_linux_virtual_machine.m", "allows", "22") {
+		t.Error(g.Links, g.Notes)
+	}
+	if _, g := one(t, strings.Replace(code, "NAME", "elsewhere", 1)); !slices.ContainsFunc(g.Notes, Uncertain) {
+		t.Error(g.Notes)
 	}
 }
 
@@ -193,6 +222,7 @@ func TestLocations(t *testing.T) {
 		resource "aws_instance" "far" { provider = aws.far }
 		resource "aws_instance" "own" { region = "eu-north-1" }
 		resource "aws_iam_role" "r" {}
+		resource "aws_dx_connection" "d" { location = "EqDC2" }
 		resource "google_compute_instance" "g" {}
 		resource "google_storage_bucket" "b" { location = "EU" }
 		resource "proxmox_virtual_environment_vm" "v" {}
@@ -206,7 +236,7 @@ func TestLocations(t *testing.T) {
 	_, g := read(t, dir, dir, "")
 	for id, want := range map[string]string{
 		"aws_instance.home": "AWS > eu-west-3", "aws_instance.far": "AWS > us-east-1", "aws_instance.own": "AWS > eu-north-1",
-		"aws_iam_role.r": "AWS", "google_compute_instance.g": "Google Cloud", "google_storage_bucket.b": "Google Cloud > eu",
+		"aws_iam_role.r": "AWS", "aws_dx_connection.d": "AWS > eu-west-3", "google_compute_instance.g": "Google Cloud", "google_storage_bucket.b": "Google Cloud > eu",
 		"proxmox_virtual_environment_vm.v": "Proxmox", "acme_thing.t": "Acme", "random_id.x": "Only in the code",
 		"module.plain.aws_instance.x": "AWS > eu-west-3", "module.given.aws_instance.x": "AWS > us-east-1",
 	} {

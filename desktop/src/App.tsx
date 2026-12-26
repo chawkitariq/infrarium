@@ -42,7 +42,7 @@ export function App() {
   const [requests, setRequests] = useState<Schemas["Request"][]>([]);
   const [shown, setShown] = useState<Schemas["Shown"]>();
   const [problem, setProblem] = useState<string>();
-  const { talks, ask } = useTalks();
+  const { talks, ask, reset } = useTalks();
   const [example, setExample] = useState(false);
   const tree = useMemo(() => world && new Tree(world), [world]);
   const { page, lang, seen, start, closed } = state;
@@ -128,7 +128,7 @@ export function App() {
             {adding}
           </main>
         )}
-        {page === "world" && <WorldPage world={world} seen={seen} see={see} status={status} reload={load} onAdd={() => go("add")} agents={agents} talks={talks} onAsk={ask}
+        {page === "world" && <WorldPage world={world} seen={seen} see={see} status={status} reload={load} onAdd={() => go("add")} agents={agents} talks={talks} onAsk={ask} onReset={reset}
           pointed={shown?.at && shown.at !== closed ? shown : undefined} onClose={() => setState((s) => ({ ...s, closed: shown?.at }))} />}
       </div>
     </div>

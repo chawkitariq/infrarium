@@ -1,6 +1,10 @@
 package opentofu
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/chawkitariq/infrarium/engine/internal/model"
+)
 
 // entry describes how a resource type appears in the world.
 type entry struct {
@@ -50,7 +54,7 @@ var shown = map[string]string{
 	"instance_type": "Size", "instance_class": "Size", "node_type": "Size", "engine": "Engine",
 	"engine_version": "Version", "allocated_storage": "Storage (GB)", "size": "Size",
 	"multi_az": "Standby copy", "storage_encrypted": "Encrypted", "encrypted": "Encrypted",
-	"publicly_accessible": "Open to the internet", "cidr_block": "Addresses", "availability_zone": "Zone",
+	"publicly_accessible": model.OpenToInternet, "cidr_block": "Addresses", "availability_zone": "Zone",
 	"port": "Port", "protocol": "Protocol", "ip_protocol": "Protocol", "from_port": "From port", "to_port": "To port",
 	"load_balancer_type": "Type", "internal": "Internal only", "desired_capacity": "Wanted", "min_size": "Minimum",
 	"max_size": "Maximum", "desired_count": "Wanted", "runtime": "Runtime", "memory_size": "Memory (MB)",

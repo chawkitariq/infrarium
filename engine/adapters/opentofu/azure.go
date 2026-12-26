@@ -188,7 +188,18 @@ func azureAccess(b *builder) {
 				}
 			}
 		case "azurerm_network_security_rule":
-			for _, g := range b.refs(r.Attrs["network_security_group_name"], "azurerm_network_security_group") {
+			groups := b.refs(r.Attrs["network_security_group_name"], "azurerm_network_security_group")
+			if name, ok := b.text(r.Attrs["network_security_group_name"]); ok && len(groups) == 0 {
+				for _, g := range b.order {
+					if x, _ := b.text(b.byAddr[g].Attrs["name"]); x == name && b.byAddr[g].Type == "azurerm_network_security_group" {
+						groups = append(groups, g)
+					}
+				}
+			}
+			if len(groups) == 0 {
+				b.note("%s: which security group it belongs to is not known from the files.", a)
+			}
+			for _, g := range groups {
 				rules[g] = append(rules[g], readAzureRule(b, a, r.Attrs))
 			}
 		case "azurerm_postgresql_flexible_server_firewall_rule", "azurerm_mysql_flexible_server_firewall_rule", "azurerm_mssql_firewall_rule":
@@ -250,6 +261,7 @@ func azureAccess(b *builder) {
 type azureRule struct {
 	origin         string
 	inbound, allow bool
+	protocol       string // "*" for all
 	priority       float64
 	sources, ports []string
 	unclear        bool
@@ -262,6 +274,7 @@ func readAzureRule(b *builder, origin string, m map[string]any) azureRule {
 	out.allow = !strings.EqualFold(word("access"), "Deny")
 	priority, known := bare(m["priority"]).(float64)
 	out.priority, out.unclear = priority, out.unclear || !known
+	out.protocol = strings.ToLower(word("protocol"))
 	texts := func(keys ...string) (found []string) {
 		for _, k := range keys {
 			for _, v := range list(m[k]) {
@@ -290,6 +303,9 @@ func readAzureRule(b *builder, origin string, m map[string]any) azureRule {
 			p = "every port"
 		}
 		out.ports = append(out.ports, p)
+	}
+	for _, p := range texts("source_port_range", "source_port_ranges") {
+		out.unclear = out.unclear || p != "*"
 	}
 	for _, d := range texts("destination_address_prefix", "destination_address_prefixes") {
 		out.unclear = out.unclear || (d != "*" && !strings.EqualFold(d, "VirtualNetwork") && !everyone(d)) // only part of what it protects
@@ -322,12 +338,15 @@ func azureOpenings(b *builder, rules []azureRule) map[opening]string {
 						doubt = true
 						continue
 					}
+					if d.protocol != "*" && r.protocol != "*" && d.protocol != r.protocol {
+						continue // closes something else
+					}
 					everyone := slices.Contains(d.sources, "0.0.0.0/0")
 					if s == "0.0.0.0/0" && !everyone {
 						continue // closed to a few, still open to the rest
 					}
 					whole := slices.Contains(d.ports, "every port") || slices.Contains(d.ports, p)
-					source := everyone || slices.Contains(d.sources, s)
+					source := (everyone || slices.Contains(d.sources, s)) && (d.protocol == "*" || d.protocol == r.protocol)
 					closed = closed || (whole && source)
 					doubt = doubt || slices.ContainsFunc(d.ports, func(q string) bool { return overlap(p, q) })
 				}
