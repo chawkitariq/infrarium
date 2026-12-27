@@ -51,7 +51,7 @@ function Page() {
         <nav aria-label="Sommaire">{PARTS.map(([id, l]) => <a key={id} href={`#${id}`} aria-current={at === id ? "true" : undefined}>{l}</a>)}</nav>
         <div style={{ padding: "16px 9px" }}><Segmented label="Thème" value={theme} onChange={setTheme} options={[{ value: "light", label: "Clair" }, { value: "dark", label: "Sombre" }]} /></div></aside>
       <main>
-        <Part id="principes" title="Principes" text="Quatre règles qui tranchent quand on hésite.">
+        <Part id="principes" title="Principes" text="Cinq règles qui tranchent quand on hésite.">
           <ol className="rules">
             <li><b>Une chose à la fois.</b> Le monde nomme seulement le niveau où l’on est. Le détail arrive quand on touche un élément.</li>
             <li><b>Voir avant d’accepter.</b> Tout changement se montre dans le monde, puis en mots. Jamais en mots seulement.</li>
