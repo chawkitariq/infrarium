@@ -47,11 +47,23 @@ export const links: WLink[] = [
   { from: "w1", to: "db" }, { from: "w2", to: "db" }, { from: "tw", to: "td" }, { from: "net", to: "app" }, { from: "app", to: "st" },
 ];
 
-export interface Agent { id: string; name: string; how: string; model?: string; may: string; spent?: string }
-export const agents: Agent[] = [
-  { id: "claude", name: "Claude Code", how: "Ton programme, par MCP", may: "Propose, et agit en test" },
-  { id: "codex", name: "Codex", how: "Ton programme, par MCP", may: "Propose, et agit en test" },
-  { id: "infra", name: "Agent d’Infrarium", how: "Dans Infrarium, avec ta clé", model: "DeepSeek", may: "Observe et répare seul", spent: "3,10 € sur 20 € ce mois-ci" },
+/** The AI is chosen once, for the whole app. In alphabetical order; each can also be used from a program, with the line its own documentation gives. */
+export const ADDRESS = "http://127.0.0.1:4747/mcp";
+export interface Ai { id: string; name: string; maker: string; program?: string; line?: string }
+export const AIS: Ai[] = [
+  { id: "claude", name: "Claude", maker: "Anthropic", program: "Claude Code", line: `claude mcp add --transport http --scope user infrarium ${ADDRESS}` },
+  { id: "deepseek", name: "DeepSeek", maker: "DeepSeek" },
+  { id: "gemini", name: "Gemini", maker: "Google", program: "Gemini CLI", line: `gemini mcp add --transport http --scope user infrarium ${ADDRESS}` },
+  { id: "gpt", name: "GPT", maker: "OpenAI", program: "Codex", line: `codex mcp add infrarium --url ${ADDRESS}` },
+  { id: "other", name: "Autre", maker: "Un autre service, ou un modèle installé chez toi" },
+];
+
+/** The two ways to use that one AI: from the person's own program, or inside Infrarium. */
+export type Way = "program" | "inside";
+export interface Agent { id: Way; name: string; how: string; may: string; spent?: string }
+export const agentsOf = (ai: Ai): Agent[] => [
+  { id: "program", name: ai.program ?? "Ton programme", how: "Ton programme, par MCP", may: "Propose, et agit en test" },
+  { id: "inside", name: "Agent d’Infrarium", how: "Dans Infrarium, avec ta clé", may: "Observe et répare seul", spent: "3,10 € sur 20 € ce mois-ci" },
 ];
 
 /** One step of a change: what is done, to what, where. */
@@ -62,7 +74,7 @@ export interface Change {
 }
 export const changes: Change[] = [
   {
-    id: "samedi", title: "Préparer la boutique pour samedi", by: "Codex", when: "Il y a 6 min", why: "Deux fois plus de visiteurs sont attendus. Les deux serveurs sont déjà chargés à 88 % aux heures de pointe.", env: "production", state: "ready", at: 0,
+    id: "samedi", title: "Préparer la boutique pour samedi", by: "Claude Code", when: "Il y a 6 min", why: "Deux fois plus de visiteurs sont attendus. Les deux serveurs sont déjà chargés à 88 % aux heures de pointe.", env: "production", state: "ready", at: 0,
     ops: [{ title: "Créer le serveur Web 3", text: "Réseau privé, fermé à Internet", at: "w3" }, { title: "Lui envoyer des visiteurs", text: "Par le répartiteur", at: "lb" }, { title: "Vérifier que la boutique répond", text: "Sinon, tout est remis comme avant", at: "w3" }],
     adds: [{ id: "w3", name: "Web 3", kind: "server", place: "pri", role: "Répond aux visiteurs de la boutique.", state: "Fonctionne", cost: 16, env: "Production", code: "boutique/main.tf, ligne 58" }],
     links: [{ from: "lb", to: "w3" }, { from: "w3", to: "db" }], removes: [], cost: "+16 € par mois", access: "Aucun nouveau", data: "Aucune touchée", undo: "Oui, sans perte",

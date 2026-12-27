@@ -4,20 +4,22 @@ import { Avatar, Badge, Banner, Breadcrumb, Button, Checkbox, Choices, CommandPa
 import { Model } from "../src/ds/world/Model";
 import type { ShapeKind } from "../src/ds/world/shapes";
 import { canDraw, World, type Eye, type Pin } from "../src/ds/world/World";
-import { agents, changes as CHANGES, KINDS, links as LINKS, places as PLACES, things as THINGS, type Change, type Thing } from "./data";
+import { ADDRESS, agentsOf, AIS, changes as CHANGES, KINDS, links as LINKS, places as PLACES, things as THINGS, type Agent, type Ai, type Change, type Thing, type Way } from "./data";
 
 type Page = "world" | "changes" | "agents" | "settings";
 type Side = { is: "thing" } | { is: "change"; id: string } | { is: "add"; kind?: ShapeKind } | { is: "ask" } | undefined;
 type Lens = "simple" | "access" | "cost" | "state";
 const LENS = { simple: ["Vue simple", EyeIcon], access: ["Ouvert à Internet", Globe], cost: ["Coût", Coins], state: ["État", Activity] } as const;
+const called = (a: Ai) => (a.id === "other" ? "Une autre IA" : a.name);
 const euro = (n: number) => `${n.toLocaleString("fr-FR")} €`;
 const MAC = navigator.platform.startsWith("Mac"), CTRL = MAC ? "⌘" : "Ctrl";
 
 export function App() {
   const [page, setPage] = useState<Page>("world"), [level, setLevel] = useState(""), [selected, setSelected] = useState<string>(), [side, setSide] = useState<Side>();
   const [view, setView] = useState<"3d" | "2d" | "list">(() => (canDraw() ? "3d" : "list")), [lens, setLens] = useState<Lens>("simple"), [things, setThings] = useState<Thing[]>(THINGS), [links, setLinks] = useState(LINKS), [changes, setChanges] = useState<Change[]>(CHANGES);
-  const [palette, setPalette] = useState(false), [connect, setConnect] = useState(false), [stopped, setStopped] = useState(false), [tray, setTray] = useState(true), [draft, setDraft] = useState<Thing>(), [lit, setLit] = useState<string[]>([]), [before, setBefore] = useState(false);
+  const [palette, setPalette] = useState(false), [connect, setConnect] = useState<"way" | "ai">(), [ai, setAi] = useState(AIS[0]!), [ways, setWays] = useState<Way[]>(["program", "inside"]), [stopped, setStopped] = useState(false), [tray, setTray] = useState(true), [draft, setDraft] = useState<Thing>(), [lit, setLit] = useState<string[]>([]), [before, setBefore] = useState(false);
   const [mode, setMode] = useState<"auto" | "light" | "dark">("auto"), [system, setSystem] = useState(() => document.documentElement.dataset.theme ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  const agents = agentsOf(ai).filter((a) => ways.includes(a.id));
   const theme = mode === "auto" ? system : mode, eye = useRef<Eye>(null);
   const initial = useRef(document.documentElement.dataset.theme);
 
@@ -103,7 +105,7 @@ export function App() {
     { id: "new", group: "Actions", label: "Ajouter une ressource", icon: Plus, run: () => add() },
     { id: "ask", group: "Actions", label: "Demander à un agent", icon: MessageCircle, run: () => { setPage("world"); setSide({ is: "ask" }); } },
     ...ready.map((c) => ({ id: `c${c.id}`, group: "Actions", label: `Décider : ${c.title}`, icon: ArrowLeftRight, run: () => look(c) })),
-    { id: "agent", group: "Actions", label: "Connecter un agent", icon: Bot, run: () => { setPage("agents"); setConnect(true); } },
+    { id: "agent", group: "Actions", label: "Connecter un agent", icon: Bot, run: () => { setPage("agents"); setConnect("way"); } },
     { id: "theme", group: "Actions", label: theme === "dark" ? "Passer en clair" : "Passer en sombre", icon: Settings2, run: () => setMode(theme === "dark" ? "light" : "dark") },
   ];
 
@@ -117,7 +119,7 @@ export function App() {
           setChanges((l) => [{ id, title: `Créer ${t.name}`, by: "Toi", when: "À l’instant", why: "Préparé par toi dans le monde.", env: t.env === "Test" ? "test" : "production", state: "ready", at: 0, ops: [{ title: `Créer ${t.name}`, text: `${chain(t.place).map(nameOf).join(" › ")}`, at: t.id }, { title: "Vérifier qu’il répond", text: "Sinon, il est retiré", at: t.id }], adds: [t], links: exposed ? [{ from: "net", to: t.id }] : from && t.data ? [{ from: from.id, to: t.id }] : [], removes: [], cost: `+${t.cost} € par mois`, access: exposed ? "1 ouverture à Internet" : "Aucun nouveau", data: "Aucune touchée", undo: "Oui" }, ...l]);
           setDraft(undefined); setSide({ is: "change", id });
         }} />
-    : <AskPanel onClose={close} nameOf={nameOf} onVisit={visit} onLit={(ids) => { setLit(ids); setLevel(""); }} />
+    : <AskPanel agents={agents} onConnect={() => setConnect("way")} onClose={close} nameOf={nameOf} onVisit={visit} onLit={(ids) => { setLit(ids); setLevel(""); }} />
   );
 
   return (
@@ -161,7 +163,8 @@ export function App() {
                   <header className="row"><h2 className="h-section grow">En ce moment</h2><IconButton size="sm" icon={Minus} label="Réduire" onClick={() => setTray(false)} /></header>
                   {ready.map((c) => <Line key={c.id} start={<span className="mark"><TriangleAlert aria-hidden /></span>} title={c.title} text={c.by === "Toi" ? "Préparé par toi, à approuver" : `${c.by} attend ta décision`} onClick={() => look(c)} />)}
                   {running.map((c) => <Line key={c.id} start={<Avatar name={c.by} person={c.by === "Toi"} busy={!stopped} />} title={stopped ? "En pause" : c.ops[c.at]!.title} text={<>{c.by === "Toi" ? "Infrarium, pour toi" : c.by} · étape {c.at + 1} sur {c.ops.length}<Progress label={c.title} value={(c.at + 0.5) / c.ops.length} /></>} onClick={() => look(c)} />)}
-                  <Line start={<Avatar name="Agent d’Infrarium" busy={!stopped} />} title={stopped ? "En pause" : "Surveille la boutique"} text="Agent d’Infrarium · il y a 2 min" onClick={() => go("par")} />
+                  {!agents.length && <Line start={<span className="mark agent"><Plus aria-hidden /></span>} title="Connecter un agent" text={`${called(ai)} n’a pas encore d’accès`} onClick={() => setConnect("way")} />}
+                  {ways.includes("inside") && <Line start={<Avatar name="Agent d’Infrarium" busy={!stopped} />} title={stopped ? "En pause" : "Surveille la boutique"} text="Agent d’Infrarium · il y a 2 min" onClick={() => go("par")} />}
                 </section>
               ) : <Button icon={Activity} onClick={() => setTray(true)}>En ce moment{ready.length + running.length ? <span className="count">{ready.length + running.length}</span> : null}</Button>}</div>
 
@@ -180,11 +183,12 @@ export function App() {
             {panel && <div className="dock">{panel}</div>}
           </div>
         </> : page === "changes" ? <Changes list={changes} onOpen={look} stopped={stopped} />
-          : page === "agents" ? <Agents list={changes} running={running} stopped={stopped} onStop={() => setStopped(!stopped)} onSee={look} onConnect={() => setConnect(true)} />
+          : page === "agents" ? <Agents ai={ai} agents={agents} onAi={() => setConnect("ai")} list={changes} running={running} stopped={stopped} onStop={() => setStopped(!stopped)} onSee={look} onConnect={() => setConnect("way")} />
           : <Settings mode={mode} onMode={setMode} />}
       </div>
       <CommandPalette open={palette} onClose={() => setPalette(false)} commands={commands} />
-      <Connect open={connect} onClose={() => setConnect(false)} />
+      <Connect step={connect} onStep={setConnect} ai={ai} ways={ways} onAi={(next) => { if (next.id !== ai.id) { setAi(next); setWays([]); } setConnect("way"); }}
+        onReady={(way) => { setWays((l) => [...l, way]); toasts.add({ title: `${agentsOf(ai).find((a) => a.id === way)!.name} est connecté`, description: "Exemple. Au départ, il peut seulement lire ton monde." }); }} />
     </div>
   );
 }
@@ -266,9 +270,10 @@ function AddPanel({ kind, level, theme, things, onLevel, onKind, onDraft, onClos
   );
 }
 
-function AskPanel({ onClose, onLit, onVisit, nameOf }: { onClose(): void; onLit(ids: string[]): void; onVisit(id: string): void; nameOf(id: string): string }) {
-  const [text, setText] = useState(""), [asked, setAsked] = useState<string>(), [agent, setAgent] = useState("infra"), [busy, setBusy] = useState(false), ids = ["db", "nas", "st"];
+function AskPanel({ agents, onConnect, onClose, onLit, onVisit, nameOf }: { agents: Agent[]; onConnect(): void; onClose(): void; onLit(ids: string[]): void; onVisit(id: string): void; nameOf(id: string): string }) {
+  const [text, setText] = useState(""), [asked, setAsked] = useState<string>(), [agent, setAgent] = useState<string>(agents.at(-1)?.id ?? ""), [busy, setBusy] = useState(false), ids = ["db", "nas", "st"];
   const ask = (q: string) => { setAsked(q); setBusy(true); setText(""); setTimeout(() => { setBusy(false); onLit(ids); }, 900); };
+  if (!agents.length) return <Panel title="Demander" onClose={onClose}><Empty icon={Bot} title="Aucun agent connecté" text="Une fois connecté, il lira ton monde et répondra ici." action={<Button variant="primary" onClick={onConnect}>Connecter un agent</Button>} /></Panel>;
   return (
     <Panel title="Demander" sub={<Select quiet label="Agent" value={agent} onChange={setAgent} options={agents.map((a) => ({ value: a.id, label: a.name }))} />} onClose={onClose}
       footer={<form className="stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (text.trim()) ask(text.trim()); }}><textarea className="input" aria-label="Ta demande" rows={3} placeholder="Une question, ou ce que tu voudrais changer" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (text.trim()) ask(text.trim()); } }} /><Button type="submit" variant="agent" full disabled={!text.trim() || busy}>Envoyer</Button></form>}>
@@ -291,14 +296,15 @@ function Changes({ list, onOpen, stopped }: { list: Change[]; onOpen(c: Change):
     {part("À décider par toi", list.filter((c) => c.state === "ready"), "Rien n’attend ta décision.")}{part("En cours", list.filter((c) => c.state === "running"))}{part("Terminés", list.filter((c) => c.state === "done" || c.state === "refused"))}</main>;
 }
 
-function Agents({ list, running, stopped, onStop, onSee, onConnect }: { list: Change[]; running: Change[]; stopped: boolean; onStop(): void; onSee(c: Change): void; onConnect(): void }) {
+function Agents({ ai, agents, onAi, list, running, stopped, onStop, onSee, onConnect }: { ai: Ai; agents: Agent[]; onAi(): void; list: Change[]; running: Change[]; stopped: boolean; onStop(): void; onSee(c: Change): void; onConnect(): void }) {
   const [level, setLevel] = useState<Record<string, string>>({ production: "auto", test: "auto" }), [env, setEnv] = useState("production"), rules: [string, boolean[]][] = [["Observer et simuler", [true, true, true]], ["Remplacer un serveur en panne", [false, true, true]], ["Ajouter un élément payant, dans le budget", [false, true, true]], ["Ouvrir un accès à Internet", [false, false, true]], ["Supprimer des données", [false, false, false]]], at = ["strict", "auto", "full"].indexOf(level[env]!);
   return <main className="page">
     <div className="row wrap"><div className="grow"><h1 className="h-page">Agents</h1><p className="muted">Qui travaille pour toi, sur quoi, et ce que chacun peut faire seul.</p></div>
       <Button variant={stopped ? "agent" : "secondary"} icon={stopped ? Activity : Square} onClick={onStop}>{stopped ? "Reprendre" : "Tout arrêter"}</Button><Button variant="primary" icon={Plus} onClick={onConnect}>Connecter un agent</Button></div>
     {stopped && <Banner tone="warn" icon={Square}><b>Agents arrêtés.</b> Ton infrastructure continue de fonctionner. Toi seul peux les faire reprendre.</Banner>}
-    <div className="card rows">{agents.map((a) => { const c = running.find((x) => x.by === a.name || (x.by === "Toi" && a.id === "infra")), doing = stopped ? "En pause" : c ? c.ops[c.at]!.title : a.id === "infra" ? "Surveille la boutique" : "Attend une demande"; return (
-      <Line key={a.id} onClick={() => { const last = c ?? list.find((x) => x.by === a.name); if (last) onSee(last); }} start={<Avatar large name={a.name} busy={!stopped && (!!c || a.id === "infra")} />} title={a.name} text={`${a.how}${a.model ? ` · ${a.model}` : ""}${a.spent ? ` · ${a.spent}` : ""}`} end={<span style={{ textAlign: "right" }}><b style={{ fontWeight: 550 }}>{doing}</b><small>{a.may}</small></span>} />); })}</div>
+    <section className="stack tight"><h2 className="h-section">Ton IA</h2><div className="card row"><Avatar large name={ai.name} /><span className="grow"><b style={{ fontWeight: 550 }}>{called(ai)}</b><br /><small className="muted">La même partout, dans ton programme et dans Infrarium</small></span><Button size="sm" onClick={onAi}>Changer</Button></div></section>
+    <section className="stack tight"><h2 className="h-section">Ses agents</h2><div className="card rows">{!agents.length && <p className="muted" style={{ padding: 12 }}>{called(ai)} n’a pas encore d’accès à ton monde.</p>}{agents.map((a) => { const c = running.find((x) => x.by === a.name || (x.by === "Toi" && a.id === "inside")), doing = stopped ? "En pause" : c ? c.ops[c.at]!.title : a.id === "inside" ? "Surveille la boutique" : "Attend une demande"; return (
+      <Line key={a.id} onClick={() => { const last = c ?? list.find((x) => x.by === a.name); if (last) onSee(last); }} start={<Avatar large name={a.name} busy={!stopped && (!!c || a.id === "inside")} />} title={a.name} text={`${a.how}${a.spent ? ` · ${a.spent}` : ""}`} end={<span style={{ textAlign: "right" }}><b style={{ fontWeight: 550 }}>{doing}</b><small>{a.may}</small></span>} />); })}</div></section>
     <section className="stack"><h2 className="h-section">Ce qu’ils peuvent faire seuls</h2><div className="card stack loose">
       <div className="row wrap"><Segmented label="Environnement" value={env} onChange={setEnv} options={[{ value: "production", label: "Production" }, { value: "test", label: "Test" }]} /><span className="grow" /><Segmented label="Autonomie" value={level[env]!} onChange={(v) => setLevel({ ...level, [env]: v })} options={[{ value: "strict", label: "Strict" }, { value: "auto", label: "Automatique" }, { value: "full", label: "Accès complet" }]} /></div>
       <Facts rows={rules.map(([t, may]) => [t, may[at] ? <Badge key={t} icon={Check}>Seul</Badge> : <Badge key={t} tone="warn" icon={MessageCircle}>Te demande</Badge>])} />
@@ -306,14 +312,31 @@ function Agents({ list, running, stopped, onStop, onSee, onConnect }: { list: Ch
   </main>;
 }
 
-function Connect({ open, onClose }: { open: boolean; onClose(): void }) {
-  const [how, setHow] = useState("mcp"), [who, setWho] = useState<string>(), [copied, setCopied] = useState(false);
-  const mcp = { claude: "claude mcp add infrarium -- infrarium mcp", codex: "codex mcp add infrarium -- infrarium mcp", gemini: "gemini mcp add -s user infrarium infrarium mcp", other: "infrarium mcp" } as Record<string, string>;
-  return <Dialog open={open} onClose={onClose} title="Connecter un agent" text="Au départ, il peut seulement lire ton monde."><div className="stack" style={{ gap: 18 }}>
-    <Segmented full label="Comment" value={how} onChange={(v) => { setHow(v); setWho(undefined); setCopied(false); }} options={[{ value: "mcp", label: "Un programme que j’ai déjà" }, { value: "key", label: "Un modèle, avec ma clé" }]} />
-    <Choices label="Lequel" value={who} onChange={(v) => { setWho(v); setCopied(false); }} options={how === "mcp" ? [{ value: "claude", label: "Claude Code", hint: "Anthropic" }, { value: "codex", label: "Codex", hint: "OpenAI" }, { value: "gemini", label: "Gemini CLI", hint: "Google" }, { value: "other", label: "Autre", hint: "Tout programme compatible MCP" }] : [{ value: "Claude", label: "Claude", hint: "Anthropic" }, { value: "DeepSeek", label: "DeepSeek", hint: "DeepSeek" }, { value: "Gemini", label: "Gemini", hint: "Google" }, { value: "GPT", label: "GPT", hint: "OpenAI" }, { value: "x", label: "Autre", hint: "Un autre service, ou un modèle installé chez toi" }]} />
-    {who && how === "mcp" && <div className="stack"><p className="h-section">{who === "other" ? "Ajoute cette commande dans les réglages MCP de ton programme" : "Colle cette ligne dans ton terminal"}</p><pre className="code box">{mcp[who]}</pre><Button onClick={() => { navigator.clipboard?.writeText(mcp[who]!).then(() => setCopied(true), () => {}); }}>{copied ? "Copié" : "Copier"}</Button></div>}
-    {who && how === "key" && <div className="stack">{who === "x" && <Field label="Adresse du service">{(p) => <Input {...p} placeholder="http://localhost:11434/v1" />}</Field>}<Field label={who === "x" ? "Clé, si le service en demande une" : `Clé ${who}`} hint="Désactivé dans ce prototype : n’y colle pas de vraie clé.">{(p) => <Input {...p} disabled />}</Field></div>}
+const STRENGTH = [{ value: "even", label: "Équilibré, conseillé" }, { value: "fast", label: "Rapide et économique" }, { value: "best", label: "Le plus capable" }];
+/** One AI for the whole app, then how to use it. The second question never offers another AI. */
+function Connect({ step, onStep, ai, ways, onAi, onReady }: { step?: "way" | "ai"; onStep(s?: "way" | "ai"): void; ai: Ai; ways: Way[]; onAi(a: Ai): void; onReady(w: Way): void }) {
+  const [way, setWay] = useState<Way>("program"), [pick, setPick] = useState(ai.id), [strength, setStrength] = useState("even"), [waiting, setWaiting] = useState(false);
+  useEffect(() => { setPick(ai.id); setWaiting(false); if (step === "way") setWay(ways.includes("program") && !ways.includes("inside") ? "inside" : "program"); }, [step, ai]); // eslint-disable-line
+  // In the app, this is the program's first call.
+  useEffect(() => { if (!waiting) return; const t = setTimeout(() => { setWaiting(false); onReady("program"); }, 2600); return () => clearTimeout(t); }, [waiting]); // eslint-disable-line
+  const close = () => onStep(undefined), next = AIS.find((a) => a.id === pick)!, other = ai.id === "other", its = other ? "de ton IA" : ai.name, copy = ai.line ?? ADDRESS;
+  if (step === "ai") return <Dialog open onClose={close} title="Quelle IA utilises-tu ?" text="Une seule pour toute l’application. Infrarium fonctionne de la même façon avec chacune."><div className="stack" style={{ gap: 18 }}>
+    <Choices label="Ton IA" value={pick} onChange={setPick} options={AIS.map((a) => ({ value: a.id, label: a.name, hint: a.maker }))} />
+    {pick !== ai.id && !!ways.length && <Banner tone="warn" icon={TriangleAlert}>Les agents {its} perdent leur accès. Ce qui est déjà fait garde le nom de son auteur.</Banner>}
+    <Button variant="primary" size="lg" full onClick={() => onAi(next)}>{pick === ai.id ? "Garder" : "Utiliser"} {next.id === "other" ? "une autre IA" : next.name}</Button>
+  </div></Dialog>;
+  return <Dialog open={step === "way"} onClose={close} title="Connecter un agent" text="Au départ, il peut seulement lire ton monde."><div className="stack" style={{ gap: 18 }}>
+    <div className="card row"><Avatar name={ai.name} /><span className="grow">{called(ai)}</span><Button size="sm" variant="ghost" onClick={() => onStep("ai")}>Changer d’IA</Button></div>
+    <Segmented full label="Comment" value={way} onChange={(v: Way) => { setWay(v); setWaiting(false); }} options={[{ value: "program", label: "Depuis ton programme" }, { value: "inside", label: "Dans Infrarium" }]} />
+    {ways.includes(way) ? <div className="row"><Badge tone="ok" icon={Check}>Connecté</Badge><span className="muted">{way === "program" ? `${ai.program ?? "Ton programme"} lit ton monde.` : "Il répond dans « Demander »."}</span></div>
+      : way === "program" ? <div className="stack"><p>{ai.program ? <>Colle cette ligne dans ton terminal pour relier <b>{ai.program}</b>.</> : <>Ajoute cette adresse dans les réglages MCP de ton programme{other ? "" : `, réglé sur ${ai.name}`}.</>}</p>
+        <pre className="code box">{copy}</pre>
+        <Button variant="primary" full disabled={waiting} onClick={() => { navigator.clipboard?.writeText(copy).catch(() => {}); setWaiting(true); }}>{waiting ? "Copié, en attente de son premier appel" : "Copier"}</Button></div>
+      : <div className="stack"><p>L’agent travaille ici, avec ta clé{other ? "" : ` ${ai.name}`}.</p>
+        {other && <Field label="Adresse du service">{(p) => <Input {...p} placeholder="http://localhost:11434/v1" />}</Field>}
+        <Field label={other ? "Clé, si le service en demande une" : `Clé ${ai.name}`} hint="Désactivé dans ce prototype : n’y colle pas de vraie clé.">{(p) => <Input {...p} disabled />}</Field>
+        {!other && <Field label="Modèle" hint={`Uniquement des modèles ${ai.name}.`}>{(p) => <Select id={p.id} label="Modèle" value={strength} options={STRENGTH} onChange={setStrength} />}</Field>}
+        <Button variant="primary" full onClick={() => onReady("inside")}>Ajouter cet agent</Button></div>}
   </div></Dialog>;
 }
 
