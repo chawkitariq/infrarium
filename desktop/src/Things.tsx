@@ -29,7 +29,7 @@ export function ThingPanel({ id, onVisit, onClose, onBack, onAsk }: Going & { id
   const block = (x: string) => atlas.drawn(x) === x && x !== id && !atlas.spots.has(x), reachedBy = allows.map((l) => l.from).filter((x) => block(x) && !from.includes(x)), canReach = reaches.filter((x) => block(x) && !to.includes(x));
   const details = world.things.filter((x) => x.owner === id && x.id !== id), hand = t.origin === "hand";
   const rows: Row[] = [
-    ...(!outside && (t.host || !own) ? [[T.state, t.host ? (t.askedAt ? T.answered(time(t.askedAt)) : T.neverAsked) : hand ? T.byHand : T.life[t.lifecycle]] as Row] : []),
+    ...(!outside && (t.host || !own) ? [[T.state, t.host ? (t.askedAt ? T.answered(time(t.askedAt)) : t.problem ? T.noAnswerShort : T.neverAsked) : hand ? T.byHand : T.life[t.lifecycle]] as Row] : []),
     ...(from.length ? [[T.receives, names(from)] as Row] : []), ...(reachedBy.length ? [[T.reachedBy, names(reachedBy)] as Row] : []),
     ...(to.length ? [[T.sends, names(to)] as Row] : []), ...(canReach.length && !outside ? [[T.canReach, names(canReach)] as Row] : []),
     ...(open ? [[T.accessShort, <Badge key="open" tone="warn" icon={Globe}>{openPorts(open)}</Badge>] as Row] : !outside && !hand && t.prominence === "block" ? [[T.accessShort, T.noOpening] as Row] : []),

@@ -88,7 +88,7 @@ function ChooseAI({ onDone }: { onDone(): void }) {
 /** The AI first, once for everything. Then its own program, or a key of the person. */
 export function Connect({ only: fixed }: { /** Where one talks to it, when that is already chosen. */ only?: Kind }) {
   const { agents, ai, reload } = useAll(), { busy, attempt, said } = useAttempt();
-  const [choosing, setChoosing] = useState(false), [way, setWay] = useState<Kind>(fixed ?? "program"), [program, setProgram] = useState<string>(), [name, setName] = useState(""), [place, setPlace] = useState(""), [made, setMade] = useState<{ id: string; key?: string }>();
+  const [choosing, setChoosing] = useState(false), [way, setWay] = useState<Kind>(fixed ?? "ai"), [program, setProgram] = useState<string>(), [name, setName] = useState(""), [place, setPlace] = useState(""), [made, setMade] = useState<{ id: string; key?: string }>();
   const agent = agents.find((a) => a.id === made?.id), family = ai.families.find((f) => f.id === ai.family), label = family?.programs.find((p) => p.id === program)?.name ?? name.trim();
   const again = () => { setMade(undefined); setProgram(undefined); setName(""); setPlace(""); };
   if (agent) return (
@@ -104,7 +104,7 @@ export function Connect({ only: fixed }: { /** Where one talks to it, when that 
   return (
     <div className="stack loose">
       {!fixed && <><div className="card row"><span className="grow"><small className="muted">{T.whichAI}</small><br /><b>{familyName(family)}</b></span><Button size="sm" onClick={() => setChoosing(true)}>{T.changeAI}</Button></div>
-      <Segmented full label={T.howConnect} value={way} onChange={(w: typeof way) => setWay(w)} options={[{ value: "program", label: T.way.program! }, { value: "ai", label: T.way.ai! }]} /></>}
+      <Segmented full label={T.howConnect} value={way} onChange={(w: typeof way) => setWay(w)} options={[{ value: "ai", label: T.way.ai! }, { value: "program", label: T.way.program! }]} /></>}
       <p className="muted">{T.wayText[way]}</p>
       {way === "ai" ? <OwnAI key={family.id} family={family} onMade={async (id) => { await reload(); setMade({ id }); }} /> : (
         <form className="stack loose" onSubmit={(e) => { e.preventDefault(); void attempt(async () => setMade(await call<Agent>("POST", "/agents", { name: label, program: which === "other" ? "" : which, places: place ? [place] : [] } satisfies Schemas["NewAgent"]))); }}>

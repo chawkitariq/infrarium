@@ -75,6 +75,8 @@ The check in B2 is a filter on a complex language, so it must **fail closed**: a
 | C3 | Compromised interface reaches the system | Electron sandbox, context isolation, tiny IPC surface with sender validation |
 | C4 | Generated view steals data or acts | Opaque-origin sandboxed frame, no network, redacted data, actions need a human click |
 | C5 | Token read by another program | Owner-only file, rotated. Same limit as A2 |
+| C6 | A web page or another computer calls the MCP address | It listens on this computer only, checks `Host` and `Origin`, and needs the agent's key |
+| C7 | An agent's key leaks from the settings file of a program, where that program keeps it in clear text | One key per agent, with that agent's rights only, never those of a human. Infrarium keeps a hash. Making a new key stops the old one at once, and so does removing the agent. Its use is in the activity |
 
 ### D. Data and secrets
 
@@ -91,6 +93,12 @@ The check in B2 is a filter on a complex language, so it must **fail closed**: a
 ### E. Manipulated agents
 
 Text from the infrastructure (tags, logs, names, SSH output) is wrapped and labeled as data in MCP results. That reduces risk but does not remove it. **The real protection is that a manipulated agent still meets the same policy engine.**
+
+**An agent that builds the description (Milestone 1b).** A hostile name or tag may push an agent to add, rename or remove what is described. Nothing real changes, each change has its author, and all can be undone. The person's own changes cannot be undone by an agent. An agent limited to some places cannot touch the others. What remains: a wrong description can mislead a person or another agent. What was read from code and what was only described are therefore always shown apart, and in later milestones a decision on something real never rests on a described fact alone.
+
+**The agent of Infrarium is central (D-42).** The whole platform now leans on an AI provider, with three consequences. Availability: the engine, the rules, stopping and undoing never need the AI. Cost: a monthly limit in tokens inside, which counts what the provider reports, and one at the provider, which is the only certain one. Privacy: more of the infrastructure goes to that provider, so the address is confirmed by the person once, and a model on their own computer stays possible.
+
+**A program of the person that has a terminal** can act on a provider outside Infrarium. Infrarium cannot prevent it while the credentials are on the same account; it can only notice the difference afterwards by comparing with reality. Prevention needs the credentials to be held where that program cannot reach them: protected mode or a runner. The agent of Infrarium has no terminal, so it is not concerned.
 
 Built-in agents have no terminal, no file access outside the change they are drafting, and no web access in v1. That removes the direct bypass of A1 for them, even in simple mode. They can still write infrastructure code, so part B applies fully.
 

@@ -1,6 +1,6 @@
 # Progress
 
-**Current milestone: 1b, One world, with read-only agents.** Started 2026-12-26 after the owner's go-ahead, on branch `milestone-1b`.
+**Current milestone: 1b, One world, built with an agent.** Started 2026-12-26 after the owner's go-ahead, on branch `milestone-1b`.
 
 ## State
 
@@ -8,7 +8,7 @@
 |---|---|
 | 0 Design | Approved 2026-12-26 |
 | 1 Import and view | Built and tested on Linux. Waiting for the owner to try it on Windows, run the performance test there, and approve |
-| 1b One world, read-only agents | Built and tested on Linux, with the new interface the owner approved. Waiting for the owner to try it on Windows |
+| 1b One world, built with an agent | Built and tested on Linux, with the new interface the owner approved. Waiting for the owner to try it on Windows |
 | 2 Simulate and cost | Not started |
 | 3 Apply, revisions, destroy, rollback | Not started |
 | 4 MCP, CLI, autonomy, rules | Not started |
@@ -25,7 +25,7 @@
 
 - Places inside places, to any depth, with a summary at every level: `infrarium world`, `infrarium world PLACE`.
 - Two clouds read with the same words for networks, access and balancers: AWS and Azure.
-- Places, things and links declared by hand. Agents suggest; a human confirms.
+- Places, things and links described by a person or an agent. An agent that is not sure suggests; a human confirms.
 - Any provider's connection instead of an AWS profile. Earlier databases are copied, then upgraded.
 
 | Proof | Test |
@@ -33,7 +33,7 @@
 | An office, a VPS and two clouds in one world, filed and moved without touching the folders | `TestOneWorldFromFourPlaces` |
 | "Can the internet reach this server?" gives the right answer in both clouds | `engine/adapters/opentofu/dialect_test.go` |
 | An unreadable project hides nothing | `TestOneUnreadableProjectHidesNothing` |
-| Agents cannot confirm, move or forget | `TestAgentsSuggestAndHumansDecide` |
+| Agents cannot confirm a suggestion | `TestAnAgentThatIsNotSureSuggests` |
 
 ## Milestone 1b, part 2
 
@@ -65,8 +65,8 @@
 
 ## Milestone 1b, part 4
 
-- An agent program gets its own access from the Agents page, limited to some places if wanted, and taken back at once. Its command holds an id, never a key.
-- 14 tools, the same over MCP (`infrarium mcp`) and on the command line (`infrarium call`). An agent reads, explains who can reach what, points at things in the window, suggests additions and asks the person.
+- An agent program gets its own access from Settings, limited to some places if wanted, and taken back at once. Its command holds an id, never a key.
+- 21 tools, the same over MCP (`infrarium mcp`) and on the command line (`infrarium call`). An agent reads, explains who can reach what, points at things in the window, builds the description and asks the person.
 - Programs are offered in alphabetical order with none chosen, plus "Other" with the usual MCP configuration.
 
 | Proof | Test |
@@ -132,6 +132,26 @@ After trying Milestone 1b, the owner found its interface raw, overloaded and unc
 Accounts, regions, networks, services and identities can no longer be drawn by hand in the app, to keep one short list. The command line and the API still accept them.
 
 Not tested: the new interface on Windows or macOS, and on a real graphics card.
+
+## The agent first
+
+On 2026-12-27 the owner asked for the rest of the approved prototype, MCP over HTTP, one AI for the whole app, agents that build the infrastructure, then for the agent of Infrarium to be the central part (D-38 to D-42).
+
+- An agent adds, links, changes, moves and removes what is described in Infrarium, up to 50 things at once. Everything it does has its author and can be undone, one change or a whole series.
+- "Ask the agent" is the main button of the world, about the place or the element on the screen. What an agent says it is doing is shown on the element.
+- The agent of Infrarium is offered first everywhere. Linking a program over MCP is optional, in Settings. The Agents page shows work only.
+- With only a program connected, the panel copies the request with its place, to paste there. It never looks like a chat.
+- One family of AI for the app. Changing it takes back the access of agents of another family, after a warning.
+
+| Proof | Test |
+|---|---|
+| Every kind of change by an agent, undone, redone, and refused after a later change | `TestAgentsBuildAndEverythingCanBeUndone` |
+| Undoing never gives trust back | `TestTrustIsNotGivenBackByUndoing` |
+| An agent limited to some places changes nothing elsewhere, and does not learn where the person looks | `TestAnAgentKeepsToItsPlaces` |
+| The same over HTTP, with its key, and nothing without it | `TestAnAgentOverHTTP` |
+| Building, seeing it work, undoing the series, and the two kinds of agent, in the real app | `desktop/e2e/app.test.ts` |
+
+Claude Code and Gemini CLI really connected over HTTP, on Linux. For Codex only its settings were read; Antigravity was never tried. **The agent of Infrarium was never tried with a real key or a real model, nor on Windows.** Its harness is still small: no plan shown, no memory between conversations, no resuming, no cost in money, no answer word by word.
 
 ## Limits of Milestone 1b
 
@@ -210,3 +230,4 @@ Not tested: a real Azure account, or a comparison with the real Azure provider. 
 - 2026-12-26: Milestone 1b built. Independent review by a fresh subagent: 17 confirmed findings and 4 suspicions, all fixed with tests except where listed here. The main ones: "who can reach what" could promise a way that a rule blocks, or deny one that an address range allows; a Deny for another protocol hid an open port in Azure; an agent limited to some places could read notes about others, or see more after a project moved; and the command to connect an agent lost its `--` in PowerShell, which was reproduced and fixed with a real PowerShell on Linux. The corrected version has not had a second review.
 - 2026-12-26: the owner approved the new design, with Base UI and Lucide (D-37). It replaced the interface of Milestone 1b, and the automatic journeys were rewritten for it. They found a list of choices hidden behind its own window, fixed.
 - 2026-12-26: independent review of the new interface by a fresh subagent: 20 findings, 19 fixed and one kept as a choice (drawing fewer kinds by hand, above). The main ones: "Ask about this" did not tell the agent what "this" was, a planned value looked like the present one, and a rule or a network that differs from the code was not signalled in the world. The corrected version has not had a second review.
+- 2026-12-27: the owner made agents the way to build the infrastructure, then the agent of Infrarium the central part, with MCP as an option (D-38 to D-42). A revised order of milestones is proposed to them, not decided.

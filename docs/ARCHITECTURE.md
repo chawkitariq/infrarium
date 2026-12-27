@@ -8,18 +8,18 @@ Companions: [data model](DATA-MODEL.md), [threat model](THREAT-MODEL.md), [stack
 One Go executable, `infrarium`, plays every non-visual role. The desktop app is a client of it.
 
 ```
-Claude Code, Codex, ... ──stdio──> infrarium mcp ─┐
-Terminal ────────────────────────> infrarium ... ─┼─ HTTP + WebSocket ─> ENGINE ─> adapters ─> tofu, aws, ssh ─> infrastructure
-Desktop app (Electron) ───────────────────────────┤                        │
-Built-in agent (your AI API key) ─────────────────┘                        │
+Agent of Infrarium (your AI key or a local model) ┐
+Desktop app (Electron) ───────────────────────────┼─ HTTP + WebSocket ─> ENGINE ─> adapters ─> tofu, aws, ssh ─> infrastructure
+Terminal ────────────────────────> infrarium ... ─┤                        │
+Option: Claude Code, Codex, ... ──MCP over HTTP───┘                        │
                                                                            └─ SQLite: journal, audit, rules, approvals
 ```
 
 | Command | Role |
 |---|---|
 | `infrarium engine` | Long-running engine. The same binary is the **runner** when installed on a server. |
-| `infrarium agent` | Built-in agent, a separate process using the user's AI API key. A client of the engine with no extra rights. |
-| `infrarium mcp` | Thin stdio MCP server started by an agent. It forwards to the engine and holds no logic or rights of its own. |
+| `infrarium agent` | The agent of Infrarium, the main way to work ([D-42](DECISIONS.md)). A separate process using the user's AI API key. A client of the engine with no extra rights. |
+| `infrarium mcp` | For a program that cannot use MCP over HTTP, which the engine serves itself. A thin stdio MCP server started by that program. It forwards to the engine and holds no logic or rights of its own. |
 | `infrarium <verb>` | CLI, one client of the same API. `--json` on every command. |
 
 **Agent-first rule.** A capability is added to `api/openapi.yaml` first, then exposed by MCP, CLI and UI. A CI test compares the three surfaces and fails when one is missing. The deliberate exceptions are **human-only operations**, flagged as such in the contract:
@@ -186,7 +186,9 @@ Simple mode cannot be made secure: an agent with a terminal under the user's acc
 
 ## 5. Agents
 
-Agents use Infrarium in **two ways**, and both obey the same policy engine ([D-06](DECISIONS.md)).
+The agent inside Infrarium is the **central part** of the platform: it builds, links and changes the infrastructure at the person's request ([D-42](DECISIONS.md)). A program of the person, over MCP, is a secondary option. Both have the same tools and obey the same policy engine ([D-06](DECISIONS.md)).
+
+Being central gives it no more rights, and two things follow. It must never be a single point of failure: without a key, with no network or at its limit, everything can still be seen, drawn by hand, undone and stopped. And its harness (context, planning, memory, limits, interruption and resuming) is core work, not an accessory. What exists of it is listed under "As built" below.
 
 | | External agents | Built-in agents |
 |---|---|---|
@@ -195,7 +197,7 @@ Agents use Infrarium in **two ways**, and both obey the same policy engine ([D-0
 | Who runs the AI | The user's own program and account | A separate `infrarium agent` process, calling the AI provider |
 | Has a terminal | Often | **No.** Only Infrarium's tools |
 | Works while the computer is off | If installed and signed in on the runner | Yes, on the runner |
-| Milestone | 1b read-only, 4 to act | 1b read-only, 4 to act, 5 unattended |
+| Milestone | 1b for what is described, 4 to act on what is real | 1b for what is described, 4 to act on what is real, 5 unattended |
 
 **The engine itself never calls an AI.** `infrarium agent` is the same executable started as another process. It is an ordinary client of the engine: it cannot approve, change a level or reach cloud credentials. An AI failure, a bad answer or a missing key therefore never blocks the engine, the rules or the deterministic repairs.
 
@@ -232,11 +234,15 @@ The limit: in simple mode, another program running as the same user may be able 
 
 A role is a set of allowed tools attached to the agent's token, plus a suggested prompt. The Auditor always includes the deterministic checks; an LLM reviewer can add a block with a reason, and a human can lift it.
 
-**As built in Milestone 1b.** The app starts one `infrarium agent ID` process per agent in use and talks to it in JSON lines. The conversation stays in that process's memory, and ends with the app. Before each call to its AI, the process asks the engine for room under the monthly limit; 16 calls at most for one question. An answer names things by their id, which the app turns into numbers shown in the world. The stored key is tied to its address, and no redirection is followed, so it cannot be sent elsewhere. The app's system question comes before anything is sent to a new address. Not built yet: roles, unattended work, and asking a built-in agent through MCP.
+**As built in Milestone 1b.** The app starts one `infrarium agent ID` process per agent in use and talks to it in JSON lines. The conversation stays in that process's memory, and ends with the app. Before each call to its AI, the process asks the engine for room under the monthly limit; 16 calls at most for one question. It knows where the person is looking, and says what it is doing, which the world shows on the element. The person can stop it. An answer names things by their id, which the app turns into numbers shown in the world. The stored key is tied to its address, and no redirection is followed, so it cannot be sent elsewhere. The app's system question comes before anything is sent to a new address. Not built yet: a plan it shows and follows, memory between conversations, resuming after a stop or a crash, cost in money, answers word by word, roles, unattended work, and asking a built-in agent through MCP.
 
 ### MCP surface
 
-**As built in Milestone 1b,** 14 tools that change nothing real: `world_overview`, `activity_list`, `world_search`, `thing_get`, `access_explain`, `world_show`, `human_request`, `human_answers`, `item_suggest`, `names_list`, `project_detect`, `project_import`, `project_refresh`, `project_compare`. Built-in agents do not get the two that take a folder. The rest of this list is the plan for Milestones 2 to 5, and the built names replace the older ones.
+**As built in Milestone 1b,** 21 tools that change nothing real. To read: `world_overview`, `activity_list`, `world_search`, `thing_get`, `access_explain`, `person_view`, `names_list`. To build what is described: `item_add` (up to 50 at once, linked together), `item_change`, `item_remove`, `change_undo`, `project_move`, `project_remove`, `project_detect`, `project_import`, `project_refresh`, `project_compare`. To work with the person: `world_show`, `work_say`, `human_request`, `human_answers`.
+
+The engine serves them at `http://127.0.0.1:PORT/mcp`, with one key per agent, shown once and kept only as a hash.
+
+**Undoing.** Each change of the description keeps what was there before. It is put back only if nothing changed since; otherwise the engine refuses and says so. A source that comes back is no longer trusted. Built-in agents do not get the two that take a folder. The rest of this list is the plan for Milestones 2 to 5, and the built names replace the older ones.
 
 Targets specification `2026-07-28`, which is **stateless**: no session, no handshake, and state passes through explicit handles. Our change id is such a handle.
 

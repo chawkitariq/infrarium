@@ -1,10 +1,10 @@
 // The work of the agents: who does what, and what waits for the person. How they are connected is in the settings.
-import { MessageCircle, Terminal, TriangleAlert } from "lucide-react";
+import { Bot, MessageCircle, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { together } from "./Changes";
 import { call, type Schemas } from "./client";
 import { programName, useAll, useAttempt, type Agent, type Kind } from "./common";
-import { Avatar, Badge, Button, Field, Line, Panel } from "./ds";
+import { Avatar, Badge, Button, Empty, Field, Line, Panel } from "./ds";
 import { ago, did, T } from "./text";
 
 /** What an agent does at this moment, in its own words when it said it. */
@@ -20,7 +20,7 @@ export function WorkOf({ agent, most = 4, onVisit, onQuestion }: Ways & { agent:
   const { atlas, requests, events, world } = useAll();
   const mine = events.filter((e) => e.agent === agent.id), asked = requests.filter((r) => !r.answeredAt && r.agent === agent.name);
   const unsure = [...world.places, ...world.things].filter((x) => x.suggested && mine.some((e) => e.type === "item.suggested" && e.target === x.id));
-  const done = together(mine.filter((e) => did(e) && e.type !== "item.suggested" && e.type !== "human.asked")).slice(0, most);
+  const done = together(mine.filter((e) => did(e) && !e.type.startsWith("agent.") && e.type !== "item.suggested" && e.type !== "human.asked")).slice(0, most);
   return <>
     {asked.map((r) => <Line key={r.id} title={r.text} text={ago(r.askedAt)} end={<Badge tone="warn" icon={TriangleAlert}>{T.toAnswer}</Badge>} onClick={() => onQuestion(r.id)} />)}
     {unsure.map((x) => <Line key={x.id} title={T.addIt(atlas.name(x.id))} text={atlas.where(x.id) || T.suggestion} end={<Badge tone="warn" icon={TriangleAlert}>{T.toConfirm}</Badge>} onClick={() => onVisit(x.id)} />)}
@@ -47,9 +47,8 @@ export function Agents({ onConnect, onAsk, onSettings, ...ways }: Ways & { onCon
     <main className="page">
       <div><h1 className="h-page">{T.agents}</h1><p className="muted">{T.agentsText}</p></div>
       {part(T.inInfrarium, inside)}{part(T.itsProgram, outside)}
-      {!agents.length && <section className="stack"><div><h2 className="h-section">{T.whereTalk}</h2><p className="muted">{T.whereTalkText}</p></div><div className="card rows">
-        <Line start={<span className="mark agent"><MessageCircle aria-hidden /></span>} title={T.inInfrarium} text={T.insideShort} onClick={() => onConnect("ai")} />
-        <Line start={<span className="mark agent"><Terminal aria-hidden /></span>} title={T.inProgram(program)} text={T.programShort} onClick={() => onConnect("program")} /></div></section>}
+      {!agents.length && <><div className="card"><Empty icon={Bot} title={T.noHelper} text={T.noHelperText} action={<Button variant="primary" onClick={() => onConnect("ai")}>{T.addInside}</Button>} /></div>
+        <p className="muted small">{T.orProgram} <button type="button" className="link under" onClick={() => onConnect("program")}>{T.link(program)}</button></p></>}
       {agents.length > 0 && !(inside.length && outside.length) && <p className="muted small">{inside.length ? T.alsoProgram(program) : T.alsoInside} <button type="button" className="link under" onClick={onSettings}>{T.openSettings}</button></p>}
     </main>
   );

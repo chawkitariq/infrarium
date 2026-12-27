@@ -41,6 +41,11 @@
 | D-35 | Built-in agents speak the three HTTP formats directly, without a provider's library. Replaces the planned `anthropic-sdk-go`, which would have given one provider a path of its own | Chosen by Claude, easy to change |
 | D-36 | The limit of a built-in agent is a number of tokens a month, not a price, because prices per model are not known yet | Chosen by Claude, easy to change |
 | D-37 | The new interface uses Base UI and Lucide. They come in with it, once the owner approved its design | Accepted by the owner, 2026-12-26 |
+| D-38 | Agents of the person connect over HTTP by default, on this computer only, with a key of their own. Starting a command stays for programs that cannot | Decided by the owner, 2026-12-27 |
+| D-39 | One family of AI at a time for the whole app, the same with a key and over MCP. Infrarium still favours none. It cannot check what a program of the person really uses, and says so | Decided by the owner, 2026-12-27 |
+| D-40 | Agents add, change, move and remove what is **described** in Infrarium, without asking first. Each change has its author and can be undone. A person's change cannot be undone by an agent. Replaces the read-only part of D-29 for the description only: creating or changing anything real still needs its milestone and the person's approval | Decided by the owner, 2026-12-27; undo instead of a question was chosen by Claude |
+| D-41 | The Agents page shows work only. The AI, keys and connections are in Settings. The agent inside Infrarium and a program of the person are never in one list | Asked by the owner, 2026-12-27; solution chosen by Claude |
+| D-42 | **The agent of Infrarium is the central part of the platform. MCP is a secondary option.** Both keep the same tools, rules and approvals. The platform must stay usable without any AI: seeing, drawing and undoing never need one | First sentence and MCP decided by the owner, 2026-12-27; the rest is how Claude reads it |
 
 D-12, D-19 and D-20 are slightly **stricter than the brief's table** in Full access. Approving the documents accepts that.
 

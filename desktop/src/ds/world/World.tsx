@@ -236,9 +236,11 @@ function Links({ links, strong, weak, palette }: { links: Drawn[]; strong?: bool
 
 const from = (turn: number, tilt: number) => new THREE.Vector3(Math.sin(turn) * Math.sin(tilt), Math.cos(tilt), Math.cos(turn) * Math.sin(tilt));
 
-function Camera({ model, level, onLevel, flat, inset, eye, tall }: { model: Model; level: string; onLevel(id: string): void; flat: boolean; inset: Required<NonNullable<WorldProps["inset"]>>; eye?: Ref<Eye>; tall(b: Box): number }) {
+function Camera({ model, level, onLevel, flat, inset: asked, eye, tall }: { model: Model; level: string; onLevel(id: string): void; flat: boolean; inset: Required<NonNullable<WorldProps["inset"]>>; eye?: Ref<Eye>; tall(b: Box): number }) {
   const controls = useRef<ComponentRef<typeof MapControls>>(null), { camera, size, invalidate } = useThree(), cam = camera as THREE.PerspectiveCamera;
   const fly = useRef<{ t: number; long: number; a: number[]; b: number[]; then?(): void }>(undefined), now = useRef<number[]>([0, 0, 0, 60, TURN, TILT, 0, 0]), byHand = useRef<string>(undefined), left = useRef(-1e9);
+  // On a narrow stage, the room left beside what lies over it would make the world too small to read.
+  const wide = size.width - asked.left - asked.right > 560, inset = { ...asked, left: wide ? asked.left : 0, right: wide ? asked.right : 0 };
   const free = { w: Math.max(200, size.width - inset.left - inset.right - 90), h: Math.max(160, size.height - inset.top - inset.bottom - 90) };
 
   /** Where to look and how far to stand to see all of b. The whole world is framed by what stands in it, not by the ground between. */

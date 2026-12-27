@@ -78,9 +78,9 @@ export function AskPanel({ agent, onAgent, where, level, about, onForget, onSee,
         {talk.tokens !== undefined && talk.limit && <p className="muted small">{T.used(talk.tokens, talk.limit)}</p>}
       </form>}>
       {other && <Segmented full label={T.askWho} value={kind} onChange={() => onAgent(other.id)} options={[{ value: "ai" as Kind, label: T.inInfrarium }, { value: "program" as Kind, label: T.inProgram((outside ? agent : other).name) }]} />}
-      {outside ? <div className="stack"><Banner icon={Terminal}>{T.outsideText(agent.name)}</Banner>{copied && <div role="status"><h3 className="h-section row"><Check aria-hidden size={16} />{T.pasteIn(agent.name)}</h3><p className="quote">{copied}</p></div>}{step && <p className="row" role="status"><Avatar name={agent.name} busy />{step}</p>}<section><h3 className="h-section">{T.itsWork}</h3><WorkOf agent={agent} most={5} onVisit={onVisit} onQuestion={onQuestion} /></section>{ideas.map((q) => <Button key={q} style={{ justifyContent: "flex-start" }} onClick={() => setText(q)}>{q}</Button>)}</div>
+      {outside ? <div className="stack"><Banner icon={Terminal}>{T.outsideText(agent.name)}</Banner>{copied && <div role="status"><h3 className="h-section row"><Check aria-hidden size={16} />{T.pasteIn(agent.name)}</h3><p className="quote">{copied}</p></div>}{step && <p className="row" role="status"><Avatar name={agent.name} busy />{step}</p>}<section><h3 className="h-section">{T.itsWork}</h3><WorkOf agent={agent} most={5} onVisit={onVisit} onQuestion={onQuestion} /></section>{ideas.map((q) => <Button key={q} className="idea" onClick={() => setText(q)}>{q}</Button>)}</div>
       : !talk.lines.length && !talk.busy ? (
-        <div className="stack"><p className="muted">{T.askText}</p>{ideas.map((q) => <Button key={q} style={{ justifyContent: "flex-start" }} onClick={() => (q.endsWith("…") ? setText(q.slice(0, -1)) : void send(q))}>{q}</Button>)}</div>
+        <div className="stack"><p className="muted">{T.askText}</p>{ideas.map((q) => <Button key={q} className="idea" onClick={() => (q.endsWith("…") ? setText(q.slice(0, -1)) : void send(q))}>{q}</Button>)}</div>
       ) : (
         <div className="talk" role="log">
           {talk.lines.map((l, i) => l.from === "you" ? <p key={i} className="said">{l.text}</p> : l.from === "problem" ? <Problem key={i}>{l.text}</Problem> : (

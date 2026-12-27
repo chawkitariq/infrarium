@@ -28,7 +28,7 @@ export function Changes({ suggested, onQuestion, onVisit, onSource, onAgent }: {
   /** Nothing opens for what is gone since. */
   const way = (id?: string) => (!id ? undefined : atlas.has(id) ? () => onVisit(id) : world.sources.some((s) => s.id === id) ? () => onSource(id) : agents.some((a) => a.id === id) ? () => onAgent(id) : requests.some((r) => r.id === id && !r.answeredAt) ? () => onQuestion(id) : undefined);
   const one = (e: Event) => {
-    const go = way(e.target), start = <Avatar name={who(e)} person={e.actor === "human"} />, text = [who(e), e.type.startsWith("agent.") && e.targetName, ago(e.time)].filter(Boolean).join(" · ");
+    const go = way(e.target), start = <Avatar name={who(e)} person={e.actor === "human"} />, text = [who(e), e.type.startsWith("agent.") && e.targetName !== who(e) && e.targetName, ago(e.time)].filter(Boolean).join(" · ");
     return go ? <Line start={start} title={did(e)} text={text} onClick={go} /> : <div className="line still">{start}<span className="grow"><b>{did(e)}</b><small>{text}</small></span></div>;
   };
   return (

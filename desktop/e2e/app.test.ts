@@ -340,10 +340,10 @@ test("a person adds, files and links things by hand, and a server is only asked 
 
 test("an agent connects for real, asks, points at things, and loses its access", async () => {
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Agents" }).click();
-  // It asks where to talk to it, and shows no address, command or key.
-  await expect(page.getByText("Where do you want to talk to your agent?")).toBeVisible();
+  // The agent of Infrarium comes first. A program is an option, and no address, command or key is shown.
+  await expect(button("Add an agent in Infrarium")).toBeVisible();
   await page.screenshot({ path: join(shots, "agents-none.png") });
-  await button(/^In your program/).click();
+  await button("Link your program").click();
   const families = page.getByRole("radio");
   await expect(families).toHaveCount(5);
   for (const p of await families.all()) await expect(p).not.toBeChecked(); // nobody is chosen in advance
@@ -444,7 +444,7 @@ test("an agent connects for real, asks, points at things, and loses its access",
   await expect(page.getByRole("main")).not.toContainText("MCP");
   await page.screenshot({ path: join(shots, "agents-program.png") });
   await button("Open Settings").click();
-  await expect(page.getByRole("region", { name: "Artificial intelligence" })).toContainText("Over MCP");
+  await expect(page.getByRole("region", { name: "Artificial intelligence" })).toContainText("over MCP");
   await page.screenshot({ path: join(shots, "settings-ai.png") });
   await button("Manage Codex").click();
   await button("Take its access back").click();

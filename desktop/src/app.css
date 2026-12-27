@@ -1,7 +1,7 @@
 /* The frame of the app. Only layout: every look comes from the design system. */
 #root { height: 100%; }
 .shell { display: flex; height: 100%; min-width: 0; }
-.side { flex: 0 0 var(--side); display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 12px 10px 8px; background: var(--bg); border-right: 1px solid var(--line); }
+.side { flex: 0 0 var(--side); min-width: 0; display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 12px 10px 8px; background: var(--bg); border-right: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 9px; height: 30px; margin-bottom: 8px; padding: 0 9px; font-size: var(--t-lg); font-weight: 650; } .brand svg { width: 19px; }
 .find { display: flex; align-items: center; gap: 9px; height: 34px; margin-bottom: 10px; padding: 0 8px 0 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--ink-2); cursor: pointer; } .find:hover { border-color: var(--line-strong); } .find svg { width: 16px; } .find .kbd { margin-left: auto; }
 .places { margin: 18px 9px 5px; color: var(--ink-3); font-size: var(--t-sm); font-weight: 550; }
@@ -38,7 +38,7 @@
 .welcome { flex: 1; display: grid; justify-items: center; align-items: start; overflow: auto; height: 100%; padding: max(32px, 7vh) 20px 40px; background: var(--bg); } .welcome > main { width: min(600px, 100%); display: flex; flex-direction: column; gap: 24px; }
 .welcome .brand { padding: 0; } .welcome .card .panel { height: auto; background: none; } .welcome .card { padding: 4px 0; } .welcome .h-page { font-size: 30px; }
 .points { display: flex; flex-direction: column; gap: 10px; } .points li { display: flex; gap: 10px; } .points svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--ok); }
-.still { cursor: default; } .still:hover { background: none; }
+.btn.idea { justify-content: flex-start; height: auto; min-height: var(--h-md); padding-block: 7px; white-space: normal; text-align: left; } .still { cursor: default; } .still:hover { background: none; }
 .pad { padding: 12px; } .calm { padding: 2px 10px 6px; } .mark.agent.small { width: 26px; height: 26px; }
 /* The window has no bar of its own on Windows and Linux: the top of the interface moves it, and leaves room for its buttons. */
 :root { --buttons: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }

@@ -63,8 +63,8 @@ export function Shell({ seen, see, problem, empty, shown, onPutAway, settings, o
   const close = () => { setSide((s) => (s?.is === "thing" ? s.from : undefined)); setDraft(undefined); };
   const add = (way?: Way) => { if (example) return onLeave?.(); see({ page: "world", filter: {}, ...(view === "list" && canDraw() ? { view: "3d" as const } : {}) }); setSide({ is: "add", way }); };
 
-  /** With no agent, the page asks where to talk to one. */
-  const onConnect = () => see({ page: agents.length ? "settings" : "agents" });
+  /** The agent of Infrarium is the usual way. A program of the person is linked from the settings. */
+  const onConnect = () => setConnect("ai");
   const waiting = requests.filter((r) => !r.answeredAt), question = side?.is === "question" ? requests.find((r) => r.id === side.id) : undefined;
   const helper = agents.find((a) => a.ai && a.id === seen.agent) ?? agents.find((a) => a.id === seen.agent) ?? agents.find((a) => a.ai) ?? agents[0], talk = helper && talks[helper.id];
   const pointed = useMemo(() => (shown?.ids ?? []).filter((id) => whole.has(id)), [shown, whole]);
@@ -276,7 +276,7 @@ function Now({ shown, pointed, suggested, onShown, onSuggestions, onQuestion, on
       {suggested > 0 && <Line start={<span className="mark"><TriangleAlert aria-hidden /></span>} title={T.suggested(suggested)} text={T.suggestionsText} onClick={onSuggestions} />}
       {onShown && shown && <Line start={<Avatar name={shown.agent ?? T.commandLine} />} title={T.pointsAt(shown.agent ?? T.commandLine, pointed)} text={shown.note} end={<MousePointerClick aria-hidden />} onClick={onShown} />}
       {working.map((a) => <Line key={a.id} start={<Avatar name={a.name} busy />} title={doing(a)} text={a.name} onClick={() => onAsk(a.id)} />)}
-      {last.map((a) => { const e = events.find((x) => x.agent === a.id && did(x)); return <Line key={a.id} start={<Avatar name={a.name} />} title={e ? did(e) : T.readWorld} text={`${a.name} · ${ago(e ? e.time : a.seenAt!)}`} onClick={() => onAgent(a.id)} />; })}
+      {last.map((a) => { const e = events.find((x) => x.agent === a.id && did(x) && x.type !== "agent.connected"); return <Line key={a.id} start={<Avatar name={a.name} />} title={e ? did(e) : T.readWorld} text={`${a.name} · ${ago(e ? e.time : a.seenAt!)}`} onClick={() => onAgent(a.id)} />; })}
       {latest && <Line start={<Avatar name={who(latest)} person={latest.actor === "human"} />} title={did(latest)} text={`${who(latest)} · ${ago(latest.time)}`} onClick={onChanges} />}
       {!agents.length && <Line start={<span className="mark agent small"><Plus aria-hidden /></span>} title={T.connect} text={T.noAgent} onClick={onConnect} />}
     </section>

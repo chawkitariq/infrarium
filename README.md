@@ -4,7 +4,7 @@
 
 Infrarium is becoming a desktop platform where AI agents create and run infrastructure with the tools you already use, such as OpenTofu, the AWS CLI and SSH, while you watch and step in when you want.
 
-> **Status: early.** Today it can only look: it opens an OpenTofu or Terraform project, shows it as a 3D or 2D world, and compares it with what exists. It also shows servers and anything you draw by hand, at any depth, and lets AI agents read that world, explain it and make suggestions. It creates, changes and destroys nothing. Simulation, costs and changes are not built yet.
+> **Status: early.** Today it can only look: it opens an OpenTofu or Terraform project, shows it as a 3D or 2D world, and compares it with what exists. It also shows servers and anything you draw by hand, at any depth, and lets an AI agent explain that world and build its description when you ask, with every change undoable. It creates, changes and destroys nothing. Simulation, costs and changes are not built yet.
 
 ![A made-up company shown as one world](docs/images/world-3d.png)
 
