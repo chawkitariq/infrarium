@@ -5,7 +5,7 @@ import type { ShapeKind } from "../src/ds/world/shapes";
 export interface Plan { change: Change; /** Where one sees it best */ place: string; /** What the agent does before it proposes, and on what */ steps: { title: string; at: string }[]; why: string }
 export type Answer = { text: string; about?: [id: string, text: string][] };
 /** One request, and what came of it. */
-export interface Turn { said: string; by: string; way: "program" | "inside"; plan?: Plan; answer?: Answer }
+export interface Turn { said: string; by: string; plan?: Plan; answer?: Answer }
 
 const plain = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const WORDS: [RegExp, ShapeKind][] = [[/base|donnees? pour/, "database"], [/stockage|fichiers|sauvegarde/, "storage"], [/repartiteur/, "balancer"], [/pare-feu/, "firewall"], [/serveur|machine/, "server"], [/application|site|outil/, "app"]];

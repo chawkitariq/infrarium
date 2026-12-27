@@ -58,12 +58,12 @@ export const AIS: Ai[] = [
   { id: "other", name: "Autre", maker: "Un autre service, ou un modèle installé chez toi" },
 ];
 
-/** The two ways to use that one AI: from the person's own program, or inside Infrarium. */
+/** That one AI is Infrarium's own agent. The person's program is an extra, connected by MCP. */
 export type Way = "program" | "inside";
 export interface Agent { id: Way; name: string; how: string; may: string; spent?: string }
 export const agentsOf = (ai: Ai): Agent[] => [
-  { id: "program", name: ai.program ?? "Ton programme", how: "Ton programme, par MCP", may: "Propose, et agit en test" },
   { id: "inside", name: "Agent d’Infrarium", how: "Dans Infrarium, avec ta clé", may: "Observe et répare seul", spent: "3,10 € sur 20 € ce mois-ci" },
+  { id: "program", name: ai.program ?? "Ton programme", how: "Ton programme, par MCP", may: "Propose, et agit en test" },
 ];
 
 /** One step of a change: what is done, to what, where. */
@@ -76,13 +76,13 @@ export interface Change {
 }
 export const changes: Change[] = [
   {
-    id: "samedi", title: "Préparer la boutique pour samedi", by: "Claude Code", when: "Il y a 6 min", why: "Deux fois plus de visiteurs sont attendus. Les deux serveurs sont déjà chargés à 88 % aux heures de pointe.", env: "production", state: "ready", at: 0,
+    id: "samedi", title: "Préparer la boutique pour samedi", by: "Agent d’Infrarium", when: "Il y a 6 min", why: "Deux fois plus de visiteurs sont attendus. Les deux serveurs sont déjà chargés à 88 % aux heures de pointe.", env: "production", state: "ready", at: 0,
     ops: [{ title: "Créer le serveur Web 3", text: "Réseau privé, fermé à Internet", at: "w3" }, { title: "Lui envoyer des visiteurs", text: "Par le répartiteur", at: "lb" }, { title: "Vérifier que la boutique répond", text: "Sinon, tout est remis comme avant", at: "w3" }],
     adds: [{ id: "w3", name: "Web 3", kind: "server", place: "pri", role: "Répond aux visiteurs de la boutique.", state: "Fonctionne", cost: 16, env: "Production", code: "boutique/main.tf, ligne 58" }],
     links: [{ from: "lb", to: "w3" }, { from: "w3", to: "db" }], removes: [], cost: "+16 € par mois", access: "Aucun nouveau", data: "Aucune touchée", undo: "Oui, sans perte",
   },
   {
-    id: "exports", title: "Fermer l’accès public aux exports", by: "Claude Code", when: "Hier à 16 h 40", why: "Le stockage était lisible par tout Internet.", env: "production", state: "done", at: 2,
+    id: "exports", title: "Fermer l’accès public aux exports", by: "Agent d’Infrarium", when: "Hier à 16 h 40", why: "Le stockage était lisible par tout Internet.", env: "production", state: "done", at: 2,
     ops: [{ title: "Retirer l’accès public", text: "Exports, Cloud B", at: "st" }, { title: "Vérifier que l’outil marche encore", text: "Outil interne", at: "app" }], adds: [], links: [], removes: [], cost: "Inchangé", access: "1 accès fermé", data: "Aucune touchée", undo: "Oui",
   },
   {

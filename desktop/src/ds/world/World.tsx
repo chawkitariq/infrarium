@@ -12,7 +12,7 @@ import { block, HEIGHT, SHAPES, farShapeOf, shapeOf, type ShapeKind } from "./sh
 export interface PlaceLabel { icon: LucideIcon; text?: string; alert?: string }
 export interface Pin { at: string; key: string; body: ReactNode; className?: string; label: string; onClick?(): void }
 /** What buttons and keys ask of the camera. */
-export interface Eye { zoom(by: number): void; turn(by: number): void; reset(): void; show(id: string): void }
+export interface Eye { zoom(by: number): void; turn(by: number): void; reset(): void; show(id: string): void; /** The deepest place under a point of the window. Nothing when it is outside them all. */ at(x: number, y: number): string | undefined }
 
 export interface WorldProps {
   places: WPlace[]; things: WThing[]; links: WLink[];
@@ -236,7 +236,7 @@ function Links({ links, strong, weak, palette }: { links: Drawn[]; strong?: bool
 const from = (turn: number, tilt: number) => new THREE.Vector3(Math.sin(turn) * Math.sin(tilt), Math.cos(tilt), Math.cos(turn) * Math.sin(tilt));
 
 function Camera({ model, level, onLevel, flat, inset, eye, tall }: { model: Model; level: string; onLevel(id: string): void; flat: boolean; inset: Required<NonNullable<WorldProps["inset"]>>; eye?: Ref<Eye>; tall(b: Box): number }) {
-  const controls = useRef<ComponentRef<typeof MapControls>>(null), { camera, size, invalidate } = useThree(), cam = camera as THREE.PerspectiveCamera;
+  const controls = useRef<ComponentRef<typeof MapControls>>(null), { camera, size, gl, invalidate } = useThree(), cam = camera as THREE.PerspectiveCamera;
   const fly = useRef<{ t: number; long: number; a: number[]; b: number[] }>(undefined), now = useRef<number[]>([0, 0, 0, 60, TURN, TILT, 0, 0]), byHand = useRef<string>(undefined), left = useRef(-1e9);
   const free = { w: Math.max(200, size.width - inset.left - inset.right - 90), h: Math.max(160, size.height - inset.top - inset.bottom - 90) };
 
@@ -341,6 +341,19 @@ function Camera({ model, level, onLevel, flat, inset, eye, tall }: { model: Mode
     zoom: (by) => { const r = controls.current ? cam.position.distanceTo(controls.current.target) : 40; go({ r: Math.min(far, Math.max(7, r / by)) }); setTimeout(() => { fly.current = undefined; latest.current(); }, 460); },
     turn: (by) => { const s = new THREE.Spherical().setFromVector3(cam.position.clone().sub(controls.current!.target)); go({ turn: s.theta + by }); },
     reset: () => go({ box, tilt: flat ? 0.001 : TILT, turn: flat ? 0 : TURN }),
+    at: (x, y) => {
+      const r = gl.domElement.getBoundingClientRect();
+      if (x < r.left || x > r.right || y < r.top || y > r.bottom) return undefined;
+      cam.updateMatrixWorld();
+      const ray = new THREE.Raycaster(), hit = new THREE.Vector3(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0));
+      ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2), cam);
+      let best: string | undefined, depth = -1;
+      for (const [id, b] of model.layout.places) {
+        ground.constant = -b.y;
+        if (b.depth > depth && ray.ray.intersectPlane(ground, hit) && hit.x > b.x && hit.x < b.x + b.w && hit.z > b.z && hit.z < b.z + b.d) { best = id; depth = b.depth; }
+      }
+      return best;
+    },
     show: (id) => { const b = boundsOf(model.layout, id); go({ box: { ...b, x: b.x - 3, z: b.z - 3, w: b.w + 6, d: b.d + 6 } }); },
   }));
 
@@ -400,7 +413,7 @@ function Scene({ places, things, links, level, onLevel, selected, onSelect, flat
   const model = useModel(places, things, links, level);
   const [hover, setHover] = useState<string>(), [palette, setPalette] = useState(readPalette), nodes = useRef(new Map<string, HTMLElement>());
   useLayoutEffect(() => setPalette(readPalette()), [theme]);
-  useEffect(() => setHover(undefined), [level]);
+  useEffect(() => setHover(undefined), [level, lit]);
   const byKind = useMemo(() => SHAPES.map((k) => [k, things.filter((t) => t.kind === k)] as const).filter(([, l]) => l.length), [things]);
   const kinds = useMemo(() => new Map(things.map((t) => [t.id, t])), [things]);
   

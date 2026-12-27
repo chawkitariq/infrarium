@@ -31,8 +31,8 @@ Put `Providers` once around the app. Theme: `data-theme="light" | "dark"` on `<h
 7. No raw color, size or duration outside `tokens.css`. A missing look is added here first, with its state on the reference page.
 8. No brand of a provider or an agent.
 9. The agent comes first. Creating, enriching and changing starts by asking it, from the place or the element one is looking at. A form is the second way, for whoever wants it.
-10. The Agents page shows work only: who, what, what waits for a decision. Connections, by MCP or with a key, are in Settings. Each agent stands under the place where one talks to it, "In Infrarium" or "In your program", and only the first can be talked to here.
-11. An agent connected by MCP and the one inside Infrarium look the same at work: same name beside the action, same steps, same proposal, same approval, same history.
+10. Infrarium's own agent is the centre: first launch, "Ask the agent", dropping a resource and the Agents page are about it. A program connected by MCP is an option in Settings. It shows apart and below, only when connected, and its work follows the same steps, approval and history.
+11. A resource is dropped where it should live. The agent connects it live, one link at a time, each with its reason and a switch. It asks one question at most, with its best guess already chosen.
 12. Work is shown where it happens, while it happens: a marker with the agent's name, then the hatched object. The person's view moves only when they asked for it themselves; otherwise a line in "En ce moment" leads there.
 
 ## The world
@@ -45,6 +45,8 @@ Put `Providers` once around the app. Theme: `data-theme="light" | "dark"` on `<h
 | Wide red bands | `change: "remove"` | Will be removed |
 | Orange tint, ring and sign | `tone: "warn"` | Needs attention |
 | Faded, no name | outside `level` | Elsewhere |
+
+`eye.at(x, y)` gives the deepest place under a point of the window, to drop something there.
 
 The wheel zooms wherever the pointer is, also over what floats in the same holder as the world, unless that scrolls. The callbacks given to `MapControls` must never change: if they do between press and release, the controls stay deaf to the wheel.
 
