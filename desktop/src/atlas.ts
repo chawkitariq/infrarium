@@ -1,8 +1,9 @@
 // What the engine tells, as the world shows it: few places to go into, each with the things it holds.
-import { Boxes, Briefcase, Building2, Cloud, FileCode2, Folder, MapPin, Network, Server, type LucideIcon } from "lucide-react";
+import { AppWindow, Archive, Box, Boxes, Briefcase, Building2, Cloud, Database, FileCode2, Folder, Globe, KeyRound, MapPin, Network, Router, Server, Shield, Split, type LucideIcon } from "lucide-react";
 import type { WLink, WPlace, WThing } from "./ds/world/layout";
 import type { ShapeKind } from "./ds/world/shapes";
 import { INTERNET, titles, Tree, type Place, type World, type WorldThing } from "./nest";
+import { placeName } from "./regions";
 import { T } from "./text";
 import { word } from "./words";
 
@@ -13,6 +14,9 @@ const ICON: Record<Place["kind"], LucideIcon> = { cloud: Cloud, account: Briefca
 const SHAPE: Partial<Record<WorldThing["kind"], ShapeKind>> = { compute: "server", database: "database", storage: "storage", network: "gateway", gateway: "gateway", balancer: "balancer", policy: "firewall" };
 const APPS = new Set(["Web app", "Function", "Container service"]);
 export const shapeOfThing = (t: Pick<WorldThing, "id" | "kind" | "label">): ShapeKind => (t.id === INTERNET ? "internet" : t.label === "Domain name" ? "other" : APPS.has(t.label) ? "app" : SHAPE[t.kind] ?? "other");
+
+const THING: Partial<Record<WorldThing["kind"], LucideIcon>> = { compute: Server, database: Database, storage: Archive, network: Network, gateway: Router, balancer: Split, policy: Shield, identity: KeyRound, other: Box };
+export const iconOf = (t: Pick<WorldThing, "id" | "kind" | "label">): LucideIcon => (t.id === INTERNET ? Globe : APPS.has(t.label) ? AppWindow : THING[t.kind] ?? Box);
 
 /** Why a thing needs a look, in words. What is normal says nothing. */
 export const trouble = (t: WorldThing): string | undefined => (t.problem ? T.noAnswerShort : t.lifecycle === "update" || t.lifecycle === "replace" || t.lifecycle === "delete" ? T.life[t.lifecycle] : undefined);
@@ -39,7 +43,7 @@ export class Atlas {
     const outer = (id: string) => tree.places.has(id) || (tree.things.get(id)?.prominence === "zone" && !tree.chain(id).slice(1).some((x) => tree.things.get(x)?.prominence === "zone"));
     const holder = (chain: string[]) => chain.find(outer) ?? "";
     const spot = (id: string, name: string, parent: string, icon: LucideIcon, what: string) => void this.spots.set(id, { id, name, parent, icon, what, count: 0, open: 0 });
-    for (const p of world.places) spot(p.id, p.origin === "code" ? word(p.name) : p.name, holder(tree.chain(p.id).slice(1)), ICON[p.kind], T.kind[p.kind] ?? p.kind);
+    for (const p of world.places) spot(p.id, p.origin === "code" ? word(placeName(p)) : p.name, holder(tree.chain(p.id).slice(1)), ICON[p.kind], T.kind[p.kind] ?? p.kind);
     for (const t of world.things) if (outer(t.id) && !tree.places.has(t.id)) spot(t.id, t.name, holder(tree.chain(t.id).slice(1)), Network, T.kind.network!);
     for (const t of world.things) if (t.prominence !== "detail" && !this.spots.has(t.id)) this.at.set(t.id, holder(tree.chain(t.id).slice(1)));
 
@@ -136,13 +140,19 @@ export function picture(atlas: Atlas, lens: Lens, draft?: WThing): { places: WPl
     change: t.suggested || t.lifecycle === "create" ? "add" : undefined,
     tone: lens === "access" ? (atlas.open.has(t.id) ? "warn" : undefined) : atlas.why.has(t.id) ? "warn" : undefined,
   }));
-  const links = new Map<string, WLink>();
+  const links = new Map<string, WLink>(), blocks = new Set(atlas.blocks.map((t) => t.id)), reach: [string, string][] = [];
   for (const l of atlas.tree.world.links) {
-    if (lens === "access" ? l.kind !== "allows" : l.kind !== "routes_to" && l.kind !== "connects") continue;
+    if (lens === "access" ? l.kind !== "allows" : l.kind !== "routes_to" && l.kind !== "connects" && (l.kind !== "allows" || l.from === INTERNET)) continue;
     const from = atlas.drawn(l.from), to = atlas.drawn(l.to);
     if (!from || !to || from === to) continue;
+    // Who may reach what completes the picture, such as the servers that use a database.
+    if (l.kind === "allows" && lens !== "access") {
+      if (blocks.has(from) && blocks.has(to)) reach.push([from, to]);
+      continue;
+    }
     const tone = l.suggested ? "agent" : lens === "access" && l.from === INTERNET ? "warn" : undefined, key = `${from}\n${to}`;
     if (!links.has(key) || tone === "warn") links.set(key, { from, to, tone });
   }
+  for (const [from, to] of reach) if (!links.has(`${from}\n${to}`) && !links.has(`${to}\n${from}`)) links.set(`${from}\n${to}`, { from, to });
   return { places: [...atlas.spots.values()].map(({ id, name, parent }) => ({ id, name, parent })), things: draft ? [...things, draft] : things, links: [...links.values()] };
 }

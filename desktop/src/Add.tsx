@@ -1,38 +1,48 @@
 // Adding to the world. Everything here only reads, or writes on the map: nothing real is made.
-import { ArrowLeft, Building2, Cloud, FileCode2, Folder, FolderOpen, Server, Terminal, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Building2, Cloud, FileCode2, Folder, FolderOpen, MessageCircle, Pencil, Server, Terminal, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { shapeOfThing } from "./atlas";
 import { call, type Schemas } from "./client";
 import { PlaceField, useAll, useAttempt } from "./common";
-import { Badge, Banner, Button, Checkbox, Empty, Facts, Field, Input, Line, More, Panel, toasts } from "./ds";
+import { Badge, Banner, Button, Checkbox, Empty, Facts, Field, Input, Line, More, Panel, Search, toasts } from "./ds";
 import type { WThing } from "./ds/world/layout";
 import { Model } from "./ds/world/Model";
 import { T } from "./text";
 
-export type Way = "code" | "servers" | `place ${string}` | `thing ${string}`;
+export type Way = "code" | "servers" | "places" | `place ${string}` | `thing ${string}`;
 interface Props {
   way?: Way; onWay(w?: Way): void; onClose?(): void;
   /** Where new things go: the place one is in, when a person made it. */
   place: string; onPlace(id: string): void; onDraft?(t?: WThing): void; onAdded?(id?: string): void;
+  /** Opens the talk with an agent. */
+  onAsk?(): void;
+  /** The place one was in, when nothing can be added there because it is read from code. */
+  instead?: string;
 }
 const PLACES: [string, LucideIcon][] = [["site", Building2], ["host", Server], ["cloud", Cloud], ["group", Folder]];
 const THINGS = ["compute", "database", "storage", "balancer", "policy", "gateway", "network", "other"] as const;
 const told = (x: string) => void toasts.add({ title: T.added(x) });
 
 export function Add(p: Props) {
-  const { theme } = useAll();
+  const { theme } = useAll(), [q, setQ] = useState("");
   if (p.way === "code") return <Code {...p} />;
   if (p.way === "servers") return <Servers {...p} />;
-  if (p.way) return <Hand key={p.way} {...p} way={p.way} />;
-  const things = <div className="pick">{THINGS.map((k) => <Line key={k} start={<Model kind={shapeOfThing({ id: "", kind: k, label: "" })} theme={theme} />} title={T.thingKind[k]} text={T.thingText[k]} onClick={() => p.onWay(`thing ${k}`)} />)}</div>;
+  if (p.way && p.way !== "places") return <Hand key={p.way} {...p} way={p.way} />;
+  const plain = (x: string) => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(), like = (...x: (string | undefined)[]) => plain(x.join(" ")).includes(plain(q.trim()));
+  const things = THINGS.filter((k) => like(T.thingKind[k], T.thingText[k])), places = PLACES.filter(([k]) => like(T.kind[k], T.placeText[k]));
+  const pick = <div className="pick">{things.map((k) => <Line key={k} start={<Model kind={shapeOfThing({ id: "", kind: k, label: "" })} theme={theme} />} title={T.thingKind[k]} text={T.thingText[k]} onClick={() => p.onWay(`thing ${k}`)} />)}</div>;
+  const code = like(T.code, T.codeShort) && <Line start={<FileCode2 aria-hidden />} title={T.code} text={T.codeShort} onClick={() => p.onWay("code")} />;
+  const servers = like(T.servers, T.serversShort) && <Line start={<Terminal aria-hidden />} title={T.servers} text={T.serversShort} onClick={() => p.onWay("servers")} />;
+  const spots = places.map(([k, I]) => <Line key={k} start={<I aria-hidden />} title={T.kind[k]} text={T.placeText[k]} onClick={() => p.onWay(`place ${k}`)} />);
+  if (p.way === "places") return <Panel title={T.placeByHand} sub={T.onlyMap} onBack={<Back onWay={p.onWay} />} onClose={p.onClose}><div>{spots}</div></Panel>;
+  // The first step asks where the infrastructure is, so what exists comes first there.
+  if (!p.onClose) return <Panel title={T.add}><div><h3 className="h-section">{T.readIt}</h3>{code}{servers}</div><div><h3 className="h-section">{T.placeByHand}</h3>{spots}</div><More title={T.thingByHand}>{pick}</More></Panel>;
   return (
-    <Panel title={T.add} sub={p.onClose ? T.addText : undefined} onClose={p.onClose}>
-      <div><h3 className="h-section">{T.readIt}</h3>
-        <Line start={<span className="mark agent"><FileCode2 aria-hidden /></span>} title={T.code} text={T.codeShort} onClick={() => p.onWay("code")} />
-        <Line start={<span className="mark agent"><Terminal aria-hidden /></span>} title={T.servers} text={T.serversShort} onClick={() => p.onWay("servers")} /></div>
-      <div><h3 className="h-section">{T.placeByHand}</h3>
-        {PLACES.map(([k, I]) => <Line key={k} start={<I aria-hidden />} title={T.kind[k]} text={T.placeText[k]} onClick={() => p.onWay(`place ${k}`)} />)}</div>
-      {p.onClose ? <div><h3 className="h-section">{T.thingByHand}</h3>{things}</div> : <More title={T.thingByHand}>{things}</More>}
+    <Panel title={T.add} onClose={p.onClose}>
+      <Search label={T.whatToAdd} value={q} autoFocus onChange={(e) => setQ(e.target.value)} />
+      {p.onAsk && (!q || (!things.length && !places.length && !code && !servers)) && <Line start={<span className="mark agent"><MessageCircle aria-hidden /></span>} title={T.describeNeed} text={T.describeText} onClick={p.onAsk} />}
+      {things.length > 0 && <div><h3 className="h-section">{T.thingByHand}</h3>{pick}</div>}
+      {(code || servers || !q || places.length > 0) && <div><h3 className="h-section">{T.showExisting}</h3>{code}{servers}{q ? spots : <Line start={<Pencil aria-hidden />} title={T.placeByHand} text={T.placesShort} onClick={() => p.onWay("places")} />}</div>}
     </Panel>
   );
 }
@@ -111,7 +121,7 @@ function Servers({ onWay, onClose, place, onPlace, onAdded }: Props) {
   );
 }
 
-function Hand({ way, onWay, onClose, place, onPlace, onDraft, onAdded }: Props & { way: Way }) {
+function Hand({ way, onWay, onClose, instead, place, onPlace, onDraft, onAdded }: Props & { way: Way }) {
   const { theme, world } = useAll(), { busy, attempt, said } = useAttempt(), [name, setName] = useState("");
   const [sort, kind] = way.split(" ") as ["place" | "thing", string], isThing = sort === "thing", label = (isThing ? T.thingKind : T.kind)[kind]!;
   const draft = useMemo<WThing | undefined>(() => (isThing ? { id: "draft", name: name.trim() || label, kind: shapeOfThing({ id: "", kind: kind as "other", label: "" }), place, change: "add" } : undefined), [isThing, name, label, kind, place]);
@@ -126,8 +136,9 @@ function Hand({ way, onWay, onClose, place, onPlace, onDraft, onAdded }: Props &
     }); }}>
       <Panel title={label} sub={(isThing ? T.thingText : T.placeText)[kind]} start={draft && <Model kind={draft.kind} theme={theme} size={48} />} onBack={<Back onWay={onWay} />} onClose={onClose}
         footer={<><Button type="submit" variant="primary" size="lg" full busy={busy} disabled={!name.trim()}>{T.addToMap}</Button><p className="muted small" style={{ textAlign: "center" }}>{T.onlyMap}</p></>}>
-        <Field label={T.name} hint={taken ? T.sameName : undefined}>{(p) => <Input {...p} autoFocus value={name} maxLength={120} placeholder={T.nameLike[kind] ?? label} onChange={(e) => setName(e.target.value)} />}</Field>
+        {instead && <Banner icon={TriangleAlert}>{T.insteadOf(instead)}</Banner>}
         <PlaceField label={T.where} value={place} onChange={onPlace} />
+        <Field label={T.name} hint={taken ? T.sameName : undefined}>{(p) => <Input {...p} autoFocus value={name} maxLength={120} placeholder={T.nameLike[kind] ?? label} onChange={(e) => setName(e.target.value)} />}</Field>
         {said}
       </Panel>
     </form>

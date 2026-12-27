@@ -1,5 +1,6 @@
 // The whole infrastructure as the engine tells it: places inside places, at any depth.
 import type { Schemas } from "./client";
+import { placeName } from "./regions";
 import { T } from "./text";
 import { word } from "./words";
 
@@ -33,7 +34,8 @@ export class Tree {
     return this.chain(x).slice(1).find((y) => this.places.has(y)) ?? "";
   }
   name(x: string) {
-    return this.places.get(x)?.name ?? this.things.get(x)?.name ?? x;
+    const p = this.places.get(x);
+    return (p && placeName(p)) ?? this.things.get(x)?.name ?? x;
   }
   providers(x: string) {
     return [...new Set(this.chain(x).map((y) => this.places.get(y)?.provider).filter((p) => p !== undefined && p !== ""))] as string[];
@@ -70,7 +72,7 @@ export function find(tree: Tree, text: string, words: (t: WorldThing) => string,
   if (!wanted.length) return [];
   const where = (x: string) => tree.chain(x).slice(1).filter((y) => tree.places.has(y)).reverse().map((y) => tree.name(y)).join(" › ");
   const all = [
-    ...tree.world.places.map((p) => ({ id: p.id, name: p.name, what: T.kind[p.kind] ?? p.kind, more: "", detail: 0 })),
+    ...tree.world.places.map((p) => ({ id: p.id, name: placeName(p), what: T.kind[p.kind] ?? p.kind, more: p.name, detail: 0 })),
     ...tree.world.things.map((t) => ({ id: t.id, name: called(t.id), what: words(t), more: `${t.name} ${t.address}`, detail: t.prominence === "detail" ? 1 : 0 })),
   ];
   const hits = all.flatMap((x) => {

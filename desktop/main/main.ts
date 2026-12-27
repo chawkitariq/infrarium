@@ -1,7 +1,8 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell, type IpcMainInvokeEvent } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, session, shell, type IpcMainInvokeEvent } from "electron";
 import { readFile, writeFile } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
 import { Agents, Agreed, type Refusal } from "./ai";
+import { BUTTONS, LOOK } from "./look";
 import { follow, ORIGIN, startEngine, type Engine } from "./engine";
 
 const out = join(import.meta.dirname, "..");
@@ -172,8 +173,11 @@ async function page(url: URL): Promise<Response> {
 const ours = (e: IpcMainInvokeEvent) => e.senderFrame?.origin === ORIGIN && e.senderFrame.parent === null;
 
 function open() {
+  const look = LOOK[nativeTheme.shouldUseDarkColors ? "dark" : "light"];
   window = new BrowserWindow({
-    width: 1360, height: 880, minWidth: 720, minHeight: 520, show: false, backgroundColor: "#ffffff",
+    width: 1360, height: 880, minWidth: 720, minHeight: 520, show: false, backgroundColor: look.color,
+    // The interface goes up to the edge. macOS keeps its own bar, which was not tried without.
+    ...(process.platform === "darwin" || perf ? {} : { titleBarStyle: "hidden" as const, titleBarOverlay: { ...look, height: BUTTONS } }),
     webPreferences: { preload: join(out, "main", "preload.cjs"), sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, spellcheck: false },
   });
   window.once("ready-to-show", () => window?.show());
@@ -221,6 +225,9 @@ else {
       const url = new URL(request.url);
       if (url.host !== "infrarium") return new Response(null, { status: 404 });
       return url.pathname.startsWith("/api/") ? api(request, url) : page(url);
+    });
+    ipcMain.handle("look", (e, theme) => {
+      if (ours(e) && (theme === "light" || theme === "dark") && process.platform !== "darwin") window?.setTitleBarOverlay({ ...LOOK[theme as keyof typeof LOOK], height: BUTTONS });
     });
     ipcMain.handle("pick-folder", async (e) => {
       if (!ours(e)) return undefined;

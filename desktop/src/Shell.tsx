@@ -1,10 +1,11 @@
 // The frame of the app: the menu, the world in the middle, and one panel beside it.
-import { Activity, ArrowLeft, ArrowUp, Bot, Box as Cube, Boxes, CircleHelp, Eye as EyeIcon, FileCode2, FlaskConical, FolderSearch, Globe, Info, Layers, List, ListFilter, Maximize, MessageCircle, Minus, MousePointerClick, Plus, RotateCcw, RotateCw, Search as SearchIcon, Settings2, SquareStack, TriangleAlert } from "lucide-react";
+import { Activity, ArrowLeft, ArrowLeftRight, ArrowUp, Bot, Box as Cube, Boxes, CircleHelp, Eye as EyeIcon, FileCode2, FlaskConical, FolderSearch, Globe, Layers, List, ListFilter, Maximize, MessageCircle, Minus, MousePointerClick, Plus, RotateCcw, RotateCw, Search as SearchIcon, Settings2, SquareStack, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Add, type Way } from "./Add";
 import { AgentDialog, Agents, ConnectDialog, Numbered, QuestionPanel } from "./Agents";
 import { AskPanel, named } from "./Ask";
-import { Atlas, picture, trouble, type Lens } from "./atlas";
+import { Atlas, iconOf, picture, trouble, type Lens } from "./atlas";
+import { Changes, who } from "./Changes";
 import type { Schemas } from "./client";
 import { Problem, useAll } from "./common";
 import { Avatar, Badge, Banner, Breadcrumb, Button, Checkbox, CommandPalette, Dialog, Empty, Facts, IconButton, Kbd, Line, Menu, NavItem, Panel, Segmented, Tree, type Command, type MenuItem, type Node } from "./ds";
@@ -17,7 +18,7 @@ import { ago, did, T, type Lang } from "./text";
 import { PlacePanel, ThingPanel } from "./Things";
 import { openPorts, word } from "./words";
 
-type Page = "world" | "agents" | "settings";
+type Page = "world" | "changes" | "agents" | "settings";
 type View = "3d" | "2d" | "list";
 /** What a person is looking at. It is kept between visits. */
 export interface Seen { page: Page; level: string; view: View; lens: Lens; filter: Filter; agent?: string; tray: boolean }
@@ -42,7 +43,7 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
   const atlas = useMemo(() => (isFiltered ? new Atlas(filtered(world, filter)) : whole), [isFiltered, world, filter, whole]);
   // What was kept may be gone by now.
   const level = atlas.spot(seen.level)?.id ?? "";
-  const [side, setSide] = useState<Side>(), [into, setInto] = useState<string>(), [draft, setDraft] = useState<WThing>(), [palette, setPalette] = useState(false), [connect, setConnect] = useState(false), [agent, setAgent] = useState<string>(), [source, setSource] = useState<string>();
+  const [side, setSide] = useState<Side>(), [into, setInto] = useState<string>(), [instead, setInstead] = useState<string>(), [draft, setDraft] = useState<WThing>(), [palette, setPalette] = useState(false), [connect, setConnect] = useState(false), [agent, setAgent] = useState<string>(), [source, setSource] = useState<string>();
   const eye = useRef<Eye>(null);
 
   /** Goes to a place. A filter that hides it is put away, or the person would land somewhere else. */
@@ -85,6 +86,7 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
   }, [numbered, atlas, whole, visit]);
   const placeLabel = useCallback((id: string) => { const s = atlas.spots.get(id); return s ? { icon: s.icon, text: lens === "access" ? (s.open ? T.nOpen(s.open) : undefined) : s.planned ? `${s.count} · ${T.notMade}` : String(s.count), alert: lens === "access" ? undefined : s.alert } : { icon: Boxes }; }, [atlas, lens]);
   const note = useCallback((id: string) => {
+    if (id === "draft") return T.notAdded;
     const t = atlas.tree.things.get(id);
     if (!t || id === INTERNET) return undefined;
     if (t.suggested) return T.suggestion.toLowerCase();
@@ -136,7 +138,7 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
     ...(world.sources.length > 1 ? [{ group: T.filterProject }, ...world.sources.map((s) => ({ label: sourceName(s), on: filter.source === s.id, onSelect: () => see({ filter: { source: s.id }, level: "" }) }))] : []),
   ];
 
-  const ask = () => { see({ page: "world" }); setSide((s) => (s?.is === "ask" ? undefined : { is: "ask", about: s?.is === "thing" && s.id !== INTERNET ? s.id : undefined })); };
+  const ask = () => { setDraft(undefined); see({ page: "world" }); setSide((s) => (s?.is === "ask" ? undefined : { is: "ask", about: s?.is === "thing" && s.id !== INTERNET ? s.id : undefined })); };
   const commands = (q: string): Command[] => {
     const actions: Command[] = [
       { id: "add", group: T.actions, label: T.addTitle, icon: Plus, run: () => add() },
@@ -144,8 +146,10 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
       ...(settings ? [{ id: "theme", group: T.actions, label: theme === "dark" ? T.toLight : T.toDark, icon: Settings2, run: () => settings.onMode(theme === "dark" ? "light" : "dark") }] : []),
     ];
     const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-    if (!q) return [...actions, ...nodes[0]!.children.map((n) => ({ id: `p${n.id}`, group: T.placesMenu, label: n.label, icon: n.icon, run: () => go(n.id) }))];
-    const hits = find(tree, q, (t) => word(t.label), 30, whole.name).map((h): Command => { const s = whole.spots.get(h.id); return { id: h.id, group: T.inWorld, label: h.name, text: [h.what, h.where].filter(Boolean).join(" · "), icon: s?.icon ?? Cube, run: () => visit(h.id) }; });
+    if (!q) return [
+      ...atlas.blocks.filter((t) => t.id !== INTERNET && atlas.within(t.id, level)).slice(0, 8).map((t) => ({ id: t.id, group: T.elementsMenu, label: atlas.name(t.id), text: atlas.where(t.id), icon: iconOf(t), run: () => visit(t.id) })),
+      ...nodes[0]!.children.slice(0, 8).map((n) => ({ id: `p${n.id}`, group: T.placesMenu, label: n.label, icon: n.icon, run: () => go(n.id) })), ...actions];
+    const hits = find(tree, q, (t) => word(t.label), 30, whole.name).map((h): Command => { const s = whole.spots.get(h.id), t = tree.things.get(h.id); return { id: h.id, group: T.inWorld, label: h.name, text: [h.what, h.where].filter(Boolean).join(" · "), icon: s?.icon ?? (t ? iconOf(t) : Boxes), run: () => visit(h.id) }; });
     return [...hits, ...actions.filter((a) => plain(a.label).includes(plain(q)))];
   };
 
@@ -157,7 +161,7 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
     side.is === "thing" ? tree.things.has(side.id) && <ThingPanel key={side.id} id={side.id} onVisit={visit} onClose={() => { setSide(undefined); }} onAsk={ask}
       onBack={side.from && <button type="button" className="link small muted row" onClick={close}><ArrowLeft aria-hidden size={14} />{T.previous}</button>} />
     : side.is === "place" ? <PlacePanel level={level} atlas={atlas} onVisit={visit} onClose={close} onSource={setSource} onSuggestions={() => setSide({ is: "suggestions" })} />
-    : side.is === "add" ? <Add way={side.way} onWay={(way) => { setSide({ is: "add", way }); if (way && way !== "code" && place !== level) see({ level: place }); }} place={place} onPlace={(id) => { setInto(id); see({ level: id }); }} onDraft={setDraft} onClose={close}
+    : side.is === "add" ? <Add way={side.way} instead={instead} onAsk={ask} onWay={(way) => { setSide({ is: "add", way }); setInstead(undefined); if (way && way !== "code" && way !== "places" && place !== level) { setInstead(atlas.name(level)); see({ level: place }); } }} place={place} onPlace={(id) => { setInto(id); setInstead(undefined); see({ level: id }); }} onDraft={setDraft} onClose={close}
         onAdded={(id) => { setDraft(undefined); if (!id) { setSide(undefined); see({ level: "", filter: {} }); } else setSide(side.way?.startsWith("place") ? { is: "add" } : { is: "thing", id }); }} />
     : side.is === "question" ? question && <QuestionPanel key={question.id} request={question} onSee={visit} onClose={close} />
     : side.is === "shown" ? shown && <Panel title={T.pointsAt(shown.agent ?? T.commandLine, pointed.length)} start={<Avatar large name={shown.agent ?? T.commandLine} />} onClose={close} footer={<Button full onClick={() => { onPutAway?.(); close(); }}>{T.putAway}</Button>}>{shown.note && <p>{shown.note}</p>}<Numbered ids={pointed} onSee={visit} /></Panel>
@@ -166,9 +170,10 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
   );
   const nothing = view !== "list" && !scene.things.some((t) => t.place === level || (t.id !== INTERNET && atlas.within(t.id, level))) && !scene.places.some((p) => p.parent === level) && !draft;
   const only = isFiltered && <Banner icon={ListFilter} action={<Button size="sm" variant="ghost" onClick={() => see({ filter: {} })}>{T.showAll}</Button>}><b>{T.only(filterName ?? "")}</b></Banner>;
+  const onQuestion = (id: string) => { setSide({ is: "question", id }); show(requests.find((r) => r.id === id)!.about.filter(whole.has)); };
   const lines = <Now events={events} onShown={shown && pointed.length ? () => { setSide({ is: "shown" }); show(pointed); } : undefined} shown={shown} pointed={pointed.length} suggested={suggested.length} onSuggestions={() => setSide({ is: "suggestions" })}
-    onQuestion={(id) => { setSide({ is: "question", id }); show(requests.find((r) => r.id === id)!.about.filter(whole.has)); }} onAgent={setAgent} onAsk={() => setSide({ is: "ask" })} onHide={() => see({ tray: false })} />;
-  const calls = waiting.length + (pointed.length && shown ? 1 : 0) + (suggested.length ? 1 : 0), busy = calls > 0 || agents.some((a) => a.seenAt ?? talks[a.id]?.busy), tray = busy && seen.tray;
+    onQuestion={onQuestion} onConnect={() => { see({ page: "agents" }); setConnect(true); }} onAgent={setAgent} onChanges={() => see({ page: "changes" })} onAsk={() => setSide({ is: "ask" })} onHide={() => see({ tray: false })} />;
+  const calls = waiting.length + (pointed.length && shown ? 1 : 0) + (suggested.length ? 1 : 0), tray = !example && seen.tray, decide = waiting.length + new Set(suggested).size;
 
   return (
     <div className="shell">
@@ -177,7 +182,8 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
         <button type="button" className="find" onClick={() => setPalette(true)}><SearchIcon aria-hidden />{T.search}<Kbd>{CTRL} K</Kbd></button>
         <nav aria-label={T.menu} className="stack tight">
           <NavItem icon={Cube} label={T.world} here={page === "world"} onClick={() => see({ page: "world" })} />
-          {!example && <NavItem icon={Bot} label={T.agents} count={waiting.length} countLabel={`, ${T.waiting(waiting.length)}`} here={page === "agents"} onClick={() => see({ page: "agents" })} />}
+          {!example && <NavItem icon={ArrowLeftRight} label={T.changes} count={decide} countLabel={`, ${T.nToDecide(decide)}`} here={page === "changes"} onClick={() => see({ page: "changes" })} />}
+          {!example && <NavItem icon={Bot} label={T.agents} here={page === "agents"} onClick={() => see({ page: "agents" })} />}
         </nav>
         <h2 className="places">{T.placesMenu}</h2>
         <div className="scroll"><Tree label={T.placesMenu} nodes={nodes} here={page === "world" ? level : "-"} path={["", ...atlas.path(level)]} onGo={go} /></div>
@@ -189,18 +195,17 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
         {page === "world" || !settings ? <>
           <header className="top">
             <Breadcrumb path={path} onGo={go} />
-            <span className="sum muted ellipsis">{T.things(count)}</span>
+            {!empty && <Button variant="ghost" className="sum" aria-pressed={side?.is === "place"} title={T.details} onClick={() => setSide(side?.is === "place" ? undefined : { is: "place" })}>{T.things(count)}</Button>}
             {example && (view === "list" || isFiltered || lens !== "simple") && <Badge icon={FlaskConical}>{T.example} {T.exampleText}</Badge>}
             {unread && <Button size="sm" variant="ghost" icon={TriangleAlert} style={{ color: "var(--warn)" }} onClick={() => setSource(unread.id)}>{T.unreadable(world.sources.filter((s) => s.problem).length)}</Button>}
             <span className="grow" />
-            {!empty && <Button variant="ghost" icon={Info} aria-pressed={side?.is === "place"} onClick={() => setSide(side?.is === "place" ? undefined : { is: "place" })}>{T.details}</Button>}
             {!example && !empty && <Button variant="ghost" icon={MessageCircle} aria-pressed={side?.is === "ask"} onClick={ask}>{T.askIt}</Button>}
             <Button variant="primary" icon={Plus} onClick={() => add()}>{example ? T.exampleLeave : T.add}</Button>
           </header>
           <div className="stage">
             <div className="canvas">
               {view === "list" ? <Listing level={level} atlas={atlas} only={only} selected={current} onSelect={open} />
-                : <World {...scene} level={level} onLevel={enter} selected={drawn} onSelect={select} flat={view === "2d"} theme={theme} eye={eye} pins={pins} lit={lit} inset={{ left: tray && view === "2d" ? 300 : 0, bottom: 44, top: lens !== "simple" || isFiltered || example ? 40 : 0 }} placeLabel={placeLabel} note={note} />}
+                : <World {...scene} level={level} onLevel={enter} selected={drawn} onSelect={select} flat={view === "2d"} theme={theme} eye={eye} pins={pins} lit={lit} inset={{ left: tray && (view === "2d" || pins.length) ? 300 : 0, bottom: 44, top: lens !== "simple" || isFiltered || example ? 40 : 0 }} placeLabel={placeLabel} note={note} />}
               {nothing && !side && <div className="nothing"><Empty icon={FolderSearch} title={isFiltered ? T.hidden : empty ? T.noWorld : T.emptyLevel} text={isFiltered ? "" : T.emptyText} action={isFiltered ? <Button onClick={() => see({ filter: {} })}>{T.showAll}</Button> : <Button variant="primary" icon={Plus} onClick={() => add()}>{T.add}</Button>} /></div>}
 
               {view !== "list" && (example || isFiltered || lens !== "simple") && <div className="over" data-tray={tray || undefined}>
@@ -208,13 +213,13 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
                   : isFiltered ? only
                     : <Banner icon={FlaskConical}><b>{T.example}</b> {T.exampleText}</Banner>}</div>}
 
-              {busy && !example && <div className="activity">{seen.tray ? lines : <Button icon={Activity} onClick={() => see({ tray: true })}>{T.now}{calls ? <span className="count">{calls}</span> : null}</Button>}</div>}
+              {!example && <div className="activity">{seen.tray ? lines : <Button icon={Activity} onClick={() => see({ tray: true })}>{T.now}{calls ? <span className="count">{calls}</span> : null}</Button>}</div>}
 
               <div className="tools" role="toolbar" aria-label={T.view}><div className="toolbar">
                 <Segmented label={T.view} value={view} onChange={(v: View) => see({ view: v })} options={[{ value: "3d", label: "3D" }, { value: "2d", label: "2D" }, { value: "list", label: T.list, icon: List }]} />
-                {filters.length > 1 && <><hr /><Menu label={T.filter} trigger={<Button variant="ghost" icon={ListFilter} aria-label={T.filter} title={T.filter} aria-pressed={isFiltered} />} items={filters} /></>}
+                {view === "list" && filters.length > 1 && <><hr /><Menu label={T.filter} trigger={<Button variant="ghost" icon={ListFilter} aria-pressed={isFiltered}>{filterName ?? T.filterAll}</Button>} items={filters} /></>}
                 {view !== "list" && <><hr />
-                  <Menu label={T.lensMenu} trigger={<Button variant="ghost" icon={Layers} aria-pressed={lens !== "simple"}>{T.lens[lens]}</Button>} items={[{ group: T.lensMenu }, ...(Object.keys(LENS) as Lens[]).map((l) => ({ label: T.lens[l]!, icon: LENS[l], on: l === lens, onSelect: () => see({ lens: l }) }))]} />
+                  <Menu label={T.lensMenu} trigger={<Button variant="ghost" icon={Layers} aria-pressed={lens !== "simple" || isFiltered}>{lens !== "simple" || !isFiltered ? T.lens[lens] : filterName}</Button>} items={[{ group: T.lensMenu }, ...(Object.keys(LENS) as Lens[]).map((l) => ({ label: T.lens[l]!, icon: LENS[l], on: l === lens, onSelect: () => see({ lens: l }) })), ...(filters.length > 1 ? ["line" as const, { group: T.filter }, ...filters] : [])]} />
                   <hr />
                   <IconButton icon={ArrowUp} label={T.up} keys={T.escape} disabled={!level} onClick={() => go(atlas.spots.get(level)!.parent)} />
                   <IconButton icon={Minus} label={T.zoomOut} keys="−" onClick={() => eye.current?.zoom(1 / 1.5)} /><IconButton icon={Plus} label={T.zoomIn} keys="+" onClick={() => eye.current?.zoom(1.5)} />
@@ -225,8 +230,9 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
             </div>
             {panel && <div className="dock">{panel}</div>}
           </div>
-        </> : page === "agents" ? <Agents onConnect={() => setConnect(true)} onAgent={setAgent} onQuestion={(id) => { setSide({ is: "question", id }); show(requests.find((r) => r.id === id)!.about.filter(whole.has)); }} />
-          : <Settings {...settings} onSource={setSource} />}
+        </> : page === "agents" ? <><div className="bar" /><Agents onConnect={() => setConnect(true)} onAgent={setAgent} /></>
+          : page === "changes" ? <><div className="bar" /><Changes events={events} suggested={suggested} onQuestion={onQuestion} onVisit={visit} onSource={setSource} onAgent={setAgent} /></>
+          : <><div className="bar" /><Settings {...settings} onSource={setSource} /></>}
       </div>
       <CommandPalette open={palette} onClose={() => setPalette(false)} commands={commands} />
       {!example && <><ConnectDialog open={connect} onClose={() => setConnect(false)} /><AgentDialog id={agent} onClose={() => setAgent(undefined)} /><SourceDialog id={source} onClose={() => setSource(undefined)} /></>}
@@ -235,20 +241,24 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
 }
 
 /** What waits for the person, then the last call of each agent, with its time. Only an agent that really works now moves. */
-function Now({ events, shown, pointed, suggested, onShown, onSuggestions, onQuestion, onAgent, onAsk, onHide }: { events: Schemas["Event"][]; shown?: Schemas["Shown"]; pointed: number; suggested: number; onShown?(): void; onSuggestions(): void; onQuestion(id: string): void; onAgent(id: string): void; onAsk(): void; onHide(): void }) {
+function Now({ events, shown, pointed, suggested, onShown, onSuggestions, onQuestion, onConnect, onChanges, onAgent, onAsk, onHide }: { events: Schemas["Event"][]; shown?: Schemas["Shown"]; pointed: number; suggested: number; onShown?(): void; onSuggestions(): void; onQuestion(id: string): void; onConnect(): void; onChanges(): void; onAgent(id: string): void; onAsk(): void; onHide(): void }) {
   const { agents, requests, talks } = useAll(), [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30_000); return () => clearInterval(t); }, []);
   const waiting = requests.filter((r) => !r.answeredAt), working = agents.filter((a) => talks[a.id]?.busy);
   const told = waiting.slice(0, 3).map((r) => r.agent); // their question says it already
   const last = agents.filter((a) => a.seenAt && !working.includes(a) && !told.includes(a.name)).sort((a, b) => b.seenAt!.localeCompare(a.seenAt!)).slice(0, 3);
+  const latest = last.length ? undefined : events.find(did), quiet = !waiting.length && !working.length && !suggested && !onShown;
   return (
     <section className="tray" aria-label={T.now}>
       <header className="row"><h2 className="h-section grow">{T.now}</h2><IconButton size="sm" icon={Minus} label={T.hide} onClick={onHide} /></header>
+      {quiet && <p className="muted small calm">{T.quiet}</p>}
       {waiting.slice(0, 3).map((r) => <Line key={r.id} start={<span className="mark"><TriangleAlert aria-hidden /></span>} title={r.text.length > 70 ? `${r.text.slice(0, 68)}…` : r.text} text={`${T.waitsForYou(r.agent ?? T.commandLine)} · ${ago(r.askedAt)}`} onClick={() => onQuestion(r.id)} />)}
       {suggested > 0 && <Line start={<span className="mark"><TriangleAlert aria-hidden /></span>} title={T.suggested(suggested)} text={T.suggestionsText} onClick={onSuggestions} />}
       {onShown && shown && <Line start={<Avatar name={shown.agent ?? T.commandLine} />} title={T.pointsAt(shown.agent ?? T.commandLine, pointed)} text={shown.note} end={<MousePointerClick aria-hidden />} onClick={onShown} />}
       {working.map((a) => <Line key={a.id} start={<Avatar name={a.name} busy />} title={T.doing[talks[a.id]!.doing ?? ""] ?? T.thinking} text={a.name} onClick={onAsk} />)}
       {last.map((a) => { const e = events.find((x) => x.agent === a.id && did(x)); return <Line key={a.id} start={<Avatar name={a.name} />} title={e ? did(e) : T.readWorld} text={`${a.name} · ${ago(e ? e.time : a.seenAt!)}`} onClick={() => onAgent(a.id)} />; })}
+      {latest && <Line start={<Avatar name={who(latest)} person={latest.actor === "human"} />} title={did(latest)} text={`${who(latest)} · ${ago(latest.time)}`} onClick={onChanges} />}
+      {!agents.length && <Line start={<span className="mark agent small"><Plus aria-hidden /></span>} title={T.connect} text={T.noAgent} onClick={onConnect} />}
     </section>
   );
 }
@@ -261,8 +271,8 @@ function Listing({ level, atlas, only, selected, onSelect }: { /** Says what the
     <div className="listing">
       {only}
       {details && <div className="row" style={{ padding: "10px 12px" }}><Checkbox label={T.withDetails} checked={all} onChange={setAll} /></div>}
-      <table className="table"><thead><tr><th>{T.name}</th><th>{T.what}</th><th>{T.where}</th><th>{T.state}</th></tr></thead><tbody>{rows.slice(0, most).map((t) => { const why = trouble(t); return (
-        <tr key={t.id} aria-selected={t.id === selected} onClick={() => onSelect(t.id)}><td><button type="button" className="link">{atlas.name(t.id)}</button></td><td className="muted">{word(t.label)}</td><td className="muted">{atlas.where(t.id)}</td>
+      <table className="table"><thead><tr><th>{T.name}</th><th>{T.type}</th><th>{T.where}</th><th>{T.state}</th></tr></thead><tbody>{rows.slice(0, most).map((t) => { const why = trouble(t), I = iconOf(t); return (
+        <tr key={t.id} aria-selected={t.id === selected} onClick={() => onSelect(t.id)}><td><span className="row"><I aria-hidden size={16} className="muted" /><button type="button" className="link">{atlas.name(t.id)}</button></span></td><td className="muted">{word(t.label)}</td><td className="muted">{atlas.where(t.id)}</td>
           <td>{why ? <Badge tone="warn" icon={TriangleAlert}>{why}</Badge> : t.suggested ? <Badge tone="agent">{T.suggestion}</Badge> : <span className="muted">{t.origin === "hand" ? T.byHand : T.life[t.lifecycle]}</span>}</td></tr>); })}</tbody></table>
       {!rows.length && <Empty icon={FolderSearch} title={only ? T.hidden : T.emptyLevel} text="" />}
       {rows.length > most && <div className="more"><Button onClick={() => setMost(most + 500)}>{T.showMore(rows.length - most)}</Button></div>}

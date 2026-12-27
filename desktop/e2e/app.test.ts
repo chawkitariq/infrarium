@@ -83,7 +83,7 @@ test("imports the shop and shows the world the code describes", async () => {
   // From the cloud down to the network, one click at a time.
   await expect(block("Internet")).toBeVisible();
   await spot("AWS").click();
-  await spot("eu-west-3").click();
+  await spot("Paris").click();
   await expect(block("shop-production-images")).toBeVisible();
   await still();
   await page.screenshot({ path: join(shots, "world-3d.png") });
@@ -95,6 +95,8 @@ test("imports the shop and shows the world the code describes", async () => {
 
 test("the panel, the 2D view, the rules and the list agree", async () => {
   await block("Web server 1").click();
+  await expect(panel()).toContainText("It runs programs.");
+  await panel().getByText("Technical details").click();
   await expect(panel()).toContainText("t3.small");
   await expect(panel()).toContainText("Accepts port 3000 fromLoad balancer");
   await button("2D").click();
@@ -175,7 +177,7 @@ test("the page has no Node, no token and no way out", async () => {
     });
     return { node: typeof (globalThis as { require?: unknown }).require + typeof (globalThis as { process?: unknown }).process, bridge: Object.keys(window.infrarium), outside, inline, opened: window.open("https://example.com") };
   });
-  expect(seen).toEqual({ node: "undefinedundefined", bridge: ["pickFolder", "trust", "ask", "aiModels", "aiKey", "aiAsk", "aiStop", "aiReset", "onAgent", "onEvent"], outside: "blocked", inline: false, opened: null });
+  expect(seen).toEqual({ node: "undefinedundefined", bridge: ["look", "pickFolder", "trust", "ask", "aiModels", "aiKey", "aiAsk", "aiStop", "aiReset", "onAgent", "onEvent"], outside: "blocked", inline: false, opened: null });
   const ways = await page.evaluate(async () => {
     const [{ id }] = await (await fetch("/api/v1/projects")).json();
     const paths = [`/projects/${id}/trust`, `/projects/${id}/%74rust`, `/projects//${id}/trust`, `/projects/${id}/trust/`, `/projects/${id}/x/../trust`];
@@ -203,7 +205,7 @@ test("trust needs the person, and comparing changes nothing", async () => {
   await button("Choose a folder").click();
   await button("Add, read only").click();
   await expect(page.getByText("small-project / default: added.")).toBeVisible();
-  await button("Details", true).click();
+  await page.getByRole("banner").getByRole("button", { name: /elements$/ }).click();
   await panel().getByRole("button", { name: /small-project/ }).click();
   const compare = button("I trust this project, compare");
   await compare.click();
@@ -225,7 +227,7 @@ test("trust needs the person, and comparing changes nothing", async () => {
 test("many places make one world, one level at a time", async () => {
   await mixed(data);
   await page.reload(); // it opens again where it was
-  for (const name of ["AWS", "Azure · francecentral", "Paris office", "Rented servers"]) await expect(spot(name)).toBeVisible();
+  for (const name of ["AWS", "Azure · France Central", "Paris office", "Rented servers"]) await expect(spot(name)).toBeVisible();
   await still();
   await page.screenshot({ path: join(shots, "many-places.png") });
 
@@ -253,10 +255,10 @@ test("many places make one world, one level at a time", async () => {
   await page.keyboard.type("back-office-db");
   await page.keyboard.press("Enter");
   await expect(panel().getByRole("heading").first()).toHaveText("back-office-db");
-  await expect(crumbs()).toContainText("Azure · francecentral");
+  await expect(crumbs()).toContainText("Azure · France Central");
   await expect(block("back-office-db")).toHaveAttribute("aria-pressed", "true");
 
-  await button("Show", true).click();
+  await button("Simple view").click();
   await page.getByRole("menuitem", { name: "Azure" }).click();
   await expect(page.getByText("Only Azure")).toBeVisible();
   await expect(spot("AWS")).toHaveCount(0);
@@ -269,9 +271,9 @@ test("many places make one world, one level at a time", async () => {
   await page.keyboard.press("Enter");
   await expect(crumbs()).toContainText("Paris office");
   await expect(page.getByText("Only Azure")).toHaveCount(0);
-  await page.getByRole("banner").getByRole("button", { name: "Details" }).click();
+  await page.getByRole("banner").getByRole("button", { name: /elements?$/ }).click();
   await crumbs().getByRole("button", { name: "Everything" }).click();
-  await button("Show", true).click();
+  await button("Simple view").click();
   await page.getByRole("menuitem", { name: "Azure" }).click();
   await expect(spot("Azure")).toBeVisible();
   await button("Show everything").click();
@@ -280,6 +282,7 @@ test("many places make one world, one level at a time", async () => {
 
 test("a person adds, files and links things by hand, and a server is only asked after the system's question", async () => {
   await page.getByRole("banner").getByRole("button", { name: "Add" }).click();
+  await button(/^Draw a place/).click();
   await button(/^Site /).click();
   await page.getByRole("textbox", { name: "Name" }).fill("Lyon office");
   await button("Add to the map").click();
@@ -302,15 +305,15 @@ test("a person adds, files and links things by hand, and a server is only asked 
   await answer("", 1);
   await panel().getByRole("button", { name: "Connect and read what it is" }).click();
   await expect(panel().getByRole("alert")).toContainText("could not be reached"); // the address goes nowhere
-  await panel().getByText("Who did what").click();
+  await panel().getByText("Technical details").click();
   await expect(panel()).toContainText("Added lyon-server");
   await page.screenshot({ path: join(shots, "server.png") });
 
+  await panel().getByText("Rename, move or remove").click();
   await button("Link to something else").click();
   await panel().getByRole("textbox", { name: "Find the other end" }).fill("company website");
   await panel().getByRole("button", { name: /^Company website/ }).click();
   await expect(panel().locator(".line", { hasText: "Company website" })).toContainText("Connected to · Added by hand");
-  await panel().getByText("Rename, move or remove").click();
   await panel().getByRole("button", { name: "Remove from Infrarium" }).click();
   await panel().getByRole("button", { name: "Remove it" }).click();
   await expect(block("lyon-server")).toHaveCount(0);
@@ -366,8 +369,8 @@ test("an agent connects for real, asks, points at things, and loses its access",
   await page.keyboard.press("Escape");
   const thing = /id (prj_[^,)]+)/.exec(found)![1]!;
   use("human_request", { text: "May I read the billing code?", about: [thing] });
-  await expect(page.getByText("1 question waits for you", { exact: true })).toBeVisible();
-  await page.screenshot({ path: join(shots, "agents.png") });
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Changes, 1 to decide" }).click();
+  await page.screenshot({ path: join(shots, "changes.png") });
   // It is answered in the world, beside what it is about.
   await button(/May I read the billing code/).click();
   await expect(page.locator(".pin.num")).toHaveText("1");
@@ -412,7 +415,7 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   const ai = await standIn(KEY, () => `Your data is in the **database** [[${database}]]. This one is made up [[thg_0]].`);
   await button("Connect an agent").first().click();
   // The AI chosen for the program is the one of the agent inside too.
-  await button("I have an AI key").click();
+  await button("Inside Infrarium").click();
   await expect(dialog()).toContainText("GPT and Codex (OpenAI)");
   await expect(page.getByRole("radio")).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Model" })).toHaveValue(""); // no model is chosen for the person
@@ -420,7 +423,7 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   await button("Change the AI").last().click();
   await page.getByRole("radio", { name: "Other, or on this computer" }).click();
   await button("Use this AI").click();
-  await button("I have an AI key").click();
+  await button("Inside Infrarium").click();
   await page.getByRole("textbox", { name: "Address" }).fill(ai.address);
   await choose(dialog(), "Format", "Chat Completions");
   await page.getByLabel("Key", { exact: true }).fill(KEY);
@@ -456,7 +459,7 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   await still();
   await page.screenshot({ path: join(shots, "asked.png") });
   await talk.getByRole("button", { name: /^1: / }).click();
-  await expect(panel()).toContainText("db.t4g.small");
+  await expect(panel()).toContainText("It keeps and finds information.");
   await expect(page.locator(".pin.num")).toHaveText("1");
   await panel().getByRole("button", { name: "Back" }).click();
   await talk.getByRole("button", { name: "Close" }).click();

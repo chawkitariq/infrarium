@@ -9,14 +9,12 @@ import { OwnAI } from "./OwnAI";
 import { byStarting, overHTTP, TRIED, type HowTo as Text } from "./programs";
 import { ago, T, time } from "./text";
 
-export function Agents({ onConnect, onAgent, onQuestion }: { onConnect(): void; onAgent(id: string): void; onQuestion(id: string): void }) {
-  const { atlas, agents, ai, requests, status, talks } = useAll(), [changing, setChanging] = useState(false), family = ai.families.find((f) => f.id === ai.family);
-  const waiting = requests.filter((r) => !r.answeredAt), answered = requests.filter((r) => r.answeredAt);
+export function Agents({ onConnect, onAgent }: { onConnect(): void; onAgent(id: string): void }) {
+  const { atlas, agents, ai, status, talks } = useAll(), [changing, setChanging] = useState(false), family = ai.families.find((f) => f.id === ai.family);
   const sees = (a: Agent) => (a.places.length ? T.sees(a.places.map((p) => (atlas.has(p) ? atlas.name(p) : T.gone)).join(", ")) : T.seesAll);
   return (
     <main className="page">
       <div className="row wrap"><div className="grow"><h1 className="h-page">{T.agents}</h1><p className="muted">{T.agentsText}</p></div>{agents.length > 0 && <Button variant="primary" icon={Plus} onClick={onConnect}>{T.connect}</Button>}</div>
-      {waiting.length > 0 && <section className="stack tight"><h2 className="h-section">{T.waiting(waiting.length)}</h2><div className="card rows">{waiting.map((r) => <Line key={r.id} start={<Avatar name={r.agent ?? T.commandLine} />} title={r.text} text={`${r.agent ?? T.commandLine} · ${ago(r.askedAt)}`} end={<Badge tone="warn" icon={TriangleAlert}>{T.toAnswer}</Badge>} onClick={() => onQuestion(r.id)} />)}</div></section>}
       {family && <section className="card row wrap"><span className="grow"><b>{T.theAI(familyName(family))}</b><br /><small className="muted">{T.oneAI}</small></span><Button size="sm" onClick={() => setChanging(true)}>{T.changeAI}</Button></section>}
       <Dialog open={changing} onClose={() => setChanging(false)} title={T.changeAI} text={T.oneAI}>{changing && <ChooseAI onDone={() => setChanging(false)} />}</Dialog>
       {agents.length ? (
@@ -24,7 +22,6 @@ export function Agents({ onConnect, onAgent, onQuestion }: { onConnect(): void; 
           end={<span style={{ textAlign: "right" }}>{a.seenAt ? <Badge tone="ok" icon={Check}>{a.ai ? T.ready : T.isConnected}</Badge> : <Badge>{a.ai ? T.notTried : T.notYet}</Badge>}{a.seenAt && <small>{T.lastSeen(ago(a.seenAt))}</small>}</span>} onClick={() => onAgent(a.id)} />)}</div>
           <Banner icon={Info}>{T.onlyRead}{status && !status.protected && ` ${T.simpleText}`}</Banner></section>
       ) : <div className="card"><Empty icon={Bot} title={T.noAgent} text={T.noAgentText} action={<Button variant="primary" icon={Plus} onClick={onConnect}>{T.connect}</Button>} /></div>}
-      {answered.length > 0 && <More title={T.answeredBefore(answered.length)}><div className="stack" style={{ padding: "8px 0" }}>{answered.map((r) => <div key={r.id} className="card stack tight"><p><b>{r.agent ?? T.commandLine}</b> {r.text}</p><p className="muted">{T.youPlain} : {r.answer}</p></div>)}</div></More>}
     </main>
   );
 }

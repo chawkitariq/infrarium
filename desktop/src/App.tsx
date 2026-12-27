@@ -24,7 +24,7 @@ function kept(): Kept {
     const k = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Kept>, s = (k.seen ?? {}) as Partial<Seen>;
     return {
       lang: one(k.lang, ["fr", "en"], START.lang), mode: one(k.mode, ["auto", "light", "dark"], "auto"), start: "seen" in k ? k.start : START.start, closed: k.closed,
-      seen: { page: one(s.page, ["world", "agents", "settings"], "world"), level: s.level ?? "", view: one(s.view, ["3d", "2d", "list"], "3d"), lens: one(s.lens, ["simple", "access", "state"], "simple"), filter: s.filter ?? {}, agent: s.agent, tray: s.tray ?? true },
+      seen: { page: one(s.page, ["world", "changes", "agents", "settings"], "world"), level: s.level ?? "", view: one(s.view, ["3d", "2d", "list"], "3d"), lens: one(s.lens, ["simple", "access", "state"], "simple"), filter: s.filter ?? {}, agent: s.agent, tray: s.tray ?? true },
     };
   } catch {
     return START;
@@ -42,7 +42,9 @@ function useTheme(mode: Mode) {
   // Set before the world reads its colors.
   if (mode === "auto") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = mode;
-  return mode === "auto" ? (system ? "dark" : "light") : mode;
+  const theme = mode === "auto" ? (system ? "dark" : "light") : mode;
+  useEffect(() => void window.infrarium.look(theme), [theme]);
+  return theme;
 }
 
 export function App() {
@@ -99,7 +101,7 @@ export function App() {
   // Someone who already has a world does not start again, unless they ask to.
   if (start && (start !== "welcome" || empty)) return (
     <Everything value={shared}>
-      <Welcome step={start} onStep={step} onExample={() => void import("./example.json").then((x) => setExample(x.default as unknown as World))} onDone={() => step(undefined)}>{{
+      <Welcome step={start} theme={theme} onStep={step} onExample={() => void import("./example.json").then((x) => setExample(x.default as unknown as World))} onDone={() => step(undefined)}>{{
         infrastructure: { title: T.whereIs, text: T.whereText, done: !empty, body: <div className="card"><Add way={way} onWay={setWay} place={place} onPlace={setPlace} onAdded={() => setWay(undefined)} /></div> },
         agent: { title: T.whichAgent, text: T.oneAI, done: agents.some((a) => a.seenAt ?? a.ai), body: <Connect /> },
       }}</Welcome>

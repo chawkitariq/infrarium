@@ -5,6 +5,7 @@ import type { Talks } from "./Ask";
 import type { Schemas } from "./client";
 import { Banner, Field, Select } from "./ds";
 import type { Tree, World } from "./nest";
+import { placeName } from "./regions";
 import { T } from "./text";
 import { TriangleAlert } from "lucide-react";
 
@@ -57,7 +58,7 @@ export function PlaceField({ label, value, own, empty, not, current, onChange }:
     const walk = (up: string, depth: number) => {
       for (const p of byParent.get(up) ?? []) {
         if (p.id === not) continue; // nor what is inside it
-        if (!own || tree.chain(p.id).every((x) => tree.places.get(x)?.origin === "hand")) out.push({ value: p.id, label: p.name, depth });
+        if (!own || tree.chain(p.id).every((x) => tree.places.get(x)?.origin === "hand")) out.push({ value: p.id, label: placeName(p), depth });
         walk(p.id, depth + 1);
       }
     };
