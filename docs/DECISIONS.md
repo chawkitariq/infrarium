@@ -46,6 +46,7 @@
 | D-40 | Agents add, change, move and remove what is **described** in Infrarium, without asking first. Each change has its author and can be undone. A person's change cannot be undone by an agent. Replaces the read-only part of D-29 for the description only: creating or changing anything real still needs its milestone and the person's approval | Decided by the owner, 2026-12-27; undo instead of a question was chosen by Claude |
 | D-41 | The Agents page shows work only. The AI, keys and connections are in Settings. The agent inside Infrarium and a program of the person are never in one list | Asked by the owner, 2026-12-27; solution chosen by Claude |
 | D-42 | **The agent of Infrarium is the central part of the platform. MCP is a secondary option.** Both keep the same tools, rules and approvals. The platform must stay usable without any AI: seeing, drawing and undoing never need one | First sentence and MCP decided by the owner, 2026-12-27; the rest is how Claude reads it |
+| D-43 | After Milestone 1b: simulation and cost first, as planned. A more solid agent, with a resource dropped and linked by it, comes next | Order decided by the owner, 2026-12-27. The start of Milestone 2 waits for the approval of 1b |
 
 D-12, D-19 and D-20 are slightly **stricter than the brief's table** in Full access. Approving the documents accepts that.
 
