@@ -29,3 +29,5 @@
 .over > .sim { padding: 5px 14px 5px 5px; }
 @media (max-width: 820px) { .over[data-tray] { left: 0; } .activity { display: none; } }
 @media (max-width: 820px) { .side > * { flex: none; } .page { padding-top: 22px; } .page > .row > .grow { flex-basis: 100%; } .page .facts { min-width: 0; } }
+.who { display: flex; align-items: center; gap: 11px; padding: 9px 10px; } .who > .grow { min-width: 0; } .who b { display: block; font-weight: 600; } .who small { display: block; color: var(--ink-2); font-size: var(--t-sm); }
+@media (max-width: 820px) { .who { flex-wrap: wrap; } .who > .grow { flex-basis: 60%; } }
