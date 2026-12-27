@@ -1,6 +1,6 @@
-import { ArrowLeftRight, ArrowUp, Bot, Box as Cube, Boxes, Check, CircleHelp, Coins, FileCode2, Eye as EyeIcon, Layers, List, Maximize, MessageCircle, Minus, Pencil, Plus, RotateCcw, RotateCw, Search as SearchIcon, Settings2, ShieldAlert, Square, SquareStack, Terminal, Trash2, TriangleAlert, Activity, Globe, X } from "lucide-react";
+import { ArrowLeftRight, ArrowUp, Bot, Box as Cube, Boxes, Check, CircleHelp, Coins, FileCode2, Eye as EyeIcon, Layers, List, Maximize, MessageCircle, Minus, Plus, RotateCcw, RotateCw, Search as SearchIcon, Settings2, ShieldAlert, Square, SquareStack, Trash2, TriangleAlert, Activity, Globe, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Avatar, Badge, Banner, Breadcrumb, Button, Checkbox, Choices, CommandPalette, Dialog, Empty, Facts, Field, Figures, IconButton, Input, Kbd, Line, Menu, More, NavItem, Panel, Progress, Segmented, Select, Steps, Switch, toasts, Tree, type Command, type Node } from "../src/ds";
+import { Avatar, Badge, Banner, Breadcrumb, Button, Checkbox, CommandPalette, Dialog, Empty, Facts, Field, Figures, IconButton, Input, Kbd, Line, Menu, More, NavItem, Panel, Progress, Segmented, Select, Steps, Switch, toasts, Tree, type Command, type Node } from "../src/ds";
 import { Model } from "../src/ds/world/Model";
 import type { ShapeKind } from "../src/ds/world/shapes";
 import { canDraw, World, type Eye, type Pin } from "../src/ds/world/World";
@@ -20,7 +20,7 @@ const MAC = navigator.platform.startsWith("Mac"), CTRL = MAC ? "⌘" : "Ctrl";
 export function App() {
   const [page, setPage] = useState<Page>("world"), [level, setLevel] = useState(""), [selected, setSelected] = useState<string>(), [side, setSide] = useState<Side>();
   const [view, setView] = useState<"3d" | "2d" | "list">(() => (canDraw() ? "3d" : "list")), [lens, setLens] = useState<Lens>("simple"), [things, setThings] = useState<Thing[]>(THINGS), [links, setLinks] = useState(LINKS), [changes, setChanges] = useState<Change[]>(CHANGES);
-  const [palette, setPalette] = useState(false), [connect, setConnect] = useState<Way | "ai">(), [ai, setAi] = useState(AIS[0]!), [ways, setWays] = useState<Way[]>(["inside"]), [stopped, setStopped] = useState(false), [tray, setTray] = useState(true), [fit, setFit] = useState<Fit>(), [drag, setDrag] = useState<Drag>(), [lit, setLit] = useState<string[]>([]), [before, setBefore] = useState(false);
+  const [palette, setPalette] = useState(false), [connect, setConnect] = useState<Way>(), [ai, setAi] = useState(AIS[0]!), [model, setModel] = useState(AIS[0]!.models[0]!), [ways, setWays] = useState<Way[]>(["inside"]), [stopped, setStopped] = useState(false), [tray, setTray] = useState(true), [fit, setFit] = useState<Fit>(), [drag, setDrag] = useState<Drag>(), [lit, setLit] = useState<string[]>([]), [before, setBefore] = useState(false);
   const [mode, setMode] = useState<"auto" | "light" | "dark">("auto"), [system, setSystem] = useState(() => document.documentElement.dataset.theme ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
   const [talk, setTalk] = useState<Turn[]>([]), [job, setJob] = useState<{ turn: number; at: number }>(), work = job && job.at >= 0 ? talk[job.turn] : undefined;
   const design = useMemo(() => fit && integrate(fit, things), [fit, things]);
@@ -83,7 +83,7 @@ export function App() {
     const over = (m: PointerEvent) => (document.elementFromPoint(m.clientX, m.clientY)?.closest(".world") ? eye.current?.at(m.clientX, m.clientY) ?? "" : undefined);
     const move = (m: PointerEvent) => { if (!moving && Math.hypot(m.clientX - x0, m.clientY - y0) < 6) return; moving = true; setDrag({ kind, have, x: m.clientX, y: m.clientY, over: over(m) }); };
     const end = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", end); removeEventListener("keydown", key, true); setDrag(undefined); };
-    const up = (m: PointerEvent) => { const at = moving ? over(m) : level; if (at !== undefined) latest.current(kind, at, have); end(); };
+    const up = (m: PointerEvent) => { const at = moving ? over(m) : canDrop(level, have) ? "" : level; if (at !== undefined) latest.current(kind, at, have); end(); };
     const key = (k: KeyboardEvent) => { if (k.key === "Escape") { k.preventDefault(); k.stopPropagation(); end(); } };
     addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", end); addEventListener("keydown", key, true);
   };
@@ -154,14 +154,14 @@ export function App() {
   const pins: Pin[] = [
     ...running.map((c) => ({ at: c.ops[c.at]!.at, key: c.id, label: `${c.by} : ${c.ops[c.at]!.title}`, onClick: () => look(c), body: <><Avatar name={c.by === "Toi" ? "Infrarium" : c.by} />{c.by === "Toi" ? "Infrarium" : c.by} · {c.ops[c.at]!.title.replace(/^./, (x) => x.toLowerCase())}</> })),
     ...(work ? [{ at: work.plan!.steps[job!.at]!.at, key: "job", label: `${work.by} : ${work.plan!.steps[job!.at]!.title}`, onClick: ask, body: <><Avatar name={work.by} />{work.by} · {work.plan!.steps[job!.at]!.title.replace(/^./, (x) => x.toLowerCase())}</> }] : []),
-    ...(fit && design && helper && fit.at >= -1 && fit.at < design.wires.length ? [{ at: fit.id, key: "fit", label: `${helper.name} branche ${design.name}`, body: <><Avatar name={helper.name} />{helper.name} · {fit.at < 0 ? "lit ce qui l’entoure" : "fait les branchements"}</> }] : []),
+    ...(fit && design && helper && fit.at >= -1 && fit.at < design.wires.length ? [{ at: fit.id, key: "fit", label: `${helper.name} relie ${design.name}`, body: <><Avatar name={helper.name} />{helper.name} · {fit.at < 0 ? "lit ce qui l’entoure" : "fait les liens"}</> }] : []),
     ...(open?.state === "ready" && !before ? open.ops.filter((o, i) => open.ops.findIndex((x) => x.at === o.at) === i).map((o) => ({ at: o.at, key: `n${o.at}`, className: "num", label: o.title, body: open.ops.map((x, i) => (x.at === o.at ? i + 1 : 0)).filter(Boolean)[0] })) : []),
     ...(side?.is === "ask" ? lit.map((id, i) => ({ at: id, key: `a${id}`, className: "num", label: nameOf(id), body: i + 1, onClick: () => visit(id) })) : []),
   ];
   const commands: Command[] = [
     ...things.filter((t) => t.id !== "net").map((t) => ({ id: t.id, group: "Éléments", label: t.name, text: chain(t.place).map(nameOf).join(" › "), icon: KINDS[t.kind].icon, run: () => visit(t.id) })),
     ...PLACES.map((p) => ({ id: `p${p.id}`, group: "Lieux", label: p.name, text: p.what, icon: p.icon, run: () => go(p.id) })),
-    { id: "new", group: "Actions", label: "Ajouter une ressource", text: "À glisser dans le monde", icon: Plus, run: () => add() },
+    { id: "new", group: "Actions", label: "Ajouter une ressource", text: "Créer, ou montrer ce qui existe", icon: Plus, run: () => add() },
     { id: "ask", group: "Actions", label: "Demander à l’agent", text: "Créer, changer, comprendre", icon: MessageCircle, run: ask },
     ...ready.map((c) => ({ id: `c${c.id}`, group: "Actions", label: `Décider : ${c.title}`, icon: ArrowLeftRight, run: () => look(c) })),
     { id: "agent", group: "Actions", label: "Connecter un agent", icon: Bot, run: () => setPage("settings") },
@@ -173,19 +173,19 @@ export function App() {
   const panel = side && page === "world" && (
     side.is === "thing" ? thing && <ThingPanel thing={thing} theme={theme} links={links} nameOf={nameOf} where={chain(thing.place).map(nameOf).join(" › ") || "Dehors"} onVisit={visit} onClose={close} onAsk={ask} changes={changes.filter((c) => c.ops.some((o) => o.at === thing.id))} onChange={look} />
     : side.is === "change" ? open && <ChangePanel onAsk={() => { setSelected(undefined); ask(); }} change={open} stopped={stopped} onApprove={() => approve(open.id)} onRefuse={() => refuse(open.id)} onClose={close} onAt={(id) => { setLevel(shown.find((t) => t.id === id)?.place ?? level); setLit([id]); }} />
-    : side.is === "add" ? <AddPanel things={things} theme={theme} where={level && nameOf(level)} helper={helper} onLift={lift} onPut={(k, h) => drop(k, level, h)} onAsk={ask} onOther={other} onClose={close} />
-    : side.is === "fit" ? fit && design && draft && <FitPanel fit={fit} design={design} theme={theme} helper={helper} stopped={stopped} things={things} nameOf={nameOf} onFit={(f) => { setFit(f); if (f.place !== fit.place) setLevel(integrate(f, things).place); }} onConnect={() => setConnect("inside")} onClose={close}
+    : side.is === "add" ? <AddPanel things={things} theme={theme} onLift={lift} onPut={(k, h) => drop(k, canDrop(level, h) ? "" : level, h)} onAsk={ask} onOther={other} onClose={close} />
+    : side.is === "fit" ? fit && design && draft && <FitPanel fit={fit} design={design} theme={theme} helper={helper} stopped={stopped} things={things} nameOf={nameOf} onFit={(f) => { setFit(f); if (f.place !== fit.place) setLevel(integrate(f, things).place); }} onBack={add} onClose={close}
         onReady={() => {
           const id = `c${Date.now()}`, to = wired.filter((w) => !design.wires.find((x) => x.from === w.from && x.to === w.to)?.seen).map((w) => nameOf(w.from === fit.id ? w.to : w.from)), made = fit.have;
-          setChanges((l) => [{ id, title: `${made ? "Relier" : "Ajouter"} ${design.name}`, by: "Toi", when: "À l’instant", why: `Placé par toi${helper && fit.at >= 0 ? `, branché par ${helper.name}` : ""}.`, env: design.env.toLowerCase(), state: "ready", at: 0,
+          setChanges((l) => [{ id, title: `${made ? "Relier" : "Ajouter"} ${design.name}`, by: "Toi", when: "À l’instant", why: `Placé par toi${helper && fit.at >= 0 ? `, relié par l’agent` : ""}.`, env: design.env.toLowerCase(), state: "ready", at: 0,
             ops: [{ title: made ? `Ajouter ${design.name} au monde` : `Créer ${design.name}`, text: made ? "Il existe déjà, rien ne change dessus" : chain(design.place).map(nameOf).join(" › "), at: fit.id }, ...(to.length ? [{ title: `Le relier à ${to.join(", ")}`, text: "Un accès pour chacun, rien de plus", at: fit.id }] : []), { title: "Vérifier que tout répond", text: made ? "Sinon, les liens sont retirés" : "Sinon, tout est retiré", at: fit.id }],
-            adds: [draft], links: wired, removes: [], cost: made ? "Inchangé" : `+${design.cost} € par mois`, access: design.open ? "1 ouverture à Internet" : to.length ? `${to.length} accès interne${to.length > 1 ? "s" : ""}` : "Aucun nouveau", data: "Aucune touchée", undo: "Oui, sans perte" }, ...l]);
+            adds: [draft], links: wired, removes: [], cost: made ? "Inchangé" : `+${design.cost} € par mois`, access: design.open ? "1 ouverture à Internet" : to.length ? `${to.length} accès interne${to.length > 1 ? "s" : ""}` : "Aucun nouveau", data: design.data && !made ? "Sauvegardées chaque nuit" : "Aucune touchée", undo: "Oui, sans perte" }, ...l]);
           setFit(undefined); setSide({ is: "change", id });
         }} />
-    : <AskPanel who={helper} talk={talk} job={job} stopped={stopped} state={(id) => changes.find((c) => c.id === id)} about={things.find((t) => t.id === selected && t.id !== "net")} level={level} onForget={() => setSelected(undefined)} onSend={send} onLook={look} onConnect={() => setConnect("inside")} onClose={close} nameOf={nameOf} onVisit={visit} />
+    : <AskPanel ai={ai} model={model} onModel={setModel} who={helper} talk={talk} job={job} stopped={stopped} state={(id) => changes.find((c) => c.id === id)} about={things.find((t) => t.id === selected && t.id !== "net")} level={level} onForget={() => setSelected(undefined)} onSend={send} onLook={look} onConnect={() => setConnect("inside")} onClose={close} nameOf={nameOf} onVisit={visit} />
   );
 
-  if (page === "welcome") return <Welcome ai={ai} onAi={setAi} onDone={(on) => { setWays(on ? ["inside"] : []); setLevel(""); setPage("world"); if (on) ask(); }}
+  if (page === "welcome") return <Welcome onDone={(next, m) => { if (next && m) { setAi(next); setModel(m); } setWays(next ? ["inside"] : []); setLevel(""); setPage("world"); if (next) ask(); }}
     view={<World places={PLACES} things={shown} links={shownLinks} level="" onLevel={() => {}} onSelect={() => {}} theme={theme} placeLabel={(id) => ({ icon: PLACES.find((x) => x.id === id)!.icon })} />} />;
   return (
     <div className="shell">
@@ -228,9 +228,9 @@ export function App() {
                   <header className="row"><h2 className="h-section grow">En ce moment</h2><IconButton size="sm" icon={Minus} label="Réduire" onClick={() => setTray(false)} /></header>
                   {ready.map((c) => <Line key={c.id} start={<span className="mark"><TriangleAlert aria-hidden /></span>} title={c.title} text={c.by === "Toi" ? "Préparé par toi, à approuver" : `${c.by} attend ta décision`} onClick={() => look(c)} />)}
                   {running.map((c) => <Line key={c.id} start={<Avatar name={c.by} person={c.by === "Toi"} busy={!stopped} />} title={stopped ? "En pause" : c.ops[c.at]!.title} text={<>{c.by === "Toi" ? "Infrarium, pour toi" : c.by} · étape {c.at + 1} sur {c.ops.length}<Progress label={c.title} value={(c.at + 0.5) / c.ops.length} /></>} onClick={() => look(c)} />)}
-                  {fit && design && helper && fit.at >= -1 && fit.at < design.wires.length && <Line start={<Avatar name={helper.name} busy={!stopped} />} title={`Branche ${design.name}`} text={`${helper.name} · dans ${nameOf(design.place)}`} onClick={() => setLevel(design.place)} />}
+                  {fit && design && helper && fit.at >= -1 && fit.at < design.wires.length && <Line start={<Avatar name={helper.name} busy={!stopped} />} title={`Relie ${design.name}`} text={`${helper.name} · dans ${nameOf(design.place)}`} onClick={() => setLevel(design.place)} />}
                   {work && <Line start={<Avatar name={work.by} busy={!stopped} />} title={stopped ? "En pause" : work.plan!.steps[job!.at]!.title} text={`${work.by} · prépare une proposition`} onClick={() => { setLevel(work.plan!.place); ask(); }} />}
-                  {!helper && <Line start={<span className="mark agent"><Plus aria-hidden /></span>} title="Activer l’agent d’Infrarium" text="Il crée, branche et surveille avec toi" onClick={() => setConnect("inside")} />}
+                  {!helper && <Line start={<span className="mark agent"><Plus aria-hidden /></span>} title="Activer l’agent" text="Il lui faut une clé de ton IA" onClick={() => setConnect("inside")} />}
                   {ways.includes("inside") && <Line start={<Avatar name="Agent d’Infrarium" busy={!stopped} />} title={stopped ? "En pause" : "Surveille la boutique"} text="Agent d’Infrarium · il y a 2 min" onClick={() => go("par")} />}
                 </section>
               ) : <Button icon={Activity} onClick={() => setTray(true)}>En ce moment{ready.length + running.length ? <span className="count">{ready.length + running.length}</span> : null}</Button>}</div>
@@ -250,13 +250,14 @@ export function App() {
             {panel && <div className="dock">{panel}</div>}
           </div>
         </> : page === "changes" ? <Changes list={changes} onOpen={look} stopped={stopped} />
-          : page === "agents" ? <Agents work={work && { by: work.by, title: work.plan!.steps[job!.at]!.title }} ai={ai} agents={agents} list={changes} running={running} stopped={stopped} onStop={() => setStopped(!stopped)} onSee={look} onConnect={setConnect} onAsk={() => { setSelected(undefined); ask(); }} onCase={setWays} />
-          : <Settings mode={mode} onMode={setMode} ai={ai} ways={ways} onAi={() => setConnect("ai")} onConnect={setConnect} onRemove={(w) => { setWays((l) => l.filter((x) => x !== w)); toasts.add({ title: `${agentsOf(ai).find((a) => a.id === w)!.name} n’a plus d’accès`, description: "Ce qu’il a déjà fait reste dans Changements." }); }} />}
+          : page === "agents" ? <Agents work={work && { by: work.by, title: work.plan!.steps[job!.at]!.title }} model={model} agents={agents} list={changes} running={running} stopped={stopped} onStop={() => setStopped(!stopped)} onSee={look} onConnect={() => setConnect("inside")} onAsk={() => { setSelected(undefined); ask(); }} />
+          : <Settings mode={mode} onMode={setMode} ai={ai} model={model} ways={ways} onConnect={setConnect} onRemove={(w) => { setWays((l) => l.filter((x) => x !== w)); toasts.add({ title: `${agentsOf(ai).find((a) => a.id === w)!.name} n’a plus d’accès`, description: "Ce qu’il a déjà fait reste dans Changements." }); }} />}
       </div>
       {drag && <Ghost drag={drag} theme={theme} name={drag.over ? nameOf(drag.over) : ""} near={drag.over && !canDrop(drag.over, drag.have) ? integrate({ id: "x", kind: drag.kind, have: drag.have, place: drag.over, name: "", size: 0, off: [], extra: [], at: 0 }, things).wires.map((w) => nameOf(w.from === "x" ? w.to : w.from)) : []} />}
       <CommandPalette open={palette} onClose={() => setPalette(false)} commands={commands} />
-      <Connect step={connect} onClose={() => setConnect(undefined)} ai={ai} connected={!!ways.length} onAi={(next) => { if (next.id !== ai.id) { setAi(next); setWays([]); } setConnect(undefined); }}
-        onReady={(way) => { setWays((l) => (["inside", "program"] as const).filter((w) => w === way || l.includes(w))); setConnect(undefined); toasts.add({ title: `${agentsOf(ai).find((a) => a.id === way)!.name} est connecté`, description: "Exemple." }); }} />
+      <Dialog open={connect === "inside"} onClose={() => setConnect(undefined)} title={helper ? "Changer d’IA ou de modèle" : "Activer l’agent"}><div style={{ paddingTop: 14 }}><Activate ai={helper && ai} model={helper && model} saved={!!helper} linked={ways.includes("program") ? agentsOf(ai)[1]!.name : undefined} verb={helper ? "Enregistrer" : "Activer l’agent"}
+        onDone={(next, m) => { setWays((l) => (next.id === ai.id && l.includes("program") ? ["inside", "program"] : ["inside"])); setAi(next); setModel(m); setConnect(undefined); toasts.add({ title: `L’agent utilise ${m}` }); }} /></div></Dialog>
+      <Link open={connect === "program"} ai={ai} onClose={() => setConnect(undefined)} onReady={() => { setWays((l) => [...l.filter((w) => w !== "program"), "program"]); setConnect(undefined); toasts.add({ title: `${agentsOf(ai)[1]!.name} est relié`, description: "Exemple." }); }} />
     </div>
   );
 }
@@ -303,18 +304,18 @@ function ChangePanel({ onAsk, change: c, stopped, onApprove, onRefuse, onClose, 
 }
 
 /** The main way to create and change. It speaks about where the person is, or about the element they chose. */
-function AskPanel({ who, talk, job, stopped, state, about, level, onForget, onSend, onLook, onConnect, onClose, onVisit, nameOf }: { who?: Agent; talk: Turn[]; job?: { turn: number; at: number }; stopped: boolean; state(id: string): Change | undefined; about?: Thing; level: string; onForget(): void; onSend(said: string, who: Agent): void; onLook(c: Change): void; onConnect(): void; onClose(): void; onVisit(id: string): void; nameOf(id: string): string }) {
+function AskPanel({ ai, model, onModel, who, talk, job, stopped, state, about, level, onForget, onSend, onLook, onConnect, onClose, onVisit, nameOf }: { ai: Ai; model: string; onModel(m: string): void; who?: Agent; talk: Turn[]; job?: { turn: number; at: number }; stopped: boolean; state(id: string): Change | undefined; about?: Thing; level: string; onForget(): void; onSend(said: string, who: Agent): void; onLook(c: Change): void; onConnect(): void; onClose(): void; onVisit(id: string): void; nameOf(id: string): string }) {
   const [text, setText] = useState(""), end = useRef<HTMLDivElement>(null), busy = !!job, last = talk.at(-1)?.plan?.change;
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [talk.length, job]);
-  if (!who) return <Panel title="Demander à l’agent" onClose={onClose}><Empty icon={Bot} title="L’agent n’est pas activé" text="C’est lui qui crée et fait évoluer ton infrastructure, avec ton accord." action={<Button variant="primary" onClick={onConnect}>Activer l’agent</Button>} /></Panel>;
+  if (!who) return <Panel title="Demander à l’agent" onClose={onClose}><Empty icon={Bot} title="L’agent n’est pas activé" text="Il lui faut une clé de ton IA." action={<Button variant="primary" onClick={onConnect}>Activer l’agent</Button>} /></Panel>;
   const say = (t: string) => { if (!t.trim() || busy) return; onSend(t.trim(), who); setText(""); };
   return (
-    <Panel title="Demander à l’agent" onClose={onClose}
+    <Panel title="Demander à l’agent" sub={<Select quiet label="Modèle" value={model} onChange={onModel} options={ai.models.map((m) => ({ value: m, label: m }))} />} onClose={onClose}
       footer={<form className="stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); say(text); }}>
         <div className="row small muted">{about ? <>À propos de <b className="ellipsis" style={{ color: "var(--ink)" }}>{about.name}</b><IconButton size="sm" icon={X} label="Ne plus parler de cet élément" onClick={onForget} /></> : <>Ici : <b style={{ color: "var(--ink)" }}>{level ? nameOf(level) : "toute ton infrastructure"}</b></>}</div>
         <textarea className="input" autoFocus aria-label="Ta demande" rows={3} placeholder={about ? "Que veux-tu changer ?" : "Que veux-tu créer, changer ou savoir ?"} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); say(text); } }} />
         <Button type="submit" variant="agent" full disabled={!text.trim() || busy}>Envoyer</Button></form>}>
-      {!talk.length && <p className="muted">Décris ce que tu veux. L’agent le prépare dans ton monde, et rien n’est créé avant ton accord.</p>}
+      {!talk.length && <p className="muted">Dis ce que tu veux. Rien n’est créé avant ton accord.</p>}
       {talk.map((turn, i) => { const c = turn.plan && state(turn.plan.change.id), now = job?.turn === i; return <div key={i} className="stack">
         <p className="said">{turn.said}</p>
         {now && turn.plan ? <Steps steps={turn.plan.steps.map((s, n) => ({ id: String(n), title: s.title, text: n === job.at ? (stopped ? "En pause" : turn.by) : undefined, state: n < job.at ? "done" : n === job.at ? "now" : "todo" }))} />
@@ -345,85 +346,79 @@ function Changes({ list, onOpen, stopped }: { list: Change[]; onOpen(c: Change):
 const Work = ({ c, onSee }: { c: Change; onSee(c: Change): void }) => <Line onClick={() => onSee(c)} title={c.title} text={`${c.when} · ${c.env}`}
   end={c.state === "ready" ? <Badge tone="warn" icon={TriangleAlert}>À décider</Badge> : c.state === "running" ? <Badge tone="agent" icon={Activity}>Étape {c.at + 1} sur {c.ops.length}</Badge> : c.state === "done" ? <Badge tone="ok" icon={Check}>Vérifié</Badge> : <Badge>Refusé</Badge>} />;
 
-/** Infrarium's own agent is the centre. A program connected by MCP is an extra, below and apart, there only when connected. How either is connected is in Settings. */
-function Agents({ work, ai, agents, list, running, stopped, onStop, onSee, onConnect, onAsk, onCase }: { work?: { by: string; title: string }; ai: Ai; agents: Agent[]; list: Change[]; running: Change[]; stopped: boolean; onStop(): void; onSee(c: Change): void; onConnect(w: Way): void; onAsk(): void; onCase(w: Way[]): void }) {
+/** Infrarium's own agent is the centre. A program connected by MCP is an extra, there only when connected. How either is connected is in Settings. */
+function Agents({ work, model, agents, list, running, stopped, onStop, onSee, onConnect, onAsk }: { work?: { by: string; title: string }; model: string; agents: Agent[]; list: Change[]; running: Change[]; stopped: boolean; onStop(): void; onSee(c: Change): void; onConnect(): void; onAsk(): void }) {
   const [level, setLevel] = useState<Record<string, string>>({ production: "auto", test: "auto" }), [env, setEnv] = useState("production"), rules: [string, boolean[]][] = [["Observer et simuler", [true, true, true]], ["Remplacer un serveur en panne", [false, true, true]], ["Ajouter un élément payant, dans le budget", [false, true, true]], ["Ouvrir un accès à Internet", [false, false, true]], ["Supprimer des données", [false, false, false]]], at = ["strict", "auto", "full"].indexOf(level[env]!);
   const part = (a: Agent) => {
-    const inside = a.id === "inside", c = running.find((x) => x.by === a.name || (x.by === "Toi" && inside)), doing = stopped ? "En pause" : work?.by === a.name ? work.title : c ? c.ops[c.at]!.title : inside ? "Surveille la boutique" : "Attend une demande", his = list.filter((x) => x.by === a.name || (inside && x.by === "Toi" && x.state !== "ready"));
-    return <section key={a.id} className="stack tight">{!inside && <h2 className="h-section">Aussi relié, par MCP</h2>}<div className="card rows">
-      <div className="who"><Avatar large name={a.name} busy={!stopped && (!!c || work?.by === a.name || inside)} /><span className="grow"><b>{a.name}</b><small>{inside ? `${called(ai)} · ${a.spent}` : `Tu lui parles dans ${ai.program ?? "ton programme"}, son travail apparaît ici`}</small></span>
+    const inside = a.id === "inside", c = running.find((x) => x.by === a.name || (x.by === "Toi" && inside)), doing = stopped ? "En pause" : work?.by === a.name ? work.title : c ? c.ops[c.at]!.title : inside ? "Surveille la boutique" : "Attend une demande", his = list.filter((x) => x.by === a.name || (inside && x.by === "Toi" && x.state !== "ready")).slice(0, 3);
+    return <div key={a.id} className="card rows">
+      <div className="who"><Avatar large name={a.name} busy={!stopped && (!!c || work?.by === a.name || inside)} /><span className="grow"><b>{a.name}</b><small>{inside ? model : "Relié par MCP"}</small></span>
         <Badge tone={doing === "En pause" || doing === "Attend une demande" ? undefined : "agent"}>{doing}</Badge>{inside && <Button variant="agent" icon={MessageCircle} onClick={onAsk}>Lui parler</Button>}</div>
-      {his.map((x) => <Work key={x.id} c={x} onSee={onSee} />)}{!his.length && <p className="muted" style={{ padding: 12 }}>Aucun travail pour l’instant.</p>}</div></section>;
+      {his.map((x) => <Work key={x.id} c={x} onSee={onSee} />)}</div>;
   };
   return <main className="page">
-    <div className="row wrap"><div className="grow"><h1 className="h-page">Agents</h1><p className="muted">Qui travaille sur ton infrastructure, et ce qui attend ta décision.</p></div>
+    <div className="row wrap"><h1 className="h-page grow">Agents</h1>
       {!!agents.length && <Button variant={stopped ? "agent" : "secondary"} icon={stopped ? Activity : Square} onClick={onStop}>{stopped ? "Reprendre" : "Tout arrêter"}</Button>}</div>
-    {stopped && <Banner tone="warn" icon={Square}><b>Agents arrêtés.</b> Ton infrastructure continue de fonctionner. Toi seul peux les faire reprendre.</Banner>}
-    {!agents.some((a) => a.id === "inside") && <div className="card"><Empty icon={Bot} title="L’agent d’Infrarium n’est pas activé" text="C’est lui qui crée, branche et surveille ton infrastructure, avec ton accord. Il lui faut une clé de ton IA." action={<Button variant="primary" onClick={() => onConnect("inside")}>Activer l’agent</Button>} /></div>}
+    {stopped && <Banner tone="warn" icon={Square}><b>Agents arrêtés.</b> Ton infrastructure continue de fonctionner.</Banner>}
+    {!agents.some((a) => a.id === "inside") && <div className="card"><Empty icon={Bot} title="L’agent n’est pas activé" text="Il lui faut une clé de ton IA." action={<Button variant="primary" onClick={onConnect}>Activer l’agent</Button>} /></div>}
     {agents.map(part)}
-    {!!agents.length && <>
-    <section className="stack"><h2 className="h-section">{agents.length > 1 ? "Ce qu’ils peuvent faire seuls" : "Ce qu’il peut faire seul"}</h2><div className="card stack loose">
+    {!!agents.length && <section className="stack"><h2 className="h-section">Ce qu’il peut faire seul</h2><div className="card stack">
       <div className="row wrap"><Segmented label="Environnement" value={env} onChange={setEnv} options={[{ value: "production", label: "Production" }, { value: "test", label: "Test" }]} /><span className="grow" /><Segmented label="Autonomie" value={level[env]!} onChange={(v) => setLevel({ ...level, [env]: v })} options={[{ value: "strict", label: "Strict" }, { value: "auto", label: "Automatique" }, { value: "full", label: "Accès complet" }]} /></div>
-      <Facts rows={rules.map(([t, may]) => [t, may[at] ? <Badge key={t} icon={Check}>Seul</Badge> : <Badge key={t} tone="warn" icon={MessageCircle}>Te demande</Badge>])} />
-      <Banner icon={ShieldAlert}><b>Interdit partout :</b> ouvrir des données à Internet.</Banner></div></section>
-    </>}
-    <div className="row wrap"><span className="muted small grow">Prototype : voir cette page avec</span><Segmented label="Cas" value={agents.map((a) => a.id).join() || "none"} onChange={(v) => onCase(v === "none" ? [] : v.split(",") as Way[])} options={[{ value: "inside", label: "L’agent d’Infrarium" }, { value: "inside,program", label: "Avec MCP en plus" }, { value: "program", label: "MCP seul" }, { value: "none", label: "Aucun" }]} /></div>
+      <More title="Voir le détail"><div className="stack" style={{ paddingTop: 8 }}><Facts rows={rules.map(([t, may]) => [t, may[at] ? <Badge key={t} icon={Check}>Seul</Badge> : <Badge key={t} tone="warn" icon={MessageCircle}>Te demande</Badge>])} />
+        <Banner icon={ShieldAlert}><b>Interdit partout :</b> ouvrir des données à Internet.</Banner></div></More></div></section>}
   </main>;
 }
 
-const STRENGTH = [{ value: "even", label: "Équilibré, conseillé" }, { value: "fast", label: "Rapide et économique" }, { value: "best", label: "Le plus capable" }];
-/** One AI for the whole app, then how to use it. The second question never offers another AI. */
-function Connect({ step, onClose, ai, connected, onAi, onReady }: { step?: Way | "ai"; onClose(): void; ai: Ai; connected: boolean; onAi(a: Ai): void; onReady(w: Way): void }) {
-  const [pick, setPick] = useState(ai.id), [strength, setStrength] = useState("even"), [waiting, setWaiting] = useState(false);
-  useEffect(() => { setPick(ai.id); setWaiting(false); }, [step, ai]);
+/** One AI, one key, one model: the same three gestures at first launch and in Settings. Nothing is chosen for the person. */
+function Activate({ ai, model, saved, linked, verb, onDone }: { ai?: Ai; model?: string; /** Its key is already there */ saved?: boolean; /** A program that would lose its access */ linked?: string; verb: string; onDone(a: Ai, model: string): void }) {
+  const [pick, setPick] = useState(ai?.id), [which, setWhich] = useState(model), next = AIS.find((a) => a.id === pick), same = saved && pick === ai?.id, other = pick === "other";
+  const chips = (label: string, options: { value: string; label: string }[], value: string | undefined, on: (v: string) => void) => <div className="stack" style={{ gap: 8 }}><h3 className="h-section">{label}</h3><div className="ais" role="radiogroup" aria-label={label}>{options.map((o) => <button key={o.value} type="button" role="radio" aria-checked={o.value === value} className="choice" onClick={() => on(o.value)}>{o.label}</button>)}</div></div>;
+  return <div className="stack" style={{ gap: 20 }}>
+    {chips("Ton IA", AIS.map((a) => ({ value: a.id, label: a.name })), pick, (v) => { setPick(v); setWhich(v === ai?.id ? model : undefined); })}
+    {next && <>
+      {other && <Field label="Adresse">{(p) => <Input {...p} placeholder="http://localhost:11434/v1" />}</Field>}
+      <Field label={other ? "Clé, s’il en faut une" : `Clé ${next.maker}`} hint={same ? undefined : "Prototype : ne colle pas de vraie clé."}>{(p) => <Input {...p} disabled placeholder={same ? "Déjà enregistrée sur cet ordinateur" : ""} />}</Field>
+      {chips("Modèle", next.models.map((m) => ({ value: m, label: m })), which, setWhich)}
+      {linked && pick !== ai?.id && <Banner tone="warn" icon={TriangleAlert}>{linked} perdra son accès : une seule IA pour toute l’application.</Banner>}
+    </>}
+    <Button variant="primary" size="lg" full disabled={!next || !which} onClick={() => next && which && onDone(next, which)}>{verb}</Button>
+  </div>;
+}
+
+function Link({ open, ai, onClose, onReady }: { open: boolean; ai: Ai; onClose(): void; onReady(): void }) {
+  const [waiting, setWaiting] = useState(false), copy = ai.line ?? ADDRESS;
+  useEffect(() => setWaiting(false), [open]);
   // In the app, this is the program's first call.
-  useEffect(() => { if (!waiting) return; const t = setTimeout(() => { setWaiting(false); onReady("program"); }, 2600); return () => clearTimeout(t); }, [waiting]); // eslint-disable-line
-  const next = AIS.find((a) => a.id === pick)!, other = ai.id === "other", its = other ? "de ton IA" : ai.name, copy = ai.line ?? ADDRESS;
-  if (step === "ai") return <Dialog open onClose={onClose} title="Quelle IA utilises-tu ?" text="Une seule pour toute l’application. Infrarium fonctionne de la même façon avec chacune."><div className="stack" style={{ gap: 18 }}>
-    <Choices label="Ton IA" value={pick} onChange={setPick} options={AIS.map((a) => ({ value: a.id, label: a.name, hint: a.maker }))} />
-    {pick !== ai.id && connected && <Banner tone="warn" icon={TriangleAlert}>Les agents {its} perdent leur accès. Ce qui est déjà fait garde le nom de son auteur.</Banner>}
-    <Button variant="primary" size="lg" full onClick={() => onAi(next)}>{pick === ai.id ? "Garder" : "Utiliser"} {next.id === "other" ? "une autre IA" : next.name}</Button>
-  </div></Dialog>;
-  return <Dialog open={!!step} onClose={onClose} title={step === "inside" ? "Activer l’agent d’Infrarium" : `Relier ${ai.program ?? "ton programme"}`} text={`${called(ai)}. Il propose, tu décides.`}><div className="stack" style={{ gap: 18 }}>
-    {step === "program" ? <div className="stack"><p>{ai.program ? <>Colle cette ligne dans ton terminal pour relier <b>{ai.program}</b>.</> : <>Ajoute cette adresse dans les réglages MCP de ton programme{other ? "" : `, réglé sur ${ai.name}`}.</>}</p>
-        <pre className="code box">{copy}</pre>
-        <Button variant="primary" full disabled={waiting} onClick={() => { navigator.clipboard?.writeText(copy).catch(() => {}); setWaiting(true); }}>{waiting ? "Copié, en attente de son premier appel" : "Copier"}</Button></div>
-      : <div className="stack"><p>Il crée, branche et surveille ton infrastructure avec toi.</p>
-        {other && <Field label="Adresse du service">{(p) => <Input {...p} placeholder="http://localhost:11434/v1" />}</Field>}
-        <Field label={other ? "Clé, si le service en demande une" : `Clé ${ai.name}`} hint="Désactivé dans ce prototype : n’y colle pas de vraie clé.">{(p) => <Input {...p} disabled />}</Field>
-        {!other && <Field label="Modèle" hint={`Uniquement des modèles ${ai.name}.`}>{(p) => <Select id={p.id} label="Modèle" value={strength} options={STRENGTH} onChange={setStrength} />}</Field>}
-        <Button variant="primary" full onClick={() => onReady("inside")}>Activer l’agent</Button></div>}
+  useEffect(() => { if (!waiting) return; const t = setTimeout(onReady, 2600); return () => clearTimeout(t); }, [waiting]); // eslint-disable-line
+  return <Dialog open={open} onClose={onClose} title={`Relier ${ai.program ?? "ton programme"}`} text={ai.program ? "Colle cette ligne dans ton terminal." : "Ajoute cette adresse dans ses réglages MCP."}><div className="stack">
+    <pre className="code box">{copy}</pre>
+    <Button variant="primary" full disabled={waiting} onClick={() => { navigator.clipboard?.writeText(copy).catch(() => {}); setWaiting(true); }}>{waiting ? "Copié, en attente de son premier appel" : "Copier"}</Button>
   </div></Dialog>;
 }
 
-/** First launch: one AI, one key, and the agent is there. Nothing about MCP: it can wait. */
-function Welcome({ ai, onAi, onDone, view }: { ai: Ai; onAi(a: Ai): void; onDone(on: boolean): void; view: ReactNode }) {
-  const [picked, setPicked] = useState(false), other = ai.id === "other";
+/** First launch: one AI, one key, one model, and the agent is there. Nothing about MCP: it can wait. */
+function Welcome({ onDone, view }: { onDone(a?: Ai, model?: string): void; view: ReactNode }) {
   return <div className="welcome"><main>
     <div className="brand"><Boxes aria-hidden />Infrarium</div>
-    <div><h1 className="h-page">Ton infrastructure, avec un agent qui y travaille</h1><p className="muted">Il crée, branche et surveille. Tu vois tout dans le monde, et tu décides.</p></div>
-    <div className="stack" style={{ gap: 8 }}><h2 className="h-section">Quelle IA utilises-tu ?</h2><div className="ais" role="radiogroup" aria-label="Ton IA">{AIS.map((a) => <button key={a.id} type="button" role="radio" aria-checked={picked && a.id === ai.id} className="choice" onClick={() => { onAi(a); setPicked(true); }}>{a.name}</button>)}</div></div>
-    {picked && <div className="stack">{other && <Field label="Adresse du service">{(p) => <Input {...p} placeholder="http://localhost:11434/v1" />}</Field>}<Field label={other ? "Clé, si le service en demande une" : `Clé ${ai.name}`} hint="Désactivé dans ce prototype : n’y colle pas de vraie clé.">{(p) => <Input {...p} disabled />}</Field></div>}
-    <Button variant="primary" size="lg" full disabled={!picked} onClick={() => onDone(true)}>Commencer avec l’agent</Button>
-    <Button variant="ghost" full onClick={() => onDone(false)}>Regarder d’abord, sans agent</Button>
+    <div><h1 className="h-page">Ton infrastructure, avec un agent qui y travaille</h1><p className="muted">Tu vois tout, et tu décides.</p></div>
+    <div className="stack" style={{ gap: 10 }}><Activate verb="Commencer" onDone={onDone} /><Button variant="ghost" full onClick={() => onDone()}>Regarder d’abord, sans agent</Button></div>
   </main><div className="glimpse" aria-hidden inert>{view}</div></div>;
 }
 
-function Settings({ mode, onMode, ai, ways, onAi, onConnect, onRemove }: { ai: Ai; ways: Way[]; onAi(): void; onConnect(w: Way): void; onRemove(w: Way): void; mode: string; onMode(m: "auto" | "light" | "dark"): void }) {
-  const [night, setNight] = useState(false), [ok, setOk] = useState(true);
-  const way = (w: Way, name: string, text: string, I: typeof Bot, verb: string) => <div className="who"><span className="mark agent"><I aria-hidden /></span><span className="grow"><b>{name}</b><small>{text}</small></span>
-    {ways.includes(w) ? <><Badge tone="ok" icon={Check}>{w === "inside" ? "Activé" : "Relié"}</Badge><Menu trigger={<Button size="sm" variant="ghost">Gérer</Button>} items={[{ label: w === "inside" ? "Changer la clé ou le modèle" : "Revoir la ligne de connexion", icon: Pencil, onSelect: () => onConnect(w) }, "line", { label: w === "inside" ? "Retirer la clé" : "Retirer son accès", icon: Trash2, danger: true, onSelect: () => onRemove(w) }]} /></> : <Button size="sm" variant={w === "inside" ? "primary" : "secondary"} onClick={() => onConnect(w)}>{verb}</Button>}</div>;
+function Settings({ mode, onMode, ai, model, ways, onConnect, onRemove }: { ai: Ai; model: string; ways: Way[]; onConnect(w: Way): void; onRemove(w: Way): void; mode: string; onMode(m: "auto" | "light" | "dark"): void }) {
+  const [night, setNight] = useState(false), [ok, setOk] = useState(true), on = ways.includes("inside"), linked = ways.includes("program");
   return <main className="page"><h1 className="h-page">Réglages</h1>
     <section className="stack"><h2 className="h-section">Intelligence artificielle</h2><div className="card rows">
-      <div className="who"><Avatar large name={ai.name} /><span className="grow"><b>{called(ai)}</b><small>La même dans toute l’application</small></span><Button size="sm" variant="ghost" onClick={onAi}>Changer</Button></div>
-      {way("inside", "Agent d’Infrarium", "Avec ta clé. Il fait tout le travail de l’application.", Bot, "Activer")}
-    </div></section>
-    <section className="stack"><div><h2 className="h-section">Relier aussi ton programme <span className="muted" style={{ fontWeight: 450 }}>(facultatif)</span></h2><p className="muted">Pour faire les mêmes demandes depuis {ai.program ?? "un programme compatible MCP"}. Mêmes règles, même accord.</p></div><div className="card rows">
-      {way("program", ai.program ?? "Ton programme", "Par MCP. Tu lui parles dans sa fenêtre.", Terminal, "Relier")}
+      <div className="who"><Avatar large name={on ? ai.name : "?"} /><span className="grow"><b>{on ? called(ai) : "Aucune IA"}</b><small>{on ? model : "L’agent n’est pas activé"}</small></span>
+        {on ? <><Button size="sm" onClick={() => onConnect("inside")}>Changer</Button><IconButton size="sm" icon={Trash2} label="Retirer la clé" onClick={() => onRemove("inside")} /></> : <Button size="sm" variant="primary" onClick={() => onConnect("inside")}>Activer</Button>}</div>
     </div></section>
     <section className="stack"><h2 className="h-section">Apparence</h2><div className="card row"><span className="grow">Thème</span><Segmented label="Thème" value={mode as "auto"} onChange={onMode} options={[{ value: "auto", label: "Comme le système" }, { value: "light", label: "Clair" }, { value: "dark", label: "Sombre" }] as { value: "auto" | "light" | "dark"; label: string }[]} /></div></section>
     <section className="stack"><h2 className="h-section">Sources</h2><div className="card rows">{[["boutique", "Code OpenTofu · Cloud A"], ["outil", "Code OpenTofu · Cloud B"], ["site-vitrine", "Serveur par SSH · Hébergeur VPS"]].map(([a, b]) => <div key={a} className="line" style={{ cursor: "default" }}><FileCode2 aria-hidden /><span className="grow"><b>{a}</b><small>{b}</small></span><Menu trigger={<Button size="sm" variant="ghost">Gérer</Button>} items={[{ label: "Relire maintenant", icon: RotateCw, onSelect: () => toasts.add({ title: "Relu à l’instant" }) }, "line", { label: "Retirer d’Infrarium", icon: Trash2, danger: true, onSelect: () => toasts.add({ title: "Rien n’est retiré dans ce prototype" }) }]} /></div>)}</div></section>
-    <section className="stack"><h2 className="h-section">Fonctionnement</h2><div className="card stack loose"><Switch label="Travailler quand mon ordinateur est éteint" hint="Infrarium s’installe sur un serveur qui t’appartient." checked={night} onChange={setNight} /><Checkbox label="Me prévenir quand une décision m’attend" checked={ok} onChange={setOk} /></div></section>
+    <section className="stack"><h2 className="h-section">Fonctionnement</h2><div className="card stack loose"><Checkbox label="Me prévenir quand une décision m’attend" checked={ok} onChange={setOk} />
+      <More title="Avancé"><div className="stack loose" style={{ paddingTop: 12 }}>
+        <Switch label="Travailler quand mon ordinateur est éteint" hint="Infrarium s’installe sur un serveur qui t’appartient." checked={night} onChange={setNight} />
+        <div className="row"><span className="grow"><b className="h-section">Utiliser aussi {ai.program ?? "un autre programme"}</b><small className="muted" style={{ display: "block" }}>Par MCP, avec les mêmes règles</small></span>{linked ? <Button size="sm" variant="ghost" onClick={() => onRemove("program")}>Retirer son accès</Button> : <Button size="sm" onClick={() => onConnect("program")}>Relier</Button>}</div>
+      </div></More></div></section>
   </main>;
 }
 export { Empty };

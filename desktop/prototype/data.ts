@@ -47,24 +47,21 @@ export const links: WLink[] = [
   { from: "w1", to: "db" }, { from: "w2", to: "db" }, { from: "tw", to: "td" }, { from: "net", to: "app" }, { from: "app", to: "st" },
 ];
 
-/** The AI is chosen once, for the whole app. In alphabetical order; each can also be used from a program, with the line its own documentation gives. */
+/** The AI is chosen once, for the whole app, and each is offered the same way, in alphabetical order. In the app, the models are the list the maker gives for the key; these are samples of it. */
 export const ADDRESS = "http://127.0.0.1:4747/mcp";
-export interface Ai { id: string; name: string; maker: string; program?: string; line?: string }
+export interface Ai { id: string; name: string; maker: string; models: string[]; program?: string; line?: string }
 export const AIS: Ai[] = [
-  { id: "claude", name: "Claude", maker: "Anthropic", program: "Claude Code", line: `claude mcp add --transport http --scope user infrarium ${ADDRESS}` },
-  { id: "deepseek", name: "DeepSeek", maker: "DeepSeek" },
-  { id: "gemini", name: "Gemini", maker: "Google", program: "Gemini CLI", line: `gemini mcp add --transport http --scope user infrarium ${ADDRESS}` },
-  { id: "gpt", name: "GPT", maker: "OpenAI", program: "Codex", line: `codex mcp add infrarium --url ${ADDRESS}` },
-  { id: "other", name: "Autre", maker: "Un autre service, ou un modèle installé chez toi" },
+  { id: "claude", name: "Claude", maker: "Anthropic", models: ["Claude Opus 5.6", "Claude Sonnet 5.6", "Claude Haiku 5.5"], program: "Claude Code", line: `claude mcp add --transport http --scope user infrarium ${ADDRESS}` },
+  { id: "codex", name: "Codex", maker: "OpenAI", models: ["GPT-6.3 Astra", "GPT-6.2 Sol", "GPT-6 Luna"], program: "Codex", line: `codex mcp add infrarium --url ${ADDRESS}` },
+  { id: "deepseek", name: "DeepSeek", maker: "DeepSeek", models: ["DeepSeek V4 Pro", "DeepSeek V4.1 Flash"] },
+  { id: "gemini", name: "Gemini", maker: "Google", models: ["Gemini 4 Argon", "Gemini 3.8 Flash", "Gemini 3.5 Flash-Lite"], program: "Gemini CLI", line: `gemini mcp add --transport http --scope user infrarium ${ADDRESS}` },
+  { id: "other", name: "Autre", maker: "ce service", models: ["grand-modele", "petit-modele"] },
 ];
 
 /** That one AI is Infrarium's own agent. The person's program is an extra, connected by MCP. */
 export type Way = "program" | "inside";
-export interface Agent { id: Way; name: string; how: string; may: string; spent?: string }
-export const agentsOf = (ai: Ai): Agent[] => [
-  { id: "inside", name: "Agent d’Infrarium", how: "Dans Infrarium, avec ta clé", may: "Observe et répare seul", spent: "3,10 € sur 20 € ce mois-ci" },
-  { id: "program", name: ai.program ?? "Ton programme", how: "Ton programme, par MCP", may: "Propose, et agit en test" },
-];
+export interface Agent { id: Way; name: string }
+export const agentsOf = (ai: Ai): Agent[] => [{ id: "inside", name: "Agent d’Infrarium" }, { id: "program", name: ai.program ?? "Ton programme" }];
 
 /** One step of a change: what is done, to what, where. */
 export interface Op { title: string; text: string; at: string }

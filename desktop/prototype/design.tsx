@@ -51,11 +51,12 @@ function Page() {
         <nav aria-label="Sommaire">{PARTS.map(([id, l]) => <a key={id} href={`#${id}`} aria-current={at === id ? "true" : undefined}>{l}</a>)}</nav>
         <div style={{ padding: "16px 9px" }}><Segmented label="Thème" value={theme} onChange={setTheme} options={[{ value: "light", label: "Clair" }, { value: "dark", label: "Sombre" }]} /></div></aside>
       <main>
-        <Part id="principes" title="Principes" text="Cinq règles qui tranchent quand on hésite.">
+        <Part id="principes" title="Principes" text="Six règles qui tranchent quand on hésite.">
           <ol className="rules">
             <li><b>Une chose à la fois.</b> Le monde nomme seulement le niveau où l’on est. Le détail arrive quand on touche un élément.</li>
             <li><b>Voir avant d’accepter.</b> Tout changement se montre dans le monde, puis en mots. Jamais en mots seulement.</li>
             <li><b>L’agent d’abord.</b> On crée et on change en le demandant, depuis le lieu ou l’élément regardé. Le formulaire vient en second.</li>
+            <li><b>Rien de plus sans rien de moins.</b> Ce qu’on ajoute à un écran remplace ou replie autre chose. Un panneau tient en 90 mots, un formulaire en 5 questions, sans défiler.</li>
             <li><b>Toujours savoir qui fait quoi.</b> Le nom de l’agent accompagne chaque action, là où elle a lieu.</li>
             <li><b>Le normal se tait.</b> Seul ce qui demande ton attention prend une couleur.</li>
           </ol>
