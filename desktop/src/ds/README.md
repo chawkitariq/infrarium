@@ -9,7 +9,6 @@ The only source of looks and behaviour for the interface and the 3D world. The a
 | `index.tsx` | The components, with keyboard and screen reader behaviour. |
 | `world/World.tsx` | The 3D and 2D world: places, things, links, camera, names. It holds no data of its own. |
 | `world/shapes.ts`, `material.ts`, `layout.ts` | The 3D objects, how they are painted, where they stand. |
-| `words.ts` | The few words the components say themselves, in English and French. |
 | `world/Model.tsx` | A small picture of a 3D object, for lists. |
 
 ```tsx
@@ -31,6 +30,21 @@ Put `Providers` once around the app. Theme: `data-theme="light" | "dark"` on `<h
 6. A color with a meaning always comes with a word, a sign or a pattern.
 7. No raw color, size or duration outside `tokens.css`. A missing look is added here first, with its state on the reference page.
 8. No brand of a provider or an agent.
+9. The agent comes first. "Ask the agent" is the main action, from the place or the element one is looking at. "Add" opens its list at once, never a menu before it.
+10. Infrarium's own agent is the centre. A program connected by MCP is an option under "Advanced" in Settings; it is seen elsewhere only when connected.
+11. The agent works out the links of what is added, and they appear live in the world. In the form this holds in one line; reasons and switches are folded under "Adjust". Pulling a row into the world is a shortcut, never a step.
+12. Work is shown where it happens, while it happens: a marker with the agent's name, then the hatched object. The person's view moves only when they asked for it themselves; otherwise a line in "En ce moment" leads there.
+13. Every AI is offered the same way, in alphabetical order, none chosen beforehand. The exact name of the model in use is always in view where one talks to the agent. No limit or counter of tokens.
+14. Show the result, not the workings. What needs explaining gets redesigned.
+15. Something added to a screen means something removed or folded. Measure before delivering, at 1360 × 820:
+
+| | At most |
+|---|---|
+| Side panel when it opens | 90 words, 12 controls, no scrolling |
+| Form | 5 visible questions, 60 words, no scrolling |
+| Page | 120 words, without the person's own content |
+| Main action | 1 per screen |
+| Help under a field | 1 sentence, only where one would go wrong without it |
 
 ## The world
 
@@ -42,6 +56,8 @@ Put `Providers` once around the app. Theme: `data-theme="light" | "dark"` on `<h
 | Wide red bands | `change: "remove"` | Will be removed |
 | Orange tint, ring and sign | `tone: "warn"` | Needs attention |
 | Faded, no name | outside `level` | Elsewhere |
+
+`eye.at(x, y)` gives the deepest place under a point of the window, to drop something there.
 
 The wheel zooms wherever the pointer is, also over what floats in the same holder as the world, unless that scrolls. The callbacks given to `MapControls` must never change: if they do between press and release, the controls stay deaf to the wheel.
 

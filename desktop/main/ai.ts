@@ -41,6 +41,12 @@ export class Agents {
     return refusal ? { refusal } : { models: JSON.parse(text) as string[] };
   }
 
+  /** With the key the agent already has. */
+  async modelsOf(id: string): Promise<{ models?: string[]; refusal?: Refusal }> {
+    const { text, refusal } = await this.once(["models", id, "--json"]);
+    return refusal ? { refusal } : { models: JSON.parse(text) as string[] };
+  }
+
   saveKey = async (id: string, key: string) => (await this.once(["save-key", id, "--json"], key)).refusal;
   forgetKey = async (id: string) => (await this.once(["forget-key", id, "--json"])).refusal;
 

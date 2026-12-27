@@ -1,47 +1,45 @@
 // The AI and how it is connected: the program of the person over MCP, or a key of theirs.
-import { Check, Info, MessageCircle, Terminal, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Check, Info, Terminal, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { aiName } from "./ais";
 import { call, type Schemas } from "./client";
 import { PlaceField, programName, useAll, useAttempt, type Agent, type Kind } from "./common";
-import { Avatar, Badge, Banner, Button, Choices, Dialog, Field, Input, More } from "./ds";
-import { OwnAI } from "./OwnAI";
+import { Avatar, Banner, Button, Choices, Dialog, Field, Input, More, toasts } from "./ds";
+import { Activate, familyName, ModelPick } from "./OwnAI";
 import { byStarting, overHTTP, TRIED, type HowTo as Text } from "./programs";
-import { ago, language, T, time } from "./text";
+import { ago, T, time } from "./text";
 
-export function AgentDialog({ id, onClose }: { id?: string; onClose(): void }) {
+export function AgentDialog({ id, onClose, onOther }: { id?: string; onClose(): void; /** Uses another AI, or one more. */ onOther(): void }) {
   const { agents } = useAll(), agent = agents.find((a) => a.id === id);
-  return <Dialog open={!!agent} onClose={onClose} title={agent?.name ?? ""} text={agent && `${agent.ai ? T.inInfrarium : T.itsProgram}. ${agent.seenAt ? T.lastSeen(time(agent.seenAt)) : agent.ai ? T.neverAskedAgent : T.neverSeen}`}>{agent && <One key={agent.id} agent={agent} onGone={onClose} />}</Dialog>;
+  return <Dialog open={!!agent} onClose={onClose} title={agent?.name ?? ""} text={agent && !agent.ai ? `${T.itsProgram}. ${agent.seenAt ? T.lastSeen(time(agent.seenAt)) : T.neverSeen}` : undefined}>{agent && <One key={agent.id} agent={agent} onGone={onClose} onOther={onOther} />}</Dialog>;
 }
 
-function One({ agent, onGone }: { agent: Agent; onGone(): void }) {
-  const { atlas } = useAll(), [asking, setAsking] = useState(false), { busy, attempt, said } = useAttempt(), path = `/agents/${agent.id}`;
+function One({ agent, onGone, onOther }: { agent: Agent; onGone(): void; onOther(): void }) {
+  const { atlas } = useAll(), [asking, setAsking] = useState(false), { busy, attempt, said } = useAttempt(), path = `/agents/${agent.id}`, ai = agent.ai;
   if (asking) return <div className="stack loose"><p>{T.disconnectText(agent.name)}</p><div className="row"><Button variant="danger" busy={busy} onClick={() => attempt(() => call("DELETE", path).then(onGone))}>{T.disconnect}</Button><Button variant="ghost" onClick={() => setAsking(false)}>{T.cancel}</Button></div>{said}</div>;
+  const places = <PlaceField label={T.maySee} empty={T.everything} value={agent.places.join(" ")} current={agent.places.map((p) => (atlas.has(p) ? atlas.name(p) : T.gone)).join(", ")} onChange={(p) => attempt(() => call("PATCH", path, { places: p ? [p] : [] } satisfies Schemas["AgentChange"]))} />;
+  const back = <div><Button variant="ghost" size="sm" onClick={() => setAsking(true)}>{T.takeBack}</Button></div>;
   return (
     <div className="stack loose">
-      <PlaceField label={T.maySee} empty={T.everything} value={agent.places.join(" ")} current={agent.places.map((p) => (atlas.has(p) ? atlas.name(p) : T.gone)).join(", ")} onChange={(p) => attempt(() => call("PATCH", path, { places: p ? [p] : [] } satisfies Schemas["AgentChange"]))} />
-      {agent.ai ? <Brain agent={agent} ai={agent.ai} attempt={attempt} busy={busy} /> : <More title={T.howToConnect}><HowTo agent={agent} /></More>}
-      {said}
-      <div><Button variant="ghost" size="sm" onClick={() => setAsking(true)}>{T.takeBack}</Button></div>
+      {ai ? <>
+        <Field label={T.model}>{(p) => <ModelPick agent={agent} id={p.id} />}</Field>
+        <div><Button onClick={onOther}>{T.otherAIs}</Button></div>
+        <More title={T.advanced}><div className="stack loose" style={{ padding: "8px 0" }}>{places}<Limit agent={agent} ai={ai} attempt={attempt} busy={busy} /><p className="muted small">{T.keyKept(ai.key)}</p></div></More>
+      </> : <>{places}<More title={T.howToConnect}><HowTo agent={agent} /></More></>}
+      {said}{back}
     </div>
   );
 }
 
-/** The AI of a built-in agent. Its address is fixed, because its key was given for that address. */
-function Brain({ agent, ai, attempt, busy }: { agent: Agent; ai: NonNullable<Agent["ai"]>; busy: boolean; attempt(f: () => Promise<unknown>): Promise<unknown> }) {
-  const { ai: all } = useAll(), [model, setModel] = useState(ai.model), [tokens, setTokens] = useState(ai.monthlyTokens ? String(ai.monthlyTokens) : "");
-  const change: Schemas["AgentChange"] = { model: model.trim(), monthlyTokens: Number(tokens) };
+/** There is none until the person asks for one. */
+function Limit({ agent, ai, attempt, busy }: { agent: Agent; ai: NonNullable<Agent["ai"]>; busy: boolean; attempt(f: () => Promise<unknown>): Promise<unknown> }) {
+  const [tokens, setTokens] = useState(ai.monthlyTokens ? String(ai.monthlyTokens) : ""), wanted = Number(tokens);
   return (
-    <form className="stack loose" onSubmit={(e) => { e.preventDefault(); void attempt(() => call("PATCH", `/agents/${agent.id}`, change)); }}>
-      <p>{T.usesAI(aiName(ai.address, all.families))} {T.usedOf(agent.usage?.tokens ?? 0, ai.monthlyTokens)} <span className="muted">{T.keyKept(ai.key)}</span></p>
-      <Field label={T.model}>{(p) => <Input {...p} value={model} onChange={(e) => setModel(e.target.value)} />}</Field>
-      <More title={T.monthly}><div style={{ padding: "8px 0" }}><Field label={T.monthly} hint={T.monthlyText}>{(p) => <Input {...p} type="number" min={1} value={tokens} placeholder={T.noLimit} onChange={(e) => setTokens(e.target.value)} />}</Field></div></More>
-      {(change.model !== ai.model || change.monthlyTokens !== (ai.monthlyTokens ?? 0)) && <Button type="submit" variant="primary" busy={busy} disabled={!change.model}>{T.save}</Button>}
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); void attempt(() => call("PATCH", `/agents/${agent.id}`, { monthlyTokens: wanted } satisfies Schemas["AgentChange"])); }}>
+      <Field label={T.monthly} hint={T.usedOf(agent.usage?.tokens ?? 0, ai.monthlyTokens)}>{(p) => <Input {...p} type="number" min={1} value={tokens} placeholder={T.noLimit} onChange={(e) => setTokens(e.target.value)} />}</Field>
+      {wanted !== (ai.monthlyTokens ?? 0) && <div><Button type="submit" busy={busy}>{T.save}</Button></div>}
     </form>
   );
 }
-
-const familyName = (f: Schemas["AIFamily"]) => (f.id === "other" ? T.otherAI : language() === "fr" ? f.name.replace(" and ", " et ") : f.name);
 
 function Snippet({ how, name }: { how: Text; name?: string }) {
   const [copied, setCopied] = useState(false);
@@ -78,67 +76,63 @@ function ChooseAI({ onDone }: { onDone(): void }) {
       for (const a of others) await call("DELETE", `/agents/${a.id}`);
       await call("PUT", "/ai", { family: id! } satisfies Schemas["NewAIChoice"]);
     }).then((ok) => ok && onDone()); }}>
-      <Choices label={T.whichAI} value={id} onChange={setId} options={ai.families.map((f) => ({ value: f.id, label: familyName(f), hint: f.programs.map((p) => p.name).join(", ") || undefined }))} />
+      <Choices label={T.whichAI} value={id} onChange={setId} options={ai.families.map((f) => ({ value: f.id, label: familyName(f) }))} />
       {others.length > 0 && <Banner tone="warn" icon={TriangleAlert}>{T.losesAccess(others.map((a) => a.name).join(", "))}</Banner>}
       <Button type="submit" variant="primary" size="lg" full busy={busy} disabled={!id}>{others.length ? T.changeAndTake(others.length) : T.useThisAI}</Button>{said}
     </form>
   );
 }
 
-/** The AI first, once for everything. Then its own program, or a key of the person. */
-export function Connect({ only: way }: { /** Where one talks to it. */ only: Kind }) {
-  const { agents, ai, reload } = useAll(), { busy, attempt, said } = useAttempt();
+/** Links a program of the person, over MCP. It uses the AI chosen for all of Infrarium. */
+function Link() {
+  const { agents, ai } = useAll(), { busy, attempt, said } = useAttempt();
   const [program, setProgram] = useState<string>(), [name, setName] = useState(""), [place, setPlace] = useState(""), [made, setMade] = useState<{ id: string; key?: string }>();
   const agent = agents.find((a) => a.id === made?.id), family = ai.families.find((f) => f.id === ai.family), label = family?.programs.find((p) => p.id === program)?.name ?? name.trim();
   const again = () => { setMade(undefined); setProgram(undefined); setName(""); setPlace(""); };
   if (agent) return (
     <div className="stack loose" role="status">
-      {agent.ai ? <Banner tone="ok" icon={Check}>{T.aiReady(agent.name)}</Banner> : <>
-        <HowTo agent={agent} made={made?.key} />
-        {agent.seenAt ? <Banner tone="ok" icon={Check}>{T.itWorks(agent.name)}</Banner> : <div className="stack tight"><p>{T.thenAsk}</p><p className="quote">{T.firstQuestion}</p><p className="muted small">{T.notYet}</p></div>}</>}
+      <HowTo agent={agent} made={made?.key} />
+      {agent.seenAt ? <Banner tone="ok" icon={Check}>{T.itWorks(agent.name)}</Banner> : <div className="stack tight"><p>{T.thenAsk}</p><p className="quote">{T.firstQuestion}</p><p className="muted small">{T.notYet}</p></div>}
       <div><Button variant="ghost" onClick={again}>{T.another}</Button></div>
     </div>
   );
   if (!family) return <ChooseAI onDone={again} />;
   const programs = [...family.programs, { id: "other", name: family.id === "other" ? T.anyProgram : T.otherProgram }], only = programs.length === 1 ? "other" : undefined, which = program ?? only;
   return (
-    <div className="stack loose">
-      {way === "ai" ? <OwnAI key={family.id} family={family} onMade={async (id) => { await reload(); setMade({ id }); }} /> : (
-        <form className="stack loose" onSubmit={(e) => { e.preventDefault(); void attempt(async () => setMade(await call<Agent>("POST", "/agents", { name: label, program: which === "other" ? "" : which, places: place ? [place] : [] } satisfies Schemas["NewAgent"]))); }}>
-          {!only && <Choices label={T.which} value={program} onChange={setProgram} options={programs.map((p) => ({ value: p.id, label: p.name, hint: p.id === "other" ? T.otherText : undefined }))} />}
-          {which === "other" && <><Banner icon={Info}>{T.setItsAI(familyName(family))}</Banner><Field label={T.itsName}>{(p) => <Input {...p} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />}</Field></>}
-          {which && <PlaceField label={T.maySee} empty={T.everything} value={place} onChange={setPlace} />}
-          {which && <Button type="submit" variant="primary" size="lg" full busy={busy} disabled={!label}>{T.giveAccess}</Button>}
-          <p className="muted small">{T.connectNote}</p>{said}
-        </form>)}
-    </div>
+    <form className="stack loose" onSubmit={(e) => { e.preventDefault(); void attempt(async () => setMade(await call<Agent>("POST", "/agents", { name: label, program: which === "other" ? "" : which, places: place ? [place] : [] } satisfies Schemas["NewAgent"]))); }}>
+      {!only && <Choices label={T.which} value={program} onChange={setProgram} options={programs.map((p) => ({ value: p.id, label: p.name, hint: p.id === "other" ? T.otherText : undefined }))} />}
+      {which === "other" && <><Banner icon={Info}>{T.setItsAI(familyName(family))}</Banner><Field label={T.itsName}>{(p) => <Input {...p} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />}</Field></>}
+      {which && <PlaceField label={T.maySee} empty={T.everything} value={place} onChange={setPlace} />}
+      {which && <Button type="submit" variant="primary" size="lg" full busy={busy} disabled={!label}>{T.giveAccess}</Button>}
+      <p className="muted small">{T.connectNote}</p>{said}
+    </form>
   );
 }
 
 export function ConnectDialog({ kind, onClose }: { kind?: Kind; onClose(): void }) {
-  const { ai } = useAll(), family = ai.families.find((f) => f.id === ai.family);
-  return <Dialog open={!!kind} onClose={onClose} title={kind === "ai" ? T.addInside : T.link(programName(ai))} text={[family && `${familyName(family)}.`, kind === "ai" ? T.insideText : T.connectText].filter(Boolean).join(" ")}>{kind && <Connect key={kind} only={kind} />}</Dialog>;
+  const { ai } = useAll();
+  return <Dialog open={!!kind} onClose={onClose} title={kind === "ai" ? T.connect : T.link(programName(ai))} text={kind === "ai" ? undefined : T.connectText}>
+    {kind === "ai" ? <Activate onMade={(a) => { toasts.add({ title: T.aiReady(a.name) }); onClose(); }} /> : kind && <Link />}</Dialog>;
 }
 
-/** Everything about the AI and its connections, in the settings and nowhere else. */
+/** The AI of Infrarium: its name, its model, and one way to change them. */
 export function AISettings({ onConnect, onAgent }: { onConnect(k: Kind): void; onAgent(id: string): void }) {
-  const { atlas, agents, ai, status } = useAll(), [changing, setChanging] = useState(false), family = ai.families.find((f) => f.id === ai.family);
-  const sees = (a: Agent) => (a.places.length ? T.sees(a.places.map((p) => (atlas.has(p) ? atlas.name(p) : T.gone)).join(", ")) : T.seesAll);
-  const way = (kind: Kind, icon: LucideIcon, name: string, text: string, add: string) => {
-    const I = icon, list = agents.filter((a) => !!a.ai === (kind === "ai"));
-    return <>
-      <div className="line still"><span className="mark agent"><I aria-hidden /></span><span className="grow"><b>{name}</b><small>{text}</small></span><Button size="sm" variant={list.length ? "ghost" : "secondary"} onClick={() => onConnect(kind)}>{list.length ? T.another : add}</Button></div>
-      {list.map((a) => <div key={a.id} className="line still nested"><Avatar name={a.name} /><span className="grow"><b>{a.name}</b><small>{[a.ai?.model, a.seenAt && T.lastSeen(ago(a.seenAt)).replace(/\.$/, ""), sees(a).replace(/\.$/, "")].filter(Boolean).join(" · ")}</small></span>
-        {a.seenAt ? <Badge tone="ok" icon={Check}>{a.ai ? T.ready : T.isConnected}</Badge> : <Badge>{a.ai ? T.notTried : T.notYet}</Badge>}<Button size="sm" variant="ghost" aria-label={`${T.manage} ${a.name}`} onClick={() => onAgent(a.id)}>{T.manage}</Button></div>)}
-    </>;
-  };
+  const { agents } = useAll(), inside = agents.filter((a) => a.ai);
   return (
     <section className="stack" aria-label={T.aiSection}><h2 className="h-section">{T.aiSection}</h2><div className="card rows">
-      <div className="line still"><Avatar large name={family ? familyName(family) : "?"} /><span className="grow"><b>{family ? familyName(family) : T.whichAgent}</b><small>{T.sameAI}</small></span><Button size="sm" variant={family ? "ghost" : "secondary"} onClick={() => setChanging(true)}>{family ? T.changeAI : T.choosePlease}</Button></div>
-      {way("ai", MessageCircle, T.inInfrarium, T.insideWay, T.addKey)}
-    </div>
-      <h2 className="h-section">{T.optional}</h2><div className="card rows">{way("program", Terminal, T.inProgram(programName(ai)), T.programWay, T.linkIt)}</div>
-      <p className="muted small">{T.onlyRead}{status && !status.protected && ` ${T.simpleText}`}</p>
-      <Dialog open={changing} onClose={() => setChanging(false)} title={T.whichAgent} text={T.oneAI}>{changing && <ChooseAI onDone={() => setChanging(false)} />}</Dialog></section>
+      {inside.map((a) => <div key={a.id} className="line still"><Avatar large name={a.name} /><span className="grow"><b>{a.name}</b><small>{a.ai!.model}</small></span><Button size="sm" aria-label={`${T.changeAI} ${a.name}`} onClick={() => onAgent(a.id)}>{T.changeAI}</Button></div>)}
+      {!inside.length && <div className="line still"><span className="grow"><b>{T.noHelper}</b></span><Button size="sm" variant="primary" onClick={() => onConnect("ai")}>{T.connect}</Button></div>}
+    </div></section>
+  );
+}
+
+/** The programs of the person, linked over MCP. It is an option, so it is folded with the rest. */
+export function Programs({ onConnect, onAgent }: { onConnect(k: Kind): void; onAgent(id: string): void }) {
+  const { agents, ai, status } = useAll(), list = agents.filter((a) => !a.ai);
+  return (
+    <section className="stack" aria-label={T.optional}><h2 className="h-section">{T.optional}</h2><div className="card rows">
+      <div className="line still"><span className="mark agent"><Terminal aria-hidden /></span><span className="grow"><b>{T.inProgram(programName(ai))}</b><small>{T.programWay}</small></span><Button size="sm" onClick={() => onConnect("program")}>{list.length ? T.another : T.linkIt}</Button></div>
+      {list.map((a) => <div key={a.id} className="line still nested"><Avatar name={a.name} /><span className="grow"><b>{a.name}</b><small>{a.seenAt ? T.lastSeen(ago(a.seenAt)).replace(/\.$/, "") : T.notYet}</small></span><Button size="sm" variant="ghost" aria-label={`${T.manage} ${a.name}`} onClick={() => onAgent(a.id)}>{T.manage}</Button></div>)}
+    </div>{status && !status.protected && <p className="muted small">{T.simpleText}</p>}</section>
   );
 }

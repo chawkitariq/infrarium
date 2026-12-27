@@ -84,9 +84,9 @@ export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>
 export const Search = ({ label, ...p }: InputHTMLAttributes<HTMLInputElement> & { label: string; ref?: Ref<HTMLInputElement> }) => <div className="search"><SearchIcon aria-hidden /><Input aria-label={label} placeholder={label} {...p} /></div>;
 
 export interface Option<T extends string> { value: T; label: string; icon?: LucideIcon; depth?: number }
-export function Select<T extends string>({ id, label, value, options, onChange, quiet }: { id?: string; label: string; value: T; options: Option<T>[]; onChange(v: T): void; quiet?: boolean }) {
+export function Select<T extends string>({ id, label, value, options, onChange, quiet, disabled, note, onOpen }: { id?: string; label: string; value: T; options: Option<T>[]; onChange(v: T): void; quiet?: boolean; disabled?: boolean; /** Shown under the options, such as while more of them are read. */ note?: string; onOpen?(): void }) {
   return (
-    <BSelect.Root value={value} onValueChange={(v) => v !== null && onChange(v as T)} items={options}>
+    <BSelect.Root value={value} onValueChange={(v) => v !== null && onChange(v as T)} items={options} disabled={disabled} onOpenChange={(o) => o && onOpen?.()}>
       <BSelect.Trigger id={id} className={cx("select", quiet && "quiet")} aria-label={label}><BSelect.Value className="ellipsis" /><ChevronDown aria-hidden /></BSelect.Trigger>
       <BSelect.Portal><BSelect.Positioner className="positioner" sideOffset={6} alignItemWithTrigger={false}>
         <BSelect.Popup className="popup">
@@ -95,6 +95,7 @@ export function Select<T extends string>({ id, label, value, options, onChange, 
               {o.icon && <o.icon aria-hidden />}<BSelect.ItemText>{o.label}</BSelect.ItemText><BSelect.ItemIndicator className="tick"><Check aria-hidden /></BSelect.ItemIndicator>
             </BSelect.Item>
           ))}
+          {note && <p className="group" role="status">{note}</p>}
         </BSelect.Popup>
       </BSelect.Positioner></BSelect.Portal>
     </BSelect.Root>
@@ -127,11 +128,11 @@ export function Segmented<T extends string>({ label, value, options, onChange, f
     </ToggleGroup>
   );
 }
-export function Choices<T extends string>({ label, value, options, onChange }: { label: string; value?: T; options: (Option<T> & { hint?: string; end?: ReactNode })[]; onChange(v: T): void }) {
+export function Choices<T extends string>({ label, value, options, onChange, row }: { /** Side by side under their label, for a few short names. */ row?: boolean; label: string; value?: T; options: (Option<T> & { hint?: string; end?: ReactNode })[]; onChange(v: T): void }) {
   const at = Math.max(0, options.findIndex((o) => o.value === value));
   const box = useRef<HTMLDivElement>(null);
-  return (
-    <div ref={box} role="radiogroup" aria-label={label} className="stack" style={{ gap: 8 }} onKeyDown={(e) => {
+  const list = (
+    <div ref={box} role="radiogroup" aria-label={label} className={row ? "row wrap choices" : "stack"} style={{ gap: 8 }} onKeyDown={(e) => {
       const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
       if (!by) return;
       e.preventDefault();
@@ -146,6 +147,7 @@ export function Choices<T extends string>({ label, value, options, onChange }: {
       ))}
     </div>
   );
+  return row ? <div className="field"><span className="label" aria-hidden>{label}</span>{list}</div> : list;
 }
 
 /* ---- Facts ---- */
@@ -191,7 +193,7 @@ export function Dialog({ open, onClose, title, text, children, className }: { op
   return (
     <BDialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <BDialog.Portal><BDialog.Backdrop className="backdrop" /><BDialog.Popup className={cx("dialog", className)}>
-        <BDialog.Title className={className === "palette" ? "sr" : "h-panel"}>{title}</BDialog.Title>
+        <BDialog.Title className={className === "palette" ? "sr" : "h-panel"} style={text || className ? undefined : { marginBottom: 18 }}>{title}</BDialog.Title>
         {text && <BDialog.Description className="muted" style={{ margin: "6px 0 18px" }}>{text}</BDialog.Description>}
         {children}
         {className !== "palette" && <Button variant="ghost" size="sm" icon={X} aria-label={W.close} onClick={onClose} />}

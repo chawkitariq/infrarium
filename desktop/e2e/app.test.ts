@@ -52,11 +52,13 @@ const choose = async (within: Locator, label: string, option: string | RegExp) =
   await within.getByRole("combobox", { name: label }).click();
   await page.getByRole("option", { name: option }).click();
 };
-/** Another way than the agent, from the menu beside it. */
-const adding = async (what: string | RegExp) => {
+/** The list of what can be added, then one line of it. */
+const adding = async (what?: string | RegExp) => {
   await page.getByRole("banner").getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("menuitem", { name: what }).click();
+  if (what) await panel().getByRole("button", { name: what }).click();
 };
+/** The rare settings are folded. */
+const advanced = () => page.getByRole("main").getByText("Advanced", { exact: true }).click();
 /** Every movement of the camera is over. */
 const still = () => page.waitForTimeout(1100);
 
@@ -182,7 +184,7 @@ test("the page has no Node, no token and no way out", async () => {
     });
     return { node: typeof (globalThis as { require?: unknown }).require + typeof (globalThis as { process?: unknown }).process, bridge: Object.keys(window.infrarium), outside, inline, opened: window.open("https://example.com") };
   });
-  expect(seen).toEqual({ node: "undefinedundefined", bridge: ["look", "pickFolder", "trust", "ask", "aiModels", "aiKey", "aiAsk", "aiStop", "aiReset", "onAgent", "onEvent"], outside: "blocked", inline: false, opened: null });
+  expect(seen).toEqual({ node: "undefinedundefined", bridge: ["look", "pickFolder", "trust", "ask", "aiModels", "aiModelsOf", "aiKey", "aiAsk", "aiStop", "aiReset", "onAgent", "onEvent"], outside: "blocked", inline: false, opened: null });
   const ways = await page.evaluate(async () => {
     const [{ id }] = await (await fetch("/api/v1/projects")).json();
     const paths = [`/projects/${id}/trust`, `/projects/${id}/%74rust`, `/projects//${id}/trust`, `/projects/${id}/trust/`, `/projects/${id}/x/../trust`];
@@ -204,7 +206,7 @@ test("trust needs the person, and comparing changes nothing", async () => {
   writeFileSync(join(project, "main.tf"), readFileSync(join(project, "main.tf"), "utf8").replace("one server", "two servers") + '\nresource "terraform_data" "new" {}\n');
   const before = contents(project);
 
-  await adding("OpenTofu or Terraform code");
+  await adding(/^OpenTofu or Terraform code/);
   await answer(project, 0);
   await button("Choose a folder").click();
   await button("Add, read only").click();
@@ -285,8 +287,8 @@ test("many places make one world, one level at a time", async () => {
 });
 
 test("a person adds, files and links things by hand, and a server is only asked after the system's question", async () => {
-  await adding("Draw it with a form");
-  await button(/^Draw a place/).click();
+  await adding();
+  await button(/^Something else/).click();
   await button(/^Site /).click();
   await page.getByRole("textbox", { name: "Name" }).fill("Lyon office");
   await button("Add to the map").click();
@@ -323,8 +325,9 @@ test("a person adds, files and links things by hand, and a server is only asked 
   await expect(block("lyon-server")).toHaveCount(0);
 
   // A thing is seen in its place while it is being named.
-  await adding("Draw it with a form");
+  await adding();
   await button(/^Storage /).click();
+  await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Storage"); // a name to start from
   await page.getByRole("textbox", { name: "Name" }).fill("Backup box");
   await expect(block("Backup box")).toHaveClass(/new/);
   await still();
@@ -344,6 +347,8 @@ test("an agent connects for real, asks, points at things, and loses its access",
   await expect(page.getByRole("main").getByRole("button", { name: "Activate the agent" })).toBeVisible();
   await page.screenshot({ path: join(shots, "agents-none.png") });
   await button("Settings", true).click();
+  await expect(button("Link", true)).toBeHidden(); // it is an option
+  await advanced();
   await button("Link", true).click();
   const families = page.getByRole("radio");
   await expect(families).toHaveCount(5);
@@ -440,7 +445,8 @@ test("an agent connects for real, asks, points at things, and loses its access",
   await expect(page.getByRole("main")).not.toContainText(/mcp add|Bearer|127\.0\.0\.1/);
   await page.screenshot({ path: join(shots, "agents-program.png") });
   await button("Settings", true).click();
-  await expect(page.getByRole("region", { name: "Artificial intelligence" })).toContainText("Also link your program (optional)");
+  await advanced();
+  await expect(page.getByRole("region", { name: "Your program, over MCP (optional)" })).toContainText("Codex");
   await page.screenshot({ path: join(shots, "settings-ai.png") });
   await button("Manage Codex").click();
   await button("Take its access back").click();
@@ -455,42 +461,40 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   const found = execFileSync(bin, ["--data-dir", join(data, "engine"), "call", "world_search", '{"text":"database"}'], { encoding: "utf8" });
   const database = /id (prj_[^,)]+)/.exec(found)![1]!;
   const ai = await standIn(KEY, () => `Your data is in the **database** [[${database}]]. This one is made up [[thg_0]].`);
-  await button("Add a key").click();
-  // The AI chosen for the program is the one of the agent inside too.
-  await expect(dialog()).toContainText("Codex and GPT (OpenAI)");
-  await expect(page.getByRole("radio")).toHaveCount(0);
-  await expect(page.getByRole("textbox", { name: "Model" })).toHaveValue(""); // no model is chosen for the person
+  await page.getByRole("main").getByRole("button", { name: "Activate the agent" }).click();
+  // The AI chosen for the program is the one of the agent inside too. The others are offered the same way.
+  const names = ["Claude", "Codex", "DeepSeek", "Gemini", "Other"];
+  expect(await page.getByRole("radio").allTextContents()).toEqual(names);
+  await expect(page.getByRole("radio", { name: names[1]! })).toBeChecked();
+  await expect(page.getByLabel("OpenAI key")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Model" })).toBeDisabled(); // nothing is known before the provider says it
   await page.screenshot({ path: join(shots, "own-ai.png") });
-  await page.keyboard.press("Escape");
-  await button("Change", true).click();
-  await page.getByRole("radio", { name: "Other, or on this computer" }).click();
-  await button("Use this AI").click();
-  await expect(dialog()).toHaveCount(0);
-  await button("Add a key").click();
+  await page.getByRole("radio", { name: "DeepSeek" }).click();
+  await expect(page.getByLabel("DeepSeek key")).toBeVisible();
+  await page.getByRole("radio", { name: "Other" }).click();
   await page.getByRole("textbox", { name: "Address" }).fill(ai.address);
-  await choose(dialog(), "Format", "Chat Completions");
-  await page.getByLabel("Key", { exact: true }).fill(KEY);
   // The system asks before anything leaves, and no means no.
   await answer(folder, 0);
-  await button("Show the models").click();
-  await expect(button("Show the models")).toBeEnabled();
+  await page.getByLabel("Key", { exact: true }).fill(KEY);
+  await expect(button("Show the models")).toBeVisible();
   expect(ai.seen).toEqual([]);
   await answer(folder, 1);
   await button("Show the models").click();
   await choose(dialog(), "Model", "small-1");
-  await choose(dialog(), "Where the key is", "In an environment variable");
-  await page.getByLabel("Name of the variable").fill("TEST_AI_KEY");
-  await page.getByRole("textbox", { name: "Model" }).fill("small-1");
-  await page.getByText("Its name, and what it may see").click();
-  await page.getByLabel("Its name", { exact: true }).fill("Helper");
-  await button("Add this agent").click();
+  await expect(button("Activate the agent").last()).toBeEnabled();
+  // This computer has no key store in a test, so the key is in a variable. The list is read again with it.
+  await dialog().getByText("Advanced").click();
+  await dialog().getByLabel("Key in an environment variable").fill("TEST_AI_KEY");
+  await dialog().getByLabel("Its name", { exact: true }).fill("Helper");
+  await choose(dialog(), "Model", "small-1");
+  await dialog().getByRole("button", { name: "Activate the agent" }).click();
   await expect(page.getByText("Helper is ready.")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("region", { name: "Artificial intelligence" })).toContainText("Helpersmall-1");
+  await page.screenshot({ path: join(shots, "settings-agent.png") });
   // There is no limit until the person asks for one.
-  await expect(page.getByText(/^small-1 · /)).toBeVisible();
-  await button("Manage Helper").click();
+  await button("Change Helper").click();
+  await dialog().getByText("Advanced").click();
   await expect(dialog()).toContainText("0 tokens used this month.");
-  await dialog().getByText("Monthly limit (optional)").first().click();
   await expect(dialog().getByRole("spinbutton")).toHaveValue("");
   await dialog().getByRole("spinbutton").fill("4000");
   await button("Save").click();
@@ -507,7 +511,8 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   };
   await ask("Where is my data?");
   await expect(talk.getByRole("log")).toContainText("Your data is in the database1. This one is made up (not in your world).");
-  await expect(talk).toContainText("Model small-1-exact"); // the one that really answered
+  await expect(talk.getByRole("combobox", { name: "Model" })).toHaveText("small-1");
+  await expect(talk).toContainText("Answered by small-1-exact"); // what the provider says it used
   await expect(talk).toContainText("2,400 of 4,000 tokens used this month.");
   await expect(page.locator(".pin.num")).toHaveText("1"); // on the place that holds it, from up here
   await still();
@@ -522,7 +527,9 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   await expect(talk).toContainText("About Database");
   await ask("And the backups?");
   await expect(talk).toContainText("4,800 of 4,000");
-  await talk.getByRole("button", { name: "New conversation" }).click();
+  // Another model is one click away, and starts a new conversation.
+  await choose(talk, "Model", "big-1");
+  await expect(talk.getByRole("combobox", { name: "Model" })).toHaveText("big-1");
   await expect(talk.getByRole("log")).toHaveCount(0);
   await ask("More?");
   await expect(talk).toContainText("This agent used all it may use this month.");
@@ -533,14 +540,14 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   expect(JSON.stringify(contents(join(data, "engine"))) + (await page.content()) + ai.seen.join()).not.toContain(KEY);
 
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Agents" }).click();
-  await expect(page.getByRole("region", { name: "In Infrarium" })).toContainText("Model small-1-exact");
+  await expect(page.getByRole("region", { name: "In Infrarium" })).toContainText("Model big-1");
   await expect(button("Talk to it")).toBeVisible();
   await page.screenshot({ path: join(shots, "agents-inside.png") });
   await button("Settings", true).click();
-  await button("Manage Helper").click();
+  await button("Change Helper").click();
   await button("Take its access back").click();
   await button("Take it back").click();
-  await expect(button("Manage Helper")).toHaveCount(0);
+  await expect(button("Change Helper")).toHaveCount(0);
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "World" }).click();
   await crumbs().getByRole("button", { name: "Everything" }).click();
 });
@@ -553,7 +560,7 @@ test("a folder of many projects is explained, and several are added at once", as
   }
   const before = contents(many);
   await answer(many, 0);
-  await adding("OpenTofu or Terraform code");
+  await adding(/^OpenTofu or Terraform code/);
   await button("Choose a folder").click();
   await expect(page.getByText("This folder holds 4 separate projects or environments")).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "broken" })).toBeDisabled();
@@ -575,7 +582,7 @@ test("a broken file is explained before it is added", async () => {
   const broken = mkdtempSync(join(tmpdir(), "infrarium-broken-"));
   writeFileSync(join(broken, "main.tf"), 'resource "a" "b" {\n');
   await answer(broken, 0);
-  await adding("OpenTofu or Terraform code");
+  await adding(/^OpenTofu or Terraform code/);
   await button("Choose a folder").click();
   await expect(panel().getByRole("alert")).toContainText("main.tf");
   await expect(button("Add, read only")).toHaveCount(0);

@@ -11,7 +11,8 @@ const bridge = {
   /** Connects to a server the person declared. The system asks before the first time. */
   ask: (item: string, lang: string): Promise<Refusal | undefined> => ipcRenderer.invoke("ask", item, lang),
   /** What an AI address offers. The system asks before anything goes there for the first time. */
-  aiModels: (format: string, address: string, key: string, lang: string): Promise<{ models?: string[]; refusal?: Refusal }> => ipcRenderer.invoke("ai-models", format, address, key, lang),
+  aiModels: (format: string, address: string, key: string, variable: string, lang: string): Promise<{ models?: string[]; refusal?: Refusal }> => ipcRenderer.invoke("ai-models", format, address, key, variable, lang),
+  aiModelsOf: (agent: string, lang: string): Promise<{ models?: string[]; refusal?: Refusal }> => ipcRenderer.invoke("ai-models-of", agent, lang),
   /** The key goes to the system's store. The page can never read it back. */
   aiKey: (agent: string, key: string): Promise<Refusal | undefined> => ipcRenderer.invoke("ai-key", agent, key),
   aiAsk: (agent: string, text: string, where: string, lang: string): Promise<Refusal | undefined> => ipcRenderer.invoke("ai-ask", agent, text, where, lang),

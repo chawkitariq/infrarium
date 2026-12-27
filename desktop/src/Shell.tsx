@@ -1,5 +1,5 @@
 // The frame of the app: the menu, the world in the middle, and one panel beside it.
-import { Activity, ArrowLeft, ArrowLeftRight, ArrowUp, Bot, Box as Cube, Boxes, CircleHelp, Eye as EyeIcon, FileCode2, FlaskConical, FolderSearch, Globe, Layers, List, ListFilter, Maximize, MessageCircle, Minus, MousePointerClick, Pencil, Plus, RotateCcw, RotateCw, Search as SearchIcon, Settings2, SquareStack, Terminal, TriangleAlert } from "lucide-react";
+import { Activity, ArrowLeft, ArrowLeftRight, ArrowUp, Bot, Box as Cube, Boxes, CircleHelp, Eye as EyeIcon, FileCode2, FlaskConical, FolderSearch, Globe, Layers, List, ListFilter, Maximize, MessageCircle, Minus, MousePointerClick, Plus, RotateCcw, RotateCw, Search as SearchIcon, Settings2, SquareStack, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Add, type Way } from "./Add";
 import { Agents, Numbered, QuestionPanel, useDoing } from "./Agents";
@@ -126,7 +126,7 @@ export function Shell({ seen, see, problem, empty, talk: talking, shown, onPutAw
       else if (e.key === "0") eye.current?.reset();
       else if (e.key === "q" || e.key === "a") eye.current?.turn(-Math.PI / 4);
       else if (e.key === "e") eye.current?.turn(Math.PI / 4);
-      else if (e.key === "n") { e.preventDefault(); if (example) add(); else ask(); }
+      else if (e.key === "n") { e.preventDefault(); add(); }
       else if (e.key === "1") see({ view: "3d" }); else if (e.key === "2") see({ view: "2d" }); else if (e.key === "3") see({ view: "list" });
     };
     addEventListener("keydown", key);
@@ -218,7 +218,7 @@ export function Shell({ seen, see, problem, empty, talk: talking, shown, onPutAw
             {unread && <Button size="sm" variant="ghost" icon={TriangleAlert} style={{ color: "var(--warn)" }} onClick={() => setSource(unread.id)}>{T.unreadable(world.sources.filter((s) => s.problem).length)}</Button>}
             <span className="grow" />
             {example ? <Button variant="primary" icon={Plus} onClick={() => add()}>{T.exampleLeave}</Button> : <>
-              <Menu label={T.addOther} trigger={<Button variant="ghost" icon={Plus}>{T.add}</Button>} items={[{ label: T.askAgent, icon: MessageCircle, onSelect: ask }, { group: T.showExisting }, { label: T.code, icon: FileCode2, onSelect: () => add("code") }, { label: T.servers, icon: Terminal, onSelect: () => add("servers") }, "line", { label: T.withForm, icon: Pencil, onSelect: () => add() }]} />
+              <Button variant="secondary" icon={Plus} aria-pressed={side?.is === "add"} onClick={() => (side?.is === "add" ? close() : add())}>{T.add}</Button>
               <Button variant="primary" icon={MessageCircle} aria-pressed={side?.is === "ask"} onClick={ask}>{T.askAgent}</Button></>}
           </header>
           <div className="stage">
@@ -254,7 +254,7 @@ export function Shell({ seen, see, problem, empty, talk: talking, shown, onPutAw
           : <><div className="bar" /><Settings {...settings} onSource={setSource} onConnect={setConnect} onAgent={setAgent} /></>}
       </div>
       <CommandPalette open={palette} onClose={() => setPalette(false)} commands={commands} />
-      {!example && <><ConnectDialog kind={connect} onClose={() => setConnect(undefined)} /><AgentDialog id={agent} onClose={() => setAgent(undefined)} /><SourceDialog id={source} onClose={() => setSource(undefined)} /></>}
+      {!example && <><ConnectDialog kind={connect} onClose={() => setConnect(undefined)} /><AgentDialog id={agent} onClose={() => setAgent(undefined)} onOther={() => { setAgent(undefined); setConnect("ai"); }} /><SourceDialog id={source} onClose={() => setSource(undefined)} /></>}
     </div>
   );
 }

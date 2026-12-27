@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Add, type Way } from "./Add";
-import { Connect } from "./Connect";
+import { Check } from "lucide-react";
+import { Banner } from "./ds";
+import { Activate } from "./OwnAI";
 import { useTalks } from "./Ask";
 import { Atlas } from "./atlas";
 import { call, type Schemas } from "./client";
@@ -108,7 +110,7 @@ export function App() {
     <Everything value={shared}>
       <Welcome step={start} theme={theme} onStep={step} onExample={() => void import("./example.json").then((x) => setExample(x.default as unknown as World))} onDone={() => { setTalk(agents.some((a) => a.ai)); step(undefined); }}>{{
         infrastructure: { title: T.whereIs, text: T.whereText, done: !empty, body: <div className="card"><Add way={way} onWay={setWay} place={place} onPlace={setPlace} onAdded={() => setWay(undefined)} /></div> },
-        agent: { title: T.firstAgent, text: T.noHelperText, done: agents.some((a) => a.ai), body: <Connect only="ai" /> },
+        agent: { title: T.firstAgent, text: T.noHelperText, done: agents.some((a) => a.ai), body: agents.some((a) => a.ai) ? <Banner tone="ok" icon={Check}>{T.aiReady(agents.find((a) => a.ai)!.name)}</Banner> : <Activate onMade={() => undefined} /> },
       }}</Welcome>
     </Everything>
   );

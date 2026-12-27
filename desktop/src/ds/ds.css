@@ -132,6 +132,7 @@ textarea.input { padding: 9px 11px; resize: vertical; line-height: 1.5; }
 details > summary { display: flex; align-items: center; gap: 6px; min-height: 30px; color: var(--ink-2); font-weight: 550; cursor: pointer; list-style: none; } details > summary svg { width: 15px; transition: rotate var(--fast); } details[open] > summary svg { rotate: 90deg; } summary::-webkit-details-marker { display: none; }
 .table { width: 100%; border-collapse: collapse; } .table th { padding: 8px 12px; color: var(--ink-2); font-size: var(--t-sm); font-weight: 550; text-align: left; border-bottom: 1px solid var(--line); } .table td { padding: 9px 12px; border-bottom: 1px solid var(--line); } .table tbody tr { cursor: pointer; } .table tbody tr:hover { background: var(--hover); } .table tr[aria-selected="true"] { background: var(--agent-soft); }
 .link { padding: 0; border: 0; background: none; color: inherit; font-weight: 550; text-align: left; cursor: pointer; } .link:hover { text-decoration: underline; }
+.choices .choice { width: auto; padding: 8px 14px; }
 .choice { display: flex; align-items: flex-start; gap: 11px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); text-align: left; cursor: pointer; } .choice:hover { border-color: var(--line-strong); } .choice[aria-checked="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); } .choice b { display: block; font-weight: 600; } .choice small { color: var(--ink-2); font-size: var(--t-sm); }
 
 /* Finding one's way */

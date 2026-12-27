@@ -65,7 +65,7 @@ const usage = `Usage: infrarium [--data-dir DIR] <command> [--json]
                                 Make an agent from an AI address and your own key (human only). FORMAT is
                                 messages, responses or chat. TOKENS is a monthly limit, if you want one
   ask-ai AGENT QUESTION         Ask it something
-  models FORMAT ADDRESS         List the models of an address
+  models AGENT|FORMAT ADDRESS   List the models that an agent, or an address, can use
   save-key AGENT                Give its key again. It stays in the system's store
   forget-key AGENT              Remove its key from the system's store
   agent AGENT                   Talk to it in JSON lines, as the app does

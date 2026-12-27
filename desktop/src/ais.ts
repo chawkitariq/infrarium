@@ -1,22 +1,9 @@
-import type { Schemas } from "./client";
-
 export const FORMATS = [
   { id: "chat", name: "Chat Completions" },
   { id: "messages", name: "Messages" },
   { id: "responses", name: "Responses" },
 ] as const;
 export type Format = (typeof FORMATS)[number]["id"];
-
-/** What to call the AI at an address. */
-export function aiName(address: string, families: Schemas["AIFamily"][]): string {
-  const known = families.find((f) => f.address === address)?.name;
-  if (known) return known;
-  try {
-    return new URL(address).host;
-  } catch {
-    return address;
-  }
-}
 
 /** An answer, cut into text and the ids it names. Each id keeps one number, in the order it first came. */
 export function cite(answer: string): { parts: ({ text: string } | { id: string; n: number })[]; ids: string[] } {

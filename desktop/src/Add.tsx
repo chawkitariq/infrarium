@@ -21,6 +21,8 @@ interface Props {
 }
 const PLACES: [string, LucideIcon][] = [["site", Building2], ["host", Server], ["cloud", Cloud], ["group", Folder]];
 const THINGS = ["compute", "database", "storage", "balancer", "policy", "gateway", "network", "other"] as const;
+/** The rarer ones come with the places, or by their name. */
+const RARE: readonly string[] = ["gateway", "network", "other"];
 const told = (x: string) => void toasts.add({ title: T.added(x) });
 
 export function Add(p: Props) {
@@ -30,19 +32,20 @@ export function Add(p: Props) {
   if (p.way && p.way !== "places") return <Hand key={p.way} {...p} way={p.way} />;
   const plain = (x: string) => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(), like = (...x: (string | undefined)[]) => plain(x.join(" ")).includes(plain(q.trim()));
   const things = THINGS.filter((k) => like(T.thingKind[k], T.thingText[k])), places = PLACES.filter(([k]) => like(T.kind[k], T.placeText[k]));
-  const pick = <div className="pick">{things.map((k) => <Line key={k} start={<Model kind={shapeOfThing({ id: "", kind: k, label: "" })} theme={theme} />} title={T.thingKind[k]} text={T.thingText[k]} onClick={() => p.onWay(`thing ${k}`)} />)}</div>;
+  const pick = (some: readonly (typeof THINGS)[number][]) => <div className="pick">{some.map((k) => <Line key={k} start={<Model kind={shapeOfThing({ id: "", kind: k, label: "" })} theme={theme} />} title={T.thingKind[k]} text={T.thingText[k]} onClick={() => p.onWay(`thing ${k}`)} />)}</div>;
   const code = like(T.code, T.codeShort) && <Line start={<FileCode2 aria-hidden />} title={T.code} text={T.codeShort} onClick={() => p.onWay("code")} />;
   const servers = like(T.servers, T.serversShort) && <Line start={<Terminal aria-hidden />} title={T.servers} text={T.serversShort} onClick={() => p.onWay("servers")} />;
+  const rare = things.filter((k) => RARE.includes(k)), usual = q ? things : things.filter((k) => !RARE.includes(k));
   const spots = places.map(([k, I]) => <Line key={k} start={<I aria-hidden />} title={T.kind[k]} text={T.placeText[k]} onClick={() => p.onWay(`place ${k}`)} />);
-  if (p.way === "places") return <Panel title={T.placeByHand} sub={T.onlyMap} onBack={<Back onWay={p.onWay} />} onClose={p.onClose}><div>{spots}</div></Panel>;
+  if (p.way === "places") return <Panel title={T.byHandToo} sub={T.onlyMap} onBack={<Back onWay={p.onWay} />} onClose={p.onClose}><div>{spots}</div>{pick(rare)}</Panel>;
   // The first step asks where the infrastructure is, so what exists comes first there.
-  if (!p.onClose) return <Panel title={T.add}><div><h3 className="h-section">{T.readIt}</h3>{code}{servers}</div><div><h3 className="h-section">{T.placeByHand}</h3>{spots}</div><More title={T.thingByHand}>{pick}</More></Panel>;
+  if (!p.onClose) return <Panel title={T.add}><div><h3 className="h-section">{T.readIt}</h3>{code}{servers}</div><div><h3 className="h-section">{T.placeByHand}</h3>{spots}</div><More title={T.thingByHand}>{pick(things)}</More></Panel>;
   return (
     <Panel title={T.add} onClose={p.onClose}>
       <Search label={T.whatToAdd} value={q} autoFocus onChange={(e) => setQ(e.target.value)} />
       {p.onAsk && (!q || (!things.length && !places.length && !code && !servers)) && <Line start={<span className="mark agent"><MessageCircle aria-hidden /></span>} title={T.describeNeed} text={T.describeText} onClick={p.onAsk} />}
-      {things.length > 0 && <div><h3 className="h-section">{T.thingByHand}</h3>{pick}</div>}
-      {(code || servers || !q || places.length > 0) && <div><h3 className="h-section">{T.showExisting}</h3>{code}{servers}{q ? spots : <Line start={<Pencil aria-hidden />} title={T.placeByHand} text={T.placesShort} onClick={() => p.onWay("places")} />}</div>}
+      {things.length > 0 && <div><h3 className="h-section">{T.thingByHand}</h3>{pick(usual)}</div>}
+      {(code || servers || !q || places.length > 0) && <div><h3 className="h-section">{T.showExisting}</h3>{code}{servers}{q ? spots : <Line start={<Pencil aria-hidden />} title={T.byHandToo} text={T.placesShort} onClick={() => p.onWay("places")} />}</div>}
     </Panel>
   );
 }
@@ -122,11 +125,14 @@ function Servers({ onWay, onClose, place, onPlace, onAdded }: Props) {
 }
 
 function Hand({ way, onWay, onClose, instead, place, onPlace, onDraft, onAdded }: Props & { way: Way }) {
-  const { theme, world } = useAll(), { busy, attempt, said } = useAttempt(), [name, setName] = useState("");
+  const { theme, world } = useAll(), { busy, attempt, said } = useAttempt();
   const [sort, kind] = way.split(" ") as ["place" | "thing", string], isThing = sort === "thing", label = (isThing ? T.thingKind : T.kind)[kind]!;
+  const used = (x: string) => [...world.places, ...world.things].some((y) => y.origin === "hand" && y.name.toLowerCase() === x.toLowerCase());
+  /** A name to start from, so that one click is enough. */
+  const [name, setName] = useState(() => { if (!isThing) return ""; let x = label; for (let n = 2; used(x); n++) x = `${label} ${n}`; return x; });
   const draft = useMemo<WThing | undefined>(() => (isThing ? { id: "draft", name: name.trim() || label, kind: shapeOfThing({ id: "", kind: kind as "other", label: "" }), place, change: "add" } : undefined), [isThing, name, label, kind, place]);
   useEffect(() => { onDraft?.(draft); return () => onDraft?.(undefined); }, [draft]); // eslint-disable-line
-  const taken = name.trim() && [...world.places, ...world.things].some((x) => x.origin === "hand" && x.name.toLowerCase() === name.trim().toLowerCase());
+  const taken = name.trim() && used(name.trim());
   return (
     <form style={{ height: "100%" }} onSubmit={(e) => { e.preventDefault(); if (name.trim()) void attempt(async () => {
       const made = await call<{ id: string }>("POST", "/world/items", { sort, kind, name: name.trim(), parent: place } satisfies Schemas["NewItem"]);
@@ -138,7 +144,7 @@ function Hand({ way, onWay, onClose, instead, place, onPlace, onDraft, onAdded }
         footer={<><Button type="submit" variant="primary" size="lg" full busy={busy} disabled={!name.trim()}>{T.addToMap}</Button><p className="muted small" style={{ textAlign: "center" }}>{T.onlyMap}</p></>}>
         {instead && <Banner icon={TriangleAlert}>{T.insteadOf(instead)}</Banner>}
         <PlaceField label={T.where} value={place} onChange={onPlace} />
-        <Field label={T.name} hint={taken ? T.sameName : undefined}>{(p) => <Input {...p} autoFocus value={name} maxLength={120} placeholder={T.nameLike[kind] ?? label} onChange={(e) => setName(e.target.value)} />}</Field>
+        <Field label={T.name} hint={taken ? T.sameName : undefined}>{(p) => <Input {...p} autoFocus onFocus={(e) => e.target.select()} value={name} maxLength={120} placeholder={T.nameLike[kind] ?? label} onChange={(e) => setName(e.target.value)} />}</Field>
         {said}
       </Panel>
     </form>

@@ -117,18 +117,36 @@ func (c client) ai(cmd string, a []string, w io.Writer) (bool, error) {
 		})
 		return true, failed
 	case "models":
-		if err := need(2, "a format and an address"); err != nil {
-			return true, err
+		var ai agent.AI
+		if len(a) == 1 && agentID.MatchString(a[0]) {
+			c.agent = a[0]
+			var self api.Agent
+			if err := c.asAgent(ctx, "GET", "/v1/self", nil, &self); err != nil {
+				return true, err
+			}
+			if self.Ai == nil {
+				return true, errors.New("this agent has no AI of its own")
+			}
+			key, err := agent.FindKey(self.ID, self.Ai.Address, self.Ai.Key)
+			if err != nil {
+				return true, err
+			}
+			ai = agent.AI{Format: string(self.Ai.Format), Address: self.Ai.Address, Key: key}
+		} else {
+			if err := need(2, "an agent, or a format and an address"); err != nil {
+				return true, err
+			}
+			address, err := api.CheckAddress(a[1])
+			if err != nil {
+				return true, agent.Problem{Code: "invalid_address", Message: err.Error()}
+			}
+			key, err := readKey()
+			if err != nil {
+				return true, err
+			}
+			ai = agent.AI{Format: a[0], Address: address, Key: key}
 		}
-		address, err := api.CheckAddress(a[1])
-		if err != nil {
-			return true, agent.Problem{Code: "invalid_address", Message: err.Error()}
-		}
-		key, err := readKey()
-		if err != nil {
-			return true, err
-		}
-		list, err := agent.AI{Format: a[0], Address: address, Key: key}.Models(ctx)
+		list, err := ai.Models(ctx)
 		if err != nil {
 			return true, err
 		}

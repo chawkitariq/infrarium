@@ -33,12 +33,12 @@ export function WorkOf({ agent, most = 4, onVisit, onQuestion }: Ways & { agent:
 }
 
 export function Agents({ onConnect, onAsk, ...ways }: Ways & { onConnect(): void; onAsk(id: string): void }) {
-  const { agents, talks } = useAll(), doing = useDoing();
+  const { agents } = useAll(), doing = useDoing();
   const inside = agents.filter((a) => a.ai), outside = agents.filter((a) => !a.ai);
   const part = (title: string, list: Agent[]) => list.length > 0 && (
     <section className="stack tight" aria-label={title}><h2 className="h-section">{title}</h2>{list.map((a) => { const now = doing(a); return (
       <div key={a.id} className="card rows">
-        <div className="line still"><Avatar large name={a.name} busy={!!now} /><span className="grow"><b>{a.name}</b><small>{a.ai ? `${T.model} ${talks[a.id]?.model ?? a.ai.model}` : T.talkThere(a.name)}</small></span>
+        <div className="line still"><Avatar large name={a.name} busy={!!now} /><span className="grow"><b>{a.name}</b><small>{a.ai ? `${T.model} ${a.ai.model}` : T.talkThere(a.name)}</small></span>
           <Badge tone={now ? "agent" : undefined}>{now ?? (a.ai || a.seenAt ? T.waitsForAsk : T.notYet)}</Badge>
           {a.ai && <Button variant="agent" icon={MessageCircle} onClick={() => onAsk(a.id)}>{T.talkToIt}</Button>}</div>
         <WorkOf agent={a} {...ways} />

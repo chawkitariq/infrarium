@@ -118,10 +118,22 @@ async function mayReach(address: string, lang: unknown, variable = ""): Promise<
 
 const text = (x: unknown): x is string => typeof x === "string" && x.length <= 8000;
 
-async function aiModels(format: unknown, address: unknown, key: unknown, lang: unknown): Promise<{ models?: string[]; refusal?: Refusal }> {
-  if (!agents || !text(format) || !text(address) || !text(key) || !/^(messages|responses|chat)$/.test(format) || !/^https?:/.test(address)) return { refusal: { code: "invalid_address", message: "This address is not valid." } };
-  const refusal = await mayReach(address, lang);
-  return refusal ? { refusal } : agents.models(format, address, key);
+async function aiModels(format: unknown, address: unknown, key: unknown, variable: unknown, lang: unknown): Promise<{ models?: string[]; refusal?: Refusal }> {
+  if (!agents || !text(format) || !text(address) || !text(key) || !text(variable) || !/^(messages|responses|chat)$/.test(format) || !/^https?:/.test(address)) return { refusal: { code: "invalid_address", message: "This address is not valid." } };
+  if (variable && !/^[A-Za-z_]\w{0,99}$/.test(variable)) return { refusal: { code: "invalid_key", message: "That is not the name of a variable." } };
+  const refusal = await mayReach(address, lang, variable);
+  if (refusal) return { refusal };
+  // The page only gives the name: what the variable holds never reaches it.
+  const secret = variable ? process.env[variable]?.trim() : key;
+  return variable && !secret ? { refusal: { code: "no_variable", message: `The environment variable ${variable} is empty, or did not exist when Infrarium started.` } } : agents.models(format, address, secret ?? "");
+}
+
+/** The models that the AI of one agent offers. */
+async function aiModelsOf(id: unknown, lang: unknown): Promise<{ models?: string[]; refusal?: Refusal }> {
+  const ai = agents && text(id) && AGENT.test(id) ? await builtIn(id) : undefined;
+  if (!ai) return { refusal: { code: "no_agent", message: "Unknown agent." } };
+  const refusal = await mayReach(ai.address, lang, /^env:(.+)$/.exec(ai.key)?.[1]);
+  return refusal ? { refusal } : agents!.modelsOf(id as string);
 }
 
 async function aiAsk(id: unknown, question: unknown, where: unknown, lang: unknown): Promise<Refusal | undefined> {
@@ -237,7 +249,8 @@ else {
     });
     ipcMain.handle("trust", (e, id, connections, lang) => (ours(e) ? trust(id, connections, lang) : "Unknown project."));
     ipcMain.handle("ask", (e, id, lang) => (ours(e) ? askServer(id, lang) : { code: "app", message: "Unknown server." }));
-    ipcMain.handle("ai-models", (e, format, address, key, lang) => (ours(e) ? aiModels(format, address, key, lang) : {}));
+    ipcMain.handle("ai-models", (e, format, address, key, variable, lang) => (ours(e) ? aiModels(format, address, key, variable, lang) : {}));
+    ipcMain.handle("ai-models-of", (e, id, lang) => (ours(e) ? aiModelsOf(id, lang) : {}));
     ipcMain.handle("ai-key", (e, id, key) => (ours(e) && agents && text(id) && text(key) && AGENT.test(id) ? agents.saveKey(id, key) : { code: "no_agent", message: "Unknown agent." }));
     ipcMain.handle("ai-ask", (e, id, text, where, lang) => (ours(e) ? aiAsk(id, text, where, lang) : { code: "no_agent", message: "Unknown agent." }));
     ipcMain.handle("ai-reset", (e, id) => (ours(e) && text(id) ? agents?.reset(id) : undefined));

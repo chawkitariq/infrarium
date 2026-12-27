@@ -1,11 +1,5 @@
 import { expect, it } from "vitest";
-import { aiName, cite } from "./ais";
-
-it("names an AI by its family, or by its address", () => {
-  const families = [{ id: "x", name: "X", address: "https://x.example", programs: [] }];
-  expect(aiName("https://x.example", families)).toBe("X");
-  expect(aiName("http://localhost:11434/v1", families)).toBe("localhost:11434");
-});
+import { cite } from "./ais";
 
 it("turns the ids of an answer into numbers", () => {
   const web = "prj_1:aws_instance.web[0]", db = "prj_1:module.db[\"a\"].x";
