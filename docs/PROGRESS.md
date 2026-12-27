@@ -139,13 +139,14 @@ On 2026-12-27 the owner asked for the rest of the approved prototype, MCP over H
 
 - An agent adds, links, changes, moves and removes what is described in Infrarium, up to 50 things at once. Everything it does has its author and can be undone, one change or a whole series.
 - "Ask the agent" is the main button of the world, about the place or the element on the screen. What an agent says it is doing is shown on the element.
-- The agent of Infrarium is offered first everywhere. Linking a program over MCP is optional, in Settings. The Agents page shows work only.
-- With only a program connected, the panel copies the request with its place, to paste there. It never looks like a chat.
+- The first launch asks for one AI and its key. Linking a program over MCP is optional and apart, in Settings. The Agents page shows work only, with the agent of Infrarium first.
+- With only a program connected, its work and its questions appear in Infrarium, and "Ask the agent" offers to activate the agent of Infrarium.
 - One family of AI for the app. Changing it takes back the access of agents of another family, after a warning.
 
 | Proof | Test |
 |---|---|
 | Every kind of change by an agent, undone, redone, and refused after a later change | `TestAgentsBuildAndEverythingCanBeUndone` |
+| Undoing works beside what comes from code, changes nothing when refused, and never puts a place inside itself | `TestUndoingBesideWhatComesFromCode` |
 | Undoing never gives trust back | `TestTrustIsNotGivenBackByUndoing` |
 | An agent limited to some places changes nothing elsewhere, and does not learn where the person looks | `TestAnAgentKeepsToItsPlaces` |
 | The same over HTTP, with its key, and nothing without it | `TestAnAgentOverHTTP` |
@@ -231,3 +232,4 @@ Not tested: a real Azure account, or a comparison with the real Azure provider. 
 - 2026-12-26: the owner approved the new design, with Base UI and Lucide (D-37). It replaced the interface of Milestone 1b, and the automatic journeys were rewritten for it. They found a list of choices hidden behind its own window, fixed.
 - 2026-12-26: independent review of the new interface by a fresh subagent: 20 findings, 19 fixed and one kept as a choice (drawing fewer kinds by hand, above). The main ones: "Ask about this" did not tell the agent what "this" was, a planned value looked like the present one, and a rule or a network that differs from the code was not signalled in the world. The corrected version has not had a second review.
 - 2026-12-27: the owner made agents the way to build the infrastructure, then the agent of Infrarium the central part, with MCP as an option (D-38 to D-42). A revised order of milestones is proposed to them, not decided.
+- 2026-12-27: independent review of these additions by a fresh subagent: 13 findings, all addressed, one of them only in the help text (undoing a person's change from the command line). The main ones: undoing was refused almost everywhere once something was attached to a place read from code, and a refused undo could still bring a project back. The corrected version has not had a second review.

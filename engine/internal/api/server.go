@@ -446,7 +446,10 @@ func (s *Server) RefreshProject(ctx context.Context, r RefreshProjectRequestObje
 	if err != nil {
 		return nil, err
 	}
-	if err := s.saveGraph(ctx, p.ID, g); err != nil {
+	s.edits.Lock()
+	err = s.saveGraph(ctx, p.ID, g)
+	s.edits.Unlock()
+	if err != nil {
 		return nil, err
 	}
 	if err := s.record(ctx, "project.read", p.ID, title(p)); err != nil {
@@ -527,7 +530,10 @@ func (s *Server) CompareProject(ctx context.Context, r CompareProjectRequestObje
 	g := opentofu.BuildGraph(merged, notes)
 	now := time.Now().UTC()
 	g.ComparedAt = &now
-	if err := s.saveGraph(ctx, p.ID, g); err != nil {
+	s.edits.Lock()
+	err = s.saveGraph(ctx, p.ID, g)
+	s.edits.Unlock()
+	if err != nil {
 		return nil, err
 	}
 	if err := s.record(ctx, "compare.finished", p.ID, title(p)); err != nil {

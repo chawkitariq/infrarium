@@ -53,6 +53,8 @@ export function App() {
   const [problem, setProblem] = useState<string>(), { talks, ask, reset } = useTalks(), [example, setExample] = useState<World>();
   const [way, setWay] = useState<Way>(), [place, setPlace] = useState("");
   const { lang, mode, seen, start, closed } = state;
+  const [clock, setClock] = useState(Date.now), [talk, setTalk] = useState(false);
+  useEffect(() => { setClock(Date.now()); if (!work.length) return; const t = setInterval(() => setClock(Date.now()), 30_000); return () => clearInterval(t); }, [work]);
   speak(lang);
   const theme = useTheme(mode);
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(state)), [state]);
@@ -97,20 +99,22 @@ export function App() {
       <Example onLeave={() => { setExample(undefined); step("infrastructure"); }} /></Everything>;
   }
   if (!world || !atlas) return problem ? <Problem>{problem}</Problem> : null;
-  const shared: Shared = { world, atlas, tree: atlas.tree, theme, status, agents, ai, requests, work, events, talks, example: false, reload: load, onAsk: ask, onReset: reset };
+  // A program that stopped cannot say so: what it said fades. The agent of Infrarium works only while it answers.
+  const works = work.filter((w) => (agents.find((a) => a.id === w.agent)?.ai ? talks[w.agent]?.busy : clock - Date.parse(w.at) < 300_000));
+  const shared: Shared = { world, atlas, tree: atlas.tree, theme, status, agents, ai, requests, work: works, events, talks, example: false, reload: load, onAsk: ask, onReset: reset };
   const empty = !world.places.length && !world.things.some((t) => t.id !== "internet") && !world.sources.length;
   // Someone who already has a world does not start again, unless they ask to.
   if (start && (start !== "welcome" || empty)) return (
     <Everything value={shared}>
-      <Welcome step={start} theme={theme} onStep={step} onExample={() => void import("./example.json").then((x) => setExample(x.default as unknown as World))} onDone={() => step(undefined)}>{{
+      <Welcome step={start} theme={theme} onStep={step} onExample={() => void import("./example.json").then((x) => setExample(x.default as unknown as World))} onDone={() => { setTalk(agents.some((a) => a.ai)); step(undefined); }}>{{
         infrastructure: { title: T.whereIs, text: T.whereText, done: !empty, body: <div className="card"><Add way={way} onWay={setWay} place={place} onPlace={setPlace} onAdded={() => setWay(undefined)} /></div> },
-        agent: { title: T.whichAgent, text: T.oneAI, done: agents.some((a) => a.seenAt ?? a.ai), body: <Connect /> },
+        agent: { title: T.firstAgent, text: T.noHelperText, done: agents.some((a) => a.ai), body: <Connect only="ai" /> },
       }}</Welcome>
     </Everything>
   );
   return (
     <Everything value={shared}>
-      <Shell seen={seen} see={(change) => setState((s) => ({ ...s, seen: { ...s.seen, ...change } }))} problem={problem} empty={empty}
+      <Shell seen={seen} see={(change) => setState((s) => ({ ...s, seen: { ...s.seen, ...change } }))} talk={talk} problem={problem} empty={empty}
         shown={shown?.at && shown.at !== closed ? shown : undefined} onPutAway={() => setState((s) => ({ ...s, closed: shown?.at }))}
         settings={{ lang, onLang: (l) => setState((s) => ({ ...s, lang: l })), mode, onMode: (m) => setState((s) => ({ ...s, mode: m })), onAgain: () => step("infrastructure") }} />
     </Everything>

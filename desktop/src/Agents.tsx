@@ -3,7 +3,7 @@ import { Bot, MessageCircle, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { together } from "./Changes";
 import { call, type Schemas } from "./client";
-import { programName, useAll, useAttempt, type Agent, type Kind } from "./common";
+import { useAll, useAttempt, type Agent } from "./common";
 import { Avatar, Badge, Button, Empty, Field, Line, Panel } from "./ds";
 import { ago, did, T } from "./text";
 
@@ -18,7 +18,7 @@ interface Ways { /** Opens what a line is about. */ onVisit(id: string): void; o
 /** What one agent waits for, then what it did last. It is the same for every agent, wherever one talks to it. */
 export function WorkOf({ agent, most = 4, onVisit, onQuestion }: Ways & { agent: Agent; most?: number }) {
   const { atlas, requests, events, world } = useAll();
-  const mine = events.filter((e) => e.agent === agent.id), asked = requests.filter((r) => !r.answeredAt && r.agent === agent.name);
+  const mine = events.filter((e) => e.agent === agent.id), asked = requests.filter((r) => !r.answeredAt && r.agentId === agent.id);
   const unsure = [...world.places, ...world.things].filter((x) => x.suggested && mine.some((e) => e.type === "item.suggested" && e.target === x.id));
   const done = together(mine.filter((e) => did(e) && !e.type.startsWith("agent.") && e.type !== "item.suggested" && e.type !== "human.asked")).slice(0, most);
   return <>
@@ -32,8 +32,8 @@ export function WorkOf({ agent, most = 4, onVisit, onQuestion }: Ways & { agent:
   </>;
 }
 
-export function Agents({ onConnect, onAsk, onSettings, ...ways }: Ways & { onConnect(k: Kind): void; onAsk(id: string): void; onSettings(): void }) {
-  const { agents, ai } = useAll(), doing = useDoing(), program = programName(ai);
+export function Agents({ onConnect, onAsk, ...ways }: Ways & { onConnect(): void; onAsk(id: string): void }) {
+  const { agents } = useAll(), doing = useDoing();
   const inside = agents.filter((a) => a.ai), outside = agents.filter((a) => !a.ai);
   const part = (title: string, list: Agent[]) => list.length > 0 && (
     <section className="stack tight" aria-label={title}><h2 className="h-section">{title}</h2>{list.map((a) => { const now = doing(a); return (
@@ -46,10 +46,9 @@ export function Agents({ onConnect, onAsk, onSettings, ...ways }: Ways & { onCon
   return (
     <main className="page">
       <div><h1 className="h-page">{T.agents}</h1><p className="muted">{T.agentsText}</p></div>
-      {part(T.inInfrarium, inside)}{part(T.itsProgram, outside)}
-      {!agents.length && <><div className="card"><Empty icon={Bot} title={T.noHelper} text={T.noHelperText} action={<Button variant="primary" onClick={() => onConnect("ai")}>{T.addInside}</Button>} /></div>
-        <p className="muted small">{T.orProgram} <button type="button" className="link under" onClick={() => onConnect("program")}>{T.link(program)}</button></p></>}
-      {agents.length > 0 && !(inside.length && outside.length) && <p className="muted small">{inside.length ? T.alsoProgram(program) : T.alsoInside} <button type="button" className="link under" onClick={onSettings}>{T.openSettings}</button></p>}
+      {part(T.inInfrarium, inside)}
+      {!inside.length && <div className="card"><Empty icon={Bot} title={T.noHelper} text={T.noHelperText} action={<Button variant="primary" onClick={onConnect}>{T.connect}</Button>} /></div>}
+      {part(T.alsoLinked, outside)}
     </main>
   );
 }

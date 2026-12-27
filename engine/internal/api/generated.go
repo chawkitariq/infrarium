@@ -1101,6 +1101,7 @@ type Request struct {
 
 	// Agent Its name
 	Agent      *string    `json:"agent,omitempty"`
+	AgentID    *string    `json:"agentId,omitempty"`
 	Answer     *string    `json:"answer,omitempty"`
 	AnsweredAt *time.Time `json:"answeredAt,omitempty"`
 	AskedAt    time.Time  `json:"askedAt"`

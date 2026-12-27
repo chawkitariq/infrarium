@@ -224,7 +224,7 @@ func howTo(w io.Writer, x api.Agent) {
 	server := map[string]any{"command": x.Command, "args": x.Args}
 	if x.URL != nil && x.Key != nil {
 		server = map[string]any{"type": "http", "url": *x.URL, "headers": map[string]string{"Authorization": "Bearer " + *x.Key}}
-		fmt.Fprintln(w, "\nThis key is shown once. Whoever has it reads what this agent reads.")
+		fmt.Fprintln(w, "\nThis key is shown once. Whoever has it can do what this agent can do in Infrarium.")
 	}
 	fmt.Fprintf(w, "\nAdd this MCP server to your AI program:\n")
 	b, _ := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{"infrarium": server}}, "", "  ")

@@ -83,7 +83,7 @@ test("imports the shop and shows the world the code describes", async () => {
   await page.getByRole("checkbox", { name: "production" }).click();
   await button("Add 1, read only").click();
   await button("Continue").click();
-  await expect(page.getByRole("heading", { name: "Which AI do you use?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Activate your agent" })).toBeVisible();
   await button("Skip for now").click();
   // From the cloud down to the network, one click at a time.
   await expect(block("Internet")).toBeVisible();
@@ -341,9 +341,10 @@ test("a person adds, files and links things by hand, and a server is only asked 
 test("an agent connects for real, asks, points at things, and loses its access", async () => {
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Agents" }).click();
   // The agent of Infrarium comes first. A program is an option, and no address, command or key is shown.
-  await expect(button("Add an agent in Infrarium")).toBeVisible();
+  await expect(page.getByRole("main").getByRole("button", { name: "Activate the agent" })).toBeVisible();
   await page.screenshot({ path: join(shots, "agents-none.png") });
-  await button("Link your program").click();
+  await button("Settings", true).click();
+  await button("Link", true).click();
   const families = page.getByRole("radio");
   await expect(families).toHaveCount(5);
   for (const p of await families.all()) await expect(p).not.toBeChecked(); // nobody is chosen in advance
@@ -420,15 +421,10 @@ test("an agent connects for real, asks, points at things, and loses its access",
   await still();
   await page.screenshot({ path: join(shots, "agent-builds.png") });
 
-  // With a program only, the main button says where to talk, and nothing looks like a chat.
-  await button("Ask Codex").click();
-  await expect(panel()).toContainText("You talk to Codex in its own window.");
-  await expect(panel().getByRole("button", { name: "Send" })).toHaveCount(0);
-  await panel().getByRole("textbox").fill("Add a printer here");
-  await panel().getByRole("button", { name: "Copy the request" }).click();
-  await expect(panel().getByRole("status").first()).toContainText("Paste it in Codex");
-  await still();
-  await page.screenshot({ path: join(shots, "ask-program.png") });
+  // Asking is for the agent of Infrarium: with a program only, it offers to activate it.
+  await button("Ask the agent").click();
+  await expect(panel().getByRole("button", { name: "Activate the agent" })).toBeVisible();
+  await expect(panel().getByRole("textbox")).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: /^Changes/ }).click();
@@ -438,13 +434,13 @@ test("an agent connects for real, asks, points at things, and loses its access",
 
   // The page of the agents shows work, and the settings how it is connected.
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Agents" }).click();
-  await expect(page.getByRole("region", { name: "In your program" })).toContainText("You talk to it in Codex");
+  await expect(page.getByRole("region", { name: "Also linked, over MCP" })).toContainText("You talk to it in Codex");
   await expect(page.getByRole("region", { name: "In Infrarium" })).toHaveCount(0);
   await expect(button("Talk to it")).toHaveCount(0);
-  await expect(page.getByRole("main")).not.toContainText("MCP");
+  await expect(page.getByRole("main")).not.toContainText(/mcp add|Bearer|127\.0\.0\.1/);
   await page.screenshot({ path: join(shots, "agents-program.png") });
-  await button("Open Settings").click();
-  await expect(page.getByRole("region", { name: "Artificial intelligence" })).toContainText("over MCP");
+  await button("Settings", true).click();
+  await expect(page.getByRole("region", { name: "Artificial intelligence" })).toContainText("Also link your program (optional)");
   await page.screenshot({ path: join(shots, "settings-ai.png") });
   await button("Manage Codex").click();
   await button("Take its access back").click();
@@ -486,7 +482,8 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   await page.getByLabel("Name of the variable").fill("TEST_AI_KEY");
   await page.getByRole("textbox", { name: "Model" }).fill("small-1");
   await page.getByLabel("Monthly limit").fill("4000");
-  await page.getByLabel("Its name").fill("Helper");
+  await page.getByText("Its name, and what it may see").click();
+  await page.getByLabel("Its name", { exact: true }).fill("Helper");
   await button("Add this agent").click();
   await expect(page.getByText("Helper is ready.")).toBeVisible();
   await page.keyboard.press("Escape");

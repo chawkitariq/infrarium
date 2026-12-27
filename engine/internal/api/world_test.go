@@ -475,3 +475,78 @@ func TestAFolderOfManyProjects(t *testing.T) {
 		t.Error(names)
 	}
 }
+
+// What comes from code has ids of its own: it must not stop, or be broken by, undoing.
+func TestUndoingBesideWhatComesFromCode(t *testing.T) {
+	r := start(t)
+	cloud := r.importProject(copyOf(t, "back-office"), "")
+	region := ""
+	for _, x := range r.world("").Places {
+		if x.Kind == "region" {
+			region = x.ID
+		}
+	}
+	if region == "" {
+		t.Fatal("no region")
+	}
+	last := func() int64 {
+		var es []Event
+		_, out := r.do(r.human, "GET", "/v1/activity?limit=1", nil)
+		_ = json.Unmarshal([]byte(out), &es)
+		return es[0].Seq
+	}
+	undo := func(seq int64) int {
+		code, _ := r.do(r.human, "POST", fmt.Sprintf("/v1/activity/%d/undo", seq), nil)
+		return code
+	}
+	must := func(method, path string, body any) {
+		t.Helper()
+		if code, out := r.do(r.human, method, path, body); code != 200 {
+			t.Fatal(code, out)
+		}
+	}
+	web := r.add(r.agent, NewItem{Sort: "thing", Kind: p("compute"), Name: p("Web"), Parent: &region})
+	paris := r.add(r.agent, NewItem{Sort: "place", Kind: p("site"), Name: p("Paris")})
+	r.add(r.agent, NewItem{Sort: "link", Kind: p("connects"), From: &paris.ID, To: &region})
+	r.add(r.agent, NewItem{Sort: "place", Kind: p("site"), Name: p("Lyon")})
+	if code := undo(last()); code != 200 {
+		t.Error("something unrelated cannot be undone:", code)
+	}
+	must("DELETE", "/v1/world/items/"+web.ID, nil)
+	if code := undo(last()); code != 200 {
+		t.Error("it cannot go back into its region:", code)
+	}
+
+	// A refused undo changes nothing.
+	home := r.add(r.agent, NewItem{Sort: "place", Kind: p("group"), Name: p("Home")})
+	must("PUT", "/v1/projects/"+cloud.ID+"/place", MoveRequest{Place: &home.ID})
+	must("DELETE", "/v1/projects/"+cloud.ID, nil)
+	forgot := last()
+	must("DELETE", "/v1/world/items/"+home.ID, nil)
+	gone := last()
+	if code := undo(forgot); code != 409 || len(r.world("").Sources) != 0 {
+		t.Error("half undone:", code)
+	}
+	if code := undo(gone); code != 200 {
+		t.Error(code)
+	}
+	if code := undo(forgot); code != 200 || len(r.world("").Sources) != 1 {
+		t.Error("it does not come back:", code)
+	}
+
+	// A place never ends up inside itself.
+	a := r.add(r.agent, NewItem{Sort: "place", Kind: p("group"), Name: p("A"), Parent: &paris.ID})
+	must("PATCH", "/v1/world/items/"+a.ID, ItemChange{Parent: p("")})
+	moved := last()
+	must("PATCH", "/v1/world/items/"+paris.ID, ItemChange{Parent: &a.ID})
+	if code := undo(moved); code != 409 {
+		t.Error("a place is inside itself:", code)
+	}
+
+	// Two things are not taken for one.
+	small, large := []NamedValue{{Name: "Size", Value: "small"}}, []NamedValue{{Name: "Size", Value: "large"}}
+	r.add(r.agent, NewItem{Sort: "thing", Kind: p("compute"), Name: p("twin"), Facts: &small})
+	if code, out := r.do(r.agent, "POST", "/v1/world/items", NewItem{Sort: "thing", Kind: p("compute"), Name: p("twin"), Facts: &large}); code != 409 || !strings.Contains(out, "same_name") {
+		t.Error(code, out)
+	}
+}

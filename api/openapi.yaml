@@ -680,6 +680,7 @@ components:
       properties:
         id: { type: string }
         agent: { type: string, description: Its name }
+        agentId: { type: string, x-go-name: AgentID }
         text: { type: string }
         about: { type: array, items: { type: string } }
         askedAt: { type: string, format: date-time }

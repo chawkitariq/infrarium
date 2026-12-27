@@ -4,10 +4,10 @@ import { useState } from "react";
 import { aiName } from "./ais";
 import { call, type Schemas } from "./client";
 import { PlaceField, programName, useAll, useAttempt, type Agent, type Kind } from "./common";
-import { Avatar, Badge, Banner, Button, Choices, Dialog, Field, Input, More, Segmented } from "./ds";
+import { Avatar, Badge, Banner, Button, Choices, Dialog, Field, Input, More } from "./ds";
 import { OwnAI } from "./OwnAI";
 import { byStarting, overHTTP, TRIED, type HowTo as Text } from "./programs";
-import { ago, T, time } from "./text";
+import { ago, language, T, time } from "./text";
 
 export function AgentDialog({ id, onClose }: { id?: string; onClose(): void }) {
   const { agents } = useAll(), agent = agents.find((a) => a.id === id);
@@ -41,7 +41,7 @@ function Brain({ agent, ai, attempt, busy }: { agent: Agent; ai: NonNullable<Age
   );
 }
 
-const familyName = (f: Schemas["AIFamily"]) => (f.id === "other" ? T.otherAI : f.name);
+const familyName = (f: Schemas["AIFamily"]) => (f.id === "other" ? T.otherAI : language() === "fr" ? f.name.replace(" and ", " et ") : f.name);
 
 function Snippet({ how, name }: { how: Text; name?: string }) {
   const [copied, setCopied] = useState(false);
@@ -86,9 +86,9 @@ function ChooseAI({ onDone }: { onDone(): void }) {
 }
 
 /** The AI first, once for everything. Then its own program, or a key of the person. */
-export function Connect({ only: fixed }: { /** Where one talks to it, when that is already chosen. */ only?: Kind }) {
+export function Connect({ only: way }: { /** Where one talks to it. */ only: Kind }) {
   const { agents, ai, reload } = useAll(), { busy, attempt, said } = useAttempt();
-  const [choosing, setChoosing] = useState(false), [way, setWay] = useState<Kind>(fixed ?? "ai"), [program, setProgram] = useState<string>(), [name, setName] = useState(""), [place, setPlace] = useState(""), [made, setMade] = useState<{ id: string; key?: string }>();
+  const [program, setProgram] = useState<string>(), [name, setName] = useState(""), [place, setPlace] = useState(""), [made, setMade] = useState<{ id: string; key?: string }>();
   const agent = agents.find((a) => a.id === made?.id), family = ai.families.find((f) => f.id === ai.family), label = family?.programs.find((p) => p.id === program)?.name ?? name.trim();
   const again = () => { setMade(undefined); setProgram(undefined); setName(""); setPlace(""); };
   if (agent) return (
@@ -99,13 +99,10 @@ export function Connect({ only: fixed }: { /** Where one talks to it, when that 
       <div><Button variant="ghost" onClick={again}>{T.another}</Button></div>
     </div>
   );
-  if (!family || choosing) return <ChooseAI onDone={() => { again(); setChoosing(false); }} />;
+  if (!family) return <ChooseAI onDone={again} />;
   const programs = [...family.programs, { id: "other", name: family.id === "other" ? T.anyProgram : T.otherProgram }], only = programs.length === 1 ? "other" : undefined, which = program ?? only;
   return (
     <div className="stack loose">
-      {!fixed && <><div className="card row"><span className="grow"><small className="muted">{T.whichAI}</small><br /><b>{familyName(family)}</b></span><Button size="sm" onClick={() => setChoosing(true)}>{T.changeAI}</Button></div>
-      <Segmented full label={T.howConnect} value={way} onChange={(w: typeof way) => setWay(w)} options={[{ value: "ai", label: T.way.ai! }, { value: "program", label: T.way.program! }]} /></>}
-      <p className="muted">{T.wayText[way]}</p>
       {way === "ai" ? <OwnAI key={family.id} family={family} onMade={async (id) => { await reload(); setMade({ id }); }} /> : (
         <form className="stack loose" onSubmit={(e) => { e.preventDefault(); void attempt(async () => setMade(await call<Agent>("POST", "/agents", { name: label, program: which === "other" ? "" : which, places: place ? [place] : [] } satisfies Schemas["NewAgent"]))); }}>
           {!only && <Choices label={T.which} value={program} onChange={setProgram} options={programs.map((p) => ({ value: p.id, label: p.name, hint: p.id === "other" ? T.otherText : undefined }))} />}
@@ -138,8 +135,9 @@ export function AISettings({ onConnect, onAgent }: { onConnect(k: Kind): void; o
   return (
     <section className="stack" aria-label={T.aiSection}><h2 className="h-section">{T.aiSection}</h2><div className="card rows">
       <div className="line still"><Avatar large name={family ? familyName(family) : "?"} /><span className="grow"><b>{family ? familyName(family) : T.whichAgent}</b><small>{T.sameAI}</small></span><Button size="sm" variant={family ? "ghost" : "secondary"} onClick={() => setChanging(true)}>{family ? T.changeAI : T.choosePlease}</Button></div>
-      {way("ai", MessageCircle, T.inInfrarium, T.insideWay, T.addKey)}{way("program", Terminal, T.inProgram(programName(ai)), T.programWay, T.linkIt)}
+      {way("ai", MessageCircle, T.inInfrarium, T.insideWay, T.addKey)}
     </div>
+      <h2 className="h-section">{T.optional}</h2><div className="card rows">{way("program", Terminal, T.inProgram(programName(ai)), T.programWay, T.linkIt)}</div>
       <p className="muted small">{T.onlyRead}{status && !status.protected && ` ${T.simpleText}`}</p>
       <Dialog open={changing} onClose={() => setChanging(false)} title={T.whichAgent} text={T.oneAI}>{changing && <ChooseAI onDone={() => setChanging(false)} />}</Dialog></section>
   );

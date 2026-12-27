@@ -44,7 +44,7 @@ const usage = `Usage: infrarium [--data-dir DIR] <command> [--json]
   confirm ITEM                  Accept a suggestion (human only)
   forget ITEM|PROJECT           Forget it. Nothing real is touched
   move ITEM|PROJECT [PLACE]     Put it in a place, or at the top
-  undo CHANGE                   Undo a change, by its number in: infrarium activity
+  undo CHANGE                   Undo a change, by its number in: infrarium activity. What a person did in the app is undone there
   projects                      List imported projects
   scene PROJECT                 Show what a project contains
   refresh PROJECT               Read the files again

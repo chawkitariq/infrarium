@@ -76,7 +76,7 @@ The check in B2 is a filter on a complex language, so it must **fail closed**: a
 | C4 | Generated view steals data or acts | Opaque-origin sandboxed frame, no network, redacted data, actions need a human click |
 | C5 | Token read by another program | Owner-only file, rotated. Same limit as A2 |
 | C6 | A web page or another computer calls the MCP address | It listens on this computer only, checks `Host` and `Origin`, and needs the agent's key |
-| C7 | An agent's key leaks from the settings file of a program, where that program keeps it in clear text | One key per agent, with that agent's rights only, never those of a human. Infrarium keeps a hash. Making a new key stops the old one at once, and so does removing the agent. Its use is in the activity |
+| C7 | An agent's key leaks from the settings file of a program, where that program keeps it in clear text | One key per agent, with that agent's rights only, never those of a human. Infrarium keeps a hash. Making a new key stops the old one at once, and so does removing the agent. The activity shows its first call since Infrarium opened, every change and every refusal, but not each reading |
 
 ### D. Data and secrets
 

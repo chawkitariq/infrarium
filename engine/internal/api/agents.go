@@ -353,6 +353,9 @@ func (s *Server) RemoveAgent(ctx context.Context, r RemoveAgentRequestObject) (R
 		return nil, err
 	}
 	s.limitCallers()
+	s.now.Lock()
+	delete(s.work, a.ID)
+	s.now.Unlock()
 	_ = os.Remove(s.keyFile(a.ID)) // the key already opens nothing
 	if err := s.record(ctx, "agent.removed", a.ID, a.Name); err != nil {
 		return nil, err
@@ -368,6 +371,13 @@ func sentence(v string, most int) (string, error) {
 		return "", problem{400, "invalid_text", "Write a shorter text, without special characters."}
 	}
 	return v, nil
+}
+
+func some(v string) *string {
+	if v == "" {
+		return nil
+	}
+	return &v
 }
 
 func (s *Server) name(id string) *string {
@@ -443,7 +453,7 @@ func (s *Server) Show(ctx context.Context, r ShowRequestObject) (ShowResponseObj
 }
 
 func (s *Server) request(r store.Request) Request {
-	out := Request{ID: r.ID, Agent: s.name(r.Agent), Text: r.Text, About: append([]string{}, r.About...), AskedAt: r.AskedAt}
+	out := Request{ID: r.ID, Agent: s.name(r.Agent), AgentID: some(r.Agent), Text: r.Text, About: append([]string{}, r.About...), AskedAt: r.AskedAt}
 	if !r.AnsweredAt.IsZero() {
 		out.Answer, out.AnsweredAt = &r.Answer, &r.AnsweredAt
 	}

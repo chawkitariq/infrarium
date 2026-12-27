@@ -154,7 +154,7 @@ export type Tone = "agent" | "warn" | "danger" | "ok";
 export const Badge = ({ tone, icon: Icon, children }: { tone?: Tone; icon?: LucideIcon; children: ReactNode }) => <span className={cx("badge", tone)}>{Icon && <Icon aria-hidden />}{children}</span>;
 /** Agents are squares, people are circles. Every agent looks the same: no AI has a special place. */
 export const Avatar = ({ name, person, busy, large }: { name: string; person?: boolean; busy?: boolean; large?: boolean }) => (
-  <span className={cx("avatar", person && "person", large && "lg")} aria-hidden>{name.split(/[\s’']+/).filter((w) => !/^d$/i.test(w)).map((w) => w[0]).join("").slice(0, 2).toUpperCase()}{busy !== undefined && <i className={busy ? "busy" : ""} />}</span>
+  <span className={cx("avatar", person && "person", large && "lg")} aria-hidden>{name.split(/[\s’'()]+/).filter((w) => w && !/^d$/i.test(w)).map((w) => w[0]).join("").slice(0, 2).toUpperCase()}{busy !== undefined && <i className={busy ? "busy" : ""} />}</span>
 );
 export const Facts = ({ rows }: { rows: [string, ReactNode][] }) => <dl className="kv">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 export const Figures = ({ rows }: { rows: [string, ReactNode][] }) => <div className="figures">{rows.map(([k, v]) => <div key={k}><span>{k}</span><b>{v}</b></div>)}</div>;

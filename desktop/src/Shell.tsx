@@ -27,7 +27,7 @@ export const START_SEEN: Seen = { page: "world", level: "", view: "3d", lens: "s
 type Side = { is: "thing"; id: string; from?: Side } | { is: "place" } | { is: "add"; way?: Way } | { is: "ask"; about?: string } | { is: "question"; id: string } | { is: "shown" } | { is: "suggestions" };
 
 interface Props {
-  seen: Seen; see(change: Partial<Seen>): void; problem?: string; empty?: boolean;
+  seen: Seen; see(change: Partial<Seen>): void; problem?: string; empty?: boolean; /** Opens with the conversation, after the first steps. */ talk?: boolean;
   /** What an agent last pointed at. The person chooses to look. */
   shown?: Schemas["Shown"]; onPutAway?(): void;
   settings?: { lang: Lang; onLang(l: Lang): void; mode: Mode; onMode(m: Mode): void; onAgain(): void };
@@ -38,13 +38,13 @@ const LENS = { simple: EyeIcon, access: Globe, state: Activity } as const;
 const CTRL = navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl";
 const NONE: string[] = [];
 
-export function Shell({ seen, see, problem, empty, shown, onPutAway, settings, onLeave }: Props) {
+export function Shell({ seen, see, problem, empty, talk: talking, shown, onPutAway, settings, onLeave }: Props) {
   const { world, atlas: whole, tree, theme, agents, requests, talks, work, example } = useAll(), { page, lens } = seen, view = seen.view !== "list" && !canDraw() ? "list" : seen.view;
   const filter = useMemo<Filter>(() => (seen.filter.source && !world.sources.some((s) => s.id === seen.filter.source) ? {} : seen.filter), [seen.filter, world]), isFiltered = !!(filter.source ?? filter.provider);
   const atlas = useMemo(() => (isFiltered ? new Atlas(filtered(world, filter)) : whole), [isFiltered, world, filter, whole]);
   // What was kept may be gone by now.
   const level = atlas.spot(seen.level)?.id ?? "";
-  const [side, setSide] = useState<Side>(), [into, setInto] = useState<string>(), [instead, setInstead] = useState<string>(), [draft, setDraft] = useState<WThing>(), [palette, setPalette] = useState(false), [connect, setConnect] = useState<Kind>(), [agent, setAgent] = useState<string>(), [source, setSource] = useState<string>();
+  const [side, setSide] = useState<Side | undefined>(talking ? { is: "ask" } : undefined), [into, setInto] = useState<string>(), [instead, setInstead] = useState<string>(), [draft, setDraft] = useState<WThing>(), [palette, setPalette] = useState(false), [connect, setConnect] = useState<Kind>(), [agent, setAgent] = useState<string>(), [source, setSource] = useState<string>();
   const eye = useRef<Eye>(null);
 
   /** Goes to a place. A filter that hides it is put away, or the person would land somewhere else. */
@@ -66,7 +66,7 @@ export function Shell({ seen, see, problem, empty, shown, onPutAway, settings, o
   /** The agent of Infrarium is the usual way. A program of the person is linked from the settings. */
   const onConnect = () => setConnect("ai");
   const waiting = requests.filter((r) => !r.answeredAt), question = side?.is === "question" ? requests.find((r) => r.id === side.id) : undefined;
-  const helper = agents.find((a) => a.ai && a.id === seen.agent) ?? agents.find((a) => a.id === seen.agent) ?? agents.find((a) => a.ai) ?? agents[0], talk = helper && talks[helper.id];
+  const helper = agents.find((a) => a.ai && a.id === seen.agent) ?? agents.find((a) => a.ai), talk = helper && talks[helper.id];
   const pointed = useMemo(() => (shown?.ids ?? []).filter((id) => whole.has(id)), [shown, whole]);
   const suggested = useMemo(() => [...world.places, ...world.things].filter((x) => x.suggested).map((x) => x.id).concat(world.links.filter((l) => l.suggested && l.id).map((l) => l.from)), [world]);
   /** The numbered things of what is open, or was open just before. */
@@ -174,7 +174,6 @@ export function Shell({ seen, see, problem, empty, shown, onPutAway, settings, o
   const home = atlas.path(level).findLast((x) => tree.places.has(x)) ?? "", place = into !== undefined && (atlas.spot(into)?.id ?? "") === level ? into : home, raw = tree.chain(level).length > 0;
   const onQuestion = (id: string) => { setSide({ is: "question", id }); show(requests.find((r) => r.id === id)!.about.filter(whole.has)); };
   const onAsk = (id: string) => { see({ page: "world", agent: id }); setSide({ is: "ask" }); };
-  const askLabel = helper && !helper.ai ? T.askTitle(helper.name) : T.askAgent;
   const current = side?.is === "thing" ? side.id : side?.is === "ask" ? side.about : undefined;
   const where = [level ? `the place ${atlas.name(level)}${raw ? ` [[${level}]]` : ""}` : "everything", current && current !== INTERNET && `and has selected ${atlas.name(current)} [[${current}]]`].filter(Boolean).join(" ");
   const panel = side && page === "world" && (
@@ -186,12 +185,12 @@ export function Shell({ seen, see, problem, empty, shown, onPutAway, settings, o
     : side.is === "question" ? question && <QuestionPanel key={question.id} request={question} onSee={visit} onClose={close} />
     : side.is === "shown" ? shown && <Panel title={T.pointsAt(shown.agent ?? T.commandLine, pointed.length)} start={<Avatar large name={shown.agent ?? T.commandLine} />} onClose={close} footer={<Button full onClick={() => { onPutAway?.(); close(); }}>{T.putAway}</Button>}>{shown.note && <p>{shown.note}</p>}<Numbered ids={pointed} onSee={visit} /></Panel>
     : side.is === "suggestions" ? <Panel title={T.suggested(suggested.length)} sub={T.suggestionsText} onClose={close}>{suggested.length ? <div>{[...new Set(suggested)].map((id) => <Line key={id} title={whole.name(id)} text={whole.where(id) || T.all} onClick={() => visit(id)} />)}</div> : <p className="muted">{T.noneLeft}</p>}</Panel>
-    : <AskPanel agent={helper} onAgent={(a) => see({ agent: a })} where={where} level={level} about={side.about} onForget={() => setSide({ is: "ask" })} onSee={visit} onClose={close} onConnect={onConnect} onVisit={visit} onQuestion={onQuestion} />
+    : <AskPanel agent={helper} onAgent={(a) => see({ agent: a })} where={where} level={level} about={side.about} onForget={() => setSide({ is: "ask" })} onSee={visit} onClose={close} onConnect={onConnect} />
   );
   const nothing = view !== "list" && !scene.things.some((t) => t.place === level || (t.id !== INTERNET && atlas.within(t.id, level))) && !scene.places.some((p) => p.parent === level) && !draft;
   const only = isFiltered && <Banner icon={ListFilter} action={<Button size="sm" variant="ghost" onClick={() => see({ filter: {} })}>{T.showAll}</Button>}><b>{T.only(filterName ?? "")}</b></Banner>;
   const lines = <Now onShown={shown && pointed.length ? () => { setSide({ is: "shown" }); show(pointed); } : undefined} shown={shown} pointed={pointed.length} suggested={suggested.length} onSuggestions={() => setSide({ is: "suggestions" })}
-    onQuestion={onQuestion} onConnect={onConnect} onAgent={() => see({ page: "agents" })} onChanges={() => see({ page: "changes" })} onAsk={onAsk} onHide={() => see({ tray: false })} />;
+    onQuestion={onQuestion} onConnect={onConnect} onAgent={() => see({ page: "agents" })} onChanges={() => see({ page: "changes" })} onAsk={(id) => (agents.find((a) => a.id === id)?.ai ? onAsk(id) : see({ page: "agents" }))} onHide={() => see({ tray: false })} />;
   const calls = waiting.length + (pointed.length && shown ? 1 : 0) + (suggested.length ? 1 : 0), tray = !example && seen.tray, decide = waiting.length + new Set(suggested).size;
 
   return (
@@ -219,14 +218,14 @@ export function Shell({ seen, see, problem, empty, shown, onPutAway, settings, o
             {unread && <Button size="sm" variant="ghost" icon={TriangleAlert} style={{ color: "var(--warn)" }} onClick={() => setSource(unread.id)}>{T.unreadable(world.sources.filter((s) => s.problem).length)}</Button>}
             <span className="grow" />
             {example ? <Button variant="primary" icon={Plus} onClick={() => add()}>{T.exampleLeave}</Button> : <>
-              <Menu label={T.addOther} trigger={<Button variant="ghost" icon={Plus}>{T.add}</Button>} items={[{ label: askLabel, icon: MessageCircle, onSelect: ask }, { group: T.showExisting }, { label: T.code, icon: FileCode2, onSelect: () => add("code") }, { label: T.servers, icon: Terminal, onSelect: () => add("servers") }, "line", { label: T.withForm, icon: Pencil, onSelect: () => add() }]} />
-              <Button variant="primary" icon={MessageCircle} aria-pressed={side?.is === "ask"} onClick={ask}>{askLabel}</Button></>}
+              <Menu label={T.addOther} trigger={<Button variant="ghost" icon={Plus}>{T.add}</Button>} items={[{ label: T.askAgent, icon: MessageCircle, onSelect: ask }, { group: T.showExisting }, { label: T.code, icon: FileCode2, onSelect: () => add("code") }, { label: T.servers, icon: Terminal, onSelect: () => add("servers") }, "line", { label: T.withForm, icon: Pencil, onSelect: () => add() }]} />
+              <Button variant="primary" icon={MessageCircle} aria-pressed={side?.is === "ask"} onClick={ask}>{T.askAgent}</Button></>}
           </header>
           <div className="stage">
             <div className="canvas">
               {view === "list" ? <Listing level={level} atlas={atlas} only={only} selected={current} onSelect={open} />
                 : <World {...scene} level={level} onLevel={enter} selected={drawn} onSelect={select} flat={view === "2d"} theme={theme} eye={eye} pins={[...pins, ...hands]} lit={lit} inset={{ left: tray && (view === "2d" || pins.length) ? 300 : 0, bottom: 44, top: lens !== "simple" || isFiltered || example ? 40 : 0 }} placeLabel={placeLabel} note={note} />}
-              {nothing && !side && <div className="nothing"><Empty icon={FolderSearch} title={isFiltered ? T.hidden : empty ? T.noWorld : T.emptyLevel} text={isFiltered ? "" : T.emptyText} action={isFiltered ? <Button onClick={() => see({ filter: {} })}>{T.showAll}</Button> : <div className="row"><Button variant="primary" icon={MessageCircle} onClick={ask}>{askLabel}</Button><Button icon={FileCode2} onClick={() => add("code")}>{T.code}</Button></div>} /></div>}
+              {nothing && !side && <div className="nothing"><Empty icon={FolderSearch} title={isFiltered ? T.hidden : empty ? T.noWorld : T.emptyLevel} text={isFiltered ? "" : T.emptyText} action={isFiltered ? <Button onClick={() => see({ filter: {} })}>{T.showAll}</Button> : <div className="row"><Button variant="primary" icon={MessageCircle} onClick={ask}>{T.askAgent}</Button><Button icon={FileCode2} onClick={() => add("code")}>{T.code}</Button></div>} /></div>}
 
               {view !== "list" && (example || isFiltered || lens !== "simple") && <div className="over" data-tray={tray || undefined}>
                 {lens !== "simple" ? <Banner icon={LENS[lens]} action={<Button size="sm" variant="ghost" onClick={() => see({ lens: "simple" })}>{T.leave}</Button>}><b>{T.lens[lens]}.</b> {T.lensText[lens]}</Banner>
@@ -250,7 +249,7 @@ export function Shell({ seen, see, problem, empty, shown, onPutAway, settings, o
             </div>
             {panel && <div className="dock">{panel}</div>}
           </div>
-        </> : page === "agents" ? <><div className="bar" /><Agents onConnect={setConnect} onAsk={onAsk} onSettings={() => see({ page: "settings" })} onVisit={visit} onQuestion={onQuestion} /></>
+        </> : page === "agents" ? <><div className="bar" /><Agents onConnect={onConnect} onAsk={onAsk} onVisit={visit} onQuestion={onQuestion} /></>
           : page === "changes" ? <><div className="bar" /><Changes suggested={suggested} onQuestion={onQuestion} onVisit={visit} onSource={setSource} onAgent={() => see({ page: "agents" })} /></>
           : <><div className="bar" /><Settings {...settings} onSource={setSource} onConnect={setConnect} onAgent={setAgent} /></>}
       </div>
@@ -265,8 +264,8 @@ function Now({ shown, pointed, suggested, onShown, onSuggestions, onQuestion, on
   const { agents, requests, events } = useAll(), doing = useDoing(), [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30_000); return () => clearInterval(t); }, []);
   const waiting = requests.filter((r) => !r.answeredAt), working = agents.filter(doing);
-  const told = waiting.slice(0, 3).map((r) => r.agent); // their question says it already
-  const last = agents.filter((a) => a.seenAt && !working.includes(a) && !told.includes(a.name)).sort((a, b) => b.seenAt!.localeCompare(a.seenAt!)).slice(0, 3);
+  const told = waiting.slice(0, 3).map((r) => r.agentId); // their question says it already
+  const last = agents.filter((a) => a.seenAt && !working.includes(a) && !told.includes(a.id)).sort((a, b) => b.seenAt!.localeCompare(a.seenAt!)).slice(0, 3);
   const latest = last.length ? undefined : events.find(did), quiet = !waiting.length && !working.length && !suggested && !onShown;
   return (
     <section className="tray" aria-label={T.now}>

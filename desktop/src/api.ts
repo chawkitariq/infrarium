@@ -884,6 +884,7 @@ export interface components {
             id: string;
             /** @description Its name */
             agent?: string;
+            agentId?: string;
             text: string;
             about: string[];
             /** Format: date-time */

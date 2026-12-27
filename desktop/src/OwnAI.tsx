@@ -3,7 +3,7 @@ import { useState } from "react";
 import { FORMATS, type Format } from "./ais";
 import { call, type Schemas } from "./client";
 import { PlaceField, Problem, useAll } from "./common";
-import { Banner, Button, Field, Input, Select } from "./ds";
+import { Banner, Button, Field, Input, More, Select } from "./ds";
 import { language, T } from "./text";
 import { explain } from "./words";
 
@@ -21,7 +21,7 @@ export function OwnAI({ family, onMade }: { family: Schemas["AIFamily"]; onMade(
   const [variable, setVariable] = useState("");
   const [models, setModels] = useState<string[]>();
   const [model, setModel] = useState("");
-  const [tokens, setTokens] = useState("1000000");
+  const [tokens, setTokens] = useState("200000");
   const [place, setPlace] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -73,8 +73,10 @@ export function OwnAI({ family, onMade }: { family: Schemas["AIFamily"]; onMade(
           : <Input {...p} value={model} onChange={(e) => setModel(e.target.value)} />)}</Field></div>
           {keyIn !== "env" && !models?.length && <Button disabled={busy || !hasKey} onClick={list}>{T.listModels}</Button>}</div>
         <Field label={T.monthly} hint={T.monthlyText}>{(p) => <Input {...p} type="number" min={1000} step={1000} value={tokens} onChange={(e) => setTokens(e.target.value)} />}</Field>
+        <More title={T.nameAndLimits}><div className="stack loose" style={{ padding: "8px 0" }}>
         <Field label={T.itsName}>{(p) => <Input {...p} value={name} maxLength={120} placeholder={id === "other" ? model : family.name} onChange={(e) => setName(e.target.value)} />}</Field>
         <PlaceField label={T.maySee} empty={T.everything} value={place} onChange={setPlace} />
+        </div></More>
         <Button type="submit" variant="primary" size="lg" full busy={busy} disabled={!hasKey || !model.trim() || !(Number(tokens) >= 1000)}>{T.addAI}</Button>
       </>}
       {problem && <Problem>{problem}</Problem>}

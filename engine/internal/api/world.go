@@ -233,6 +233,9 @@ func (s *Server) AddItem(ctx context.Context, r AddItemRequestObject) (AddItemRe
 			if k.ConfirmedBy == "" && c.Actor == "human" {
 				return s.confirm(ctx, k)
 			}
+			if len(i.Known) > 0 && !slices.Equal(i.Known, k.Known) {
+				return nil, problem{409, "same_name", "Something with this name and kind is already there: " + k.ID + ". Change that one, or give this one another name."}
+			}
 			return AddItem200JSONResponse(item(k)), nil
 		}
 	}
@@ -447,7 +450,9 @@ func (s *Server) UndoChange(ctx context.Context, r UndoChangeRequestObject) (Und
 		again.Imported = edit.Removed.ID
 	}
 	err = s.edited(ctx, "change.undone", e.Target, e.Name, again, func() error {
-		return s.moving(func(world.World) error { return s.Store.Undo(r.Seq, edit) })
+		return s.moving(func(w world.World) error {
+			return s.Store.Undo(r.Seq, edit, func(id string) bool { return there(w, id) })
+		})
 	})
 	if errors.Is(err, store.ErrChangedSince) {
 		return nil, problem{409, "changed_since", "Something changed since. Undo the later changes first."}
@@ -505,6 +510,17 @@ func (s *Server) RemoveItem(ctx context.Context, r RemoveItemRequestObject) (Rem
 	}
 	if err := within(ctx, w, i, i.Parent); err != nil {
 		return nil, err
+	}
+	all, err := s.Store.Items()
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range all { // its links go with it, also those that reach further
+		if l.Sort == "link" && (l.From == i.ID || l.To == i.ID) {
+			if err := within(ctx, w, l, ""); err != nil {
+				return nil, err
+			}
+		}
 	}
 	err = s.edited(ctx, "item.removed", i.ID, called(w, i), store.Edit{}, func() error {
 		return s.moving(func(world.World) error { return s.Store.RemoveItem(i.ID) })
