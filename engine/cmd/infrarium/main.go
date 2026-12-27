@@ -63,7 +63,7 @@ const usage = `Usage: infrarium [--data-dir DIR] <command> [--json]
   ai [FAMILY]                   Show the one AI that works here, or choose it (human only)
   connect-ai NAME FORMAT ADDRESS MODEL [KEY_VARIABLE|none] [TOKENS]
                                 Make an agent from an AI address and your own key (human only). FORMAT is
-                                messages, responses or chat. TOKENS is its monthly limit
+                                messages, responses or chat. TOKENS is a monthly limit, if you want one
   ask-ai AGENT QUESTION         Ask it something
   models FORMAT ADDRESS         List the models of an address
   save-key AGENT                Give its key again. It stays in the system's store

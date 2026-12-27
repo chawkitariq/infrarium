@@ -8,7 +8,7 @@ import { language, T } from "./text";
 import { explain } from "./words";
 
 export interface Line { from: "you" | "agent" | "problem"; text: string }
-export interface Talk { lines: Line[]; doing?: string; busy: boolean; tokens?: number; limit?: number }
+export interface Talk { lines: Line[]; doing?: string; busy: boolean; tokens?: number; limit?: number; /** The one that really answered. */ model?: string }
 export type Talks = Record<string, Talk>;
 const NONE: Talk = { lines: [], busy: false };
 
@@ -19,7 +19,7 @@ export function useTalks() {
   useEffect(() => window.infrarium.onAgent((id, e) => change(id, (t) => {
     switch (e.type) {
       case "tool": return { ...t, doing: e.tool };
-      case "answer": return { ...t, lines: [...t.lines, { from: "agent", text: e.text ?? "" }], tokens: e.tokens, limit: e.limit };
+      case "answer": return { ...t, lines: [...t.lines, { from: "agent", text: e.text ?? "" }], tokens: e.tokens, limit: e.limit, model: e.model };
       case "problem": return { ...t, lines: [...t.lines, { from: "problem", text: explain({ code: e.code ?? "", message: e.message ?? "" }) }] };
       case "done": return { ...t, doing: undefined, busy: false };
     }
@@ -60,14 +60,15 @@ export function AskPanel({ agent, onAgent, where, level, about, onForget, onSee,
   const ideas = about ? T.askAboutLike : T.askLike;
   return (
     <Panel title={T.askAgent} onClose={onClose}
-      sub={same.length > 1 ? <Select quiet label={T.askWho} value={agent.id} onChange={onAgent} options={same.map((a) => ({ value: a.id, label: a.name }))} /> : `${agent.name}, ${T.here}`}
+      sub={same.length > 1 ? <Select quiet label={T.askWho} value={agent.id} onChange={onAgent} options={same.map((a) => ({ value: a.id, label: a.name }))} /> : agent.name}
       footer={<form className="stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); void send(text.trim()); }}>
         <div className="row small muted">{about ? <><span className="ellipsis">{T.about} <b>{atlas.name(about)}</b></span><IconButton size="sm" icon={X} label={T.forgetAbout} onClick={onForget} /></> : <span className="ellipsis">{T.hereIs} <b>{level ? atlas.name(level) : T.allText.toLowerCase()}</b></span>}</div>
         <textarea className="input" rows={3} maxLength={4000} autoFocus aria-label={T.yourQuestion} placeholder={about ? T.askChange : T.askSomething} value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text.trim()); } }} />
         {talk.busy ? <Button full icon={Square} onClick={() => void window.infrarium.aiStop(agent.id)}>{T.stop}</Button> : <Button type="submit" variant="agent" full disabled={!text.trim()}>{T.send}</Button>}
-        {talk.tokens !== undefined && talk.limit && <p className="muted small">{T.used(talk.tokens, talk.limit)}</p>}
+        {talk.tokens !== undefined && talk.limit && <p className="muted small">{T.usedOf(talk.tokens, talk.limit)}</p>}
       </form>}>
+      <p className="muted small">{T.model} <b>{talk.model ?? agent.ai?.model}</b></p>
       {!talk.lines.length && !talk.busy ? (
         <div className="stack"><p className="muted">{T.askText}</p>{ideas.map((q) => <Button key={q} className="idea" onClick={() => (q.endsWith("…") ? setText(q.slice(0, -1)) : void send(q))}>{q}</Button>)}</div>
       ) : (

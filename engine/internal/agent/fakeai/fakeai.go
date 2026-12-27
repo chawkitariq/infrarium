@@ -47,8 +47,12 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body := string(b)
 	f.Bodies = append(f.Bodies, body)
 	// The last thing said decides: a question gets a tool call, a result gets the answer.
-	var in struct{ Messages, Input []json.RawMessage }
+	var in struct {
+		Model           string
+		Messages, Input []json.RawMessage
+	}
 	_ = json.Unmarshal(b, &in)
+	exact := in.Model + "-exact" // a short name often stands for a dated one
 	all := append(in.Messages, in.Input...)
 	last := string(all[len(all)-1])
 	back := strings.Contains(last, "call-1")
@@ -58,23 +62,23 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/v1/messages":
 		if back {
-			reply(200, m{"content": []m{{"type": "text", "text": f.Answer}}, "stop_reason": "end_turn", "usage": m{"input_tokens": 50, "cache_read_input_tokens": 40, "output_tokens": 10}})
+			reply(200, m{"model": exact, "content": []m{{"type": "text", "text": f.Answer}}, "stop_reason": "end_turn", "usage": m{"input_tokens": 50, "cache_read_input_tokens": 40, "output_tokens": 10}})
 			return
 		}
-		reply(200, m{"content": []m{{"type": "thinking", "thinking": "", "signature": "signed-thought"}, {"type": "tool_use", "id": "call-1", "name": "world_overview", "input": m{}}},
+		reply(200, m{"model": exact, "content": []m{{"type": "thinking", "thinking": "", "signature": "signed-thought"}, {"type": "tool_use", "id": "call-1", "name": "world_overview", "input": m{}}},
 			"stop_reason": "tool_use", "usage": m{"input_tokens": 90, "output_tokens": 10}})
 	case "/responses":
 		if back {
-			reply(200, m{"status": "completed", "output": []m{{"type": "message", "role": "assistant", "content": []m{{"type": "output_text", "text": f.Answer}}}}, "usage": m{"total_tokens": 100}})
+			reply(200, m{"model": exact, "status": "completed", "output": []m{{"type": "message", "role": "assistant", "content": []m{{"type": "output_text", "text": f.Answer}}}}, "usage": m{"total_tokens": 100}})
 			return
 		}
-		reply(200, m{"status": "completed", "output": []m{{"type": "function_call", "call_id": "call-1", "name": "world_overview", "arguments": "{}", "note": "signed-thought"}}, "usage": m{"total_tokens": 100}})
+		reply(200, m{"model": exact, "status": "completed", "output": []m{{"type": "function_call", "call_id": "call-1", "name": "world_overview", "arguments": "{}", "note": "signed-thought"}}, "usage": m{"total_tokens": 100}})
 	case "/chat/completions":
 		if back {
-			reply(200, m{"choices": []m{{"message": m{"role": "assistant", "content": f.Answer}, "finish_reason": "stop"}}, "usage": m{"total_tokens": 100}})
+			reply(200, m{"model": exact, "choices": []m{{"message": m{"role": "assistant", "content": f.Answer}, "finish_reason": "stop"}}, "usage": m{"total_tokens": 100}})
 			return
 		}
-		reply(200, m{"choices": []m{{"message": m{"role": "assistant", "content": nil, "reasoning_content": "signed-thought",
+		reply(200, m{"model": exact, "choices": []m{{"message": m{"role": "assistant", "content": nil, "reasoning_content": "signed-thought",
 			"tool_calls": []m{{"id": "call-1", "type": "function", "function": m{"name": "world_overview", "arguments": "{}"}}}}, "finish_reason": "tool_calls"}}, "usage": m{"total_tokens": 100}})
 	default:
 		reply(404, m{"error": m{"message": "unknown path"}})

@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -18,7 +19,8 @@ type Event struct {
 	Text    string `json:"text,omitempty"`
 	Code    string `json:"code,omitempty"`
 	Tokens  int64  `json:"tokens,omitempty"`
-	Limit   int64  `json:"limit,omitempty"`
+	Limit   int64  `json:"limit,omitempty"` // when the person set one
+	Model   string `json:"model,omitempty"` // the one that answered, as its provider names it
 	Message string `json:"message,omitempty"`
 }
 
@@ -42,10 +44,11 @@ You are the agent inside the Infrarium window. The person reads your answer besi
 type Agent struct {
 	Call tools.Call
 	// Key finds the key of the AI. Tests replace it.
-	Key  func(id, address, reference string) (string, error)
-	mu   sync.Mutex
-	talk messages
-	of   string // the format and model of talk
+	Key    func(id, address, reference string) (string, error)
+	mu     sync.Mutex
+	talk   messages
+	of     string // the format and model of talk
+	format string
 	// turns says where each question begins, and whole where the last answer ends.
 	turns []int
 	whole int
@@ -76,7 +79,8 @@ func (a *Agent) forget() {
 			if i == len(a.turns)-1 {
 				end = a.whole
 			}
-			a.talk = slices.Clone(a.talk[end:])
+			// A provider can tie its reasoning to all that came before it, and refuse it once that is gone.
+			a.talk = formats[a.format].bare(slices.Clone(a.talk[end:]))
 			var left []int
 			for _, t := range a.turns[i+1:] {
 				left = append(left, t-end)
@@ -141,7 +145,7 @@ func (a *Agent) ask(ctx context.Context, question, where string, say func(Event)
 		return errFormat
 	}
 	if key := ai.Format + " " + ai.Model; a.of != key { // what one model wrote may mean nothing to another
-		a.talk, a.turns, a.whole, a.of = nil, nil, 0, key
+		a.talk, a.turns, a.whole, a.of, a.format = nil, nil, 0, key, ai.Format
 	}
 	a.forget()
 	a.turns = append(a.turns, len(a.talk))
@@ -168,7 +172,11 @@ func (a *Agent) ask(ctx context.Context, question, where string, say func(Event)
 				return Problem{"ai_empty", "The AI gave no answer. Ask in another way."}
 			}
 			a.whole = len(a.talk)
-			say(Event{Type: "answer", Text: turn.Text, Tokens: usage.Tokens, Limit: self.Ai.MonthlyTokens})
+			done := Event{Type: "answer", Text: turn.Text, Tokens: usage.Tokens, Model: cmp.Or(turn.Model, ai.Model)}
+			if self.Ai.MonthlyTokens != nil {
+				done.Limit = *self.Ai.MonthlyTokens
+			}
+			say(done)
 			return nil
 		}
 		var results []Result

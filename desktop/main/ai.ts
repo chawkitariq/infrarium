@@ -3,7 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 
 export interface Refusal { code: string; message: string }
-export interface AgentEvent { type: "tool" | "answer" | "problem" | "done"; tool?: string; text?: string; code?: string; message?: string; tokens?: number; limit?: number }
+export interface AgentEvent { type: "tool" | "answer" | "problem" | "done"; tool?: string; text?: string; code?: string; message?: string; tokens?: number; limit?: number; model?: string }
 
 function refused(errors: string): Refusal {
   try {

@@ -21,7 +21,6 @@ export function OwnAI({ family, onMade }: { family: Schemas["AIFamily"]; onMade(
   const [variable, setVariable] = useState("");
   const [models, setModels] = useState<string[]>();
   const [model, setModel] = useState("");
-  const [tokens, setTokens] = useState("200000");
   const [place, setPlace] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,7 +44,7 @@ export function OwnAI({ family, onMade }: { family: Schemas["AIFamily"]; onMade(
   const make = () => run(async () => {
     const agent = await call<Agent>("POST", "/agents", {
       name: name.trim() || (id === "other" ? model : family.name), places: place ? [place] : [],
-      ai: { format: format as Format, address: where, model: model.trim(), key: keyIn === "env" ? `env:${variable.trim()}` : keyIn, monthlyTokens: Number(tokens) },
+      ai: { format: format as Format, address: where, model: model.trim(), key: keyIn === "env" ? `env:${variable.trim()}` : keyIn },
     } satisfies Schemas["NewAgent"]);
     const refusal = keyIn === "system" ? await window.infrarium.aiKey(agent.id, key.trim()) : undefined;
     if (refusal) {
@@ -72,12 +71,11 @@ export function OwnAI({ family, onMade }: { family: Schemas["AIFamily"]; onMade(
           ? <Select id={p.id} label={T.model} value={model} onChange={setModel} options={[{ value: "", label: T.choosePlease }, ...models.map((m) => ({ value: m, label: m }))]} />
           : <Input {...p} value={model} onChange={(e) => setModel(e.target.value)} />)}</Field></div>
           {keyIn !== "env" && !models?.length && <Button disabled={busy || !hasKey} onClick={list}>{T.listModels}</Button>}</div>
-        <Field label={T.monthly} hint={T.monthlyText}>{(p) => <Input {...p} type="number" min={1000} step={1000} value={tokens} onChange={(e) => setTokens(e.target.value)} />}</Field>
         <More title={T.nameAndLimits}><div className="stack loose" style={{ padding: "8px 0" }}>
         <Field label={T.itsName}>{(p) => <Input {...p} value={name} maxLength={120} placeholder={id === "other" ? model : family.name} onChange={(e) => setName(e.target.value)} />}</Field>
         <PlaceField label={T.maySee} empty={T.everything} value={place} onChange={setPlace} />
         </div></More>
-        <Button type="submit" variant="primary" size="lg" full busy={busy} disabled={!hasKey || !model.trim() || !(Number(tokens) >= 1000)}>{T.addAI}</Button>
+        <Button type="submit" variant="primary" size="lg" full busy={busy} disabled={!hasKey || !model.trim()}>{T.addAI}</Button>
       </>}
       {problem && <Problem>{problem}</Problem>}
     </form>

@@ -46,7 +46,7 @@ func TestABuiltInAgentKeepsItsKeyToItself(t *testing.T) {
 	defer web.Close()
 	person := client{dir: dir}
 	var a api.Agent
-	if err := person.call("human", "POST", "/v1/agents", api.NewAgent{Name: "Helper", Ai: &api.AI{Format: "chat", Address: web.URL + "/", Model: "small-1", Key: "env:TEST_AI_KEY", MonthlyTokens: 1000}}, &a); err != nil {
+	if err := person.call("human", "POST", "/v1/agents", api.NewAgent{Name: "Helper", Ai: &api.AI{Format: "chat", Address: web.URL + "/", Model: "small-1", Key: "env:TEST_AI_KEY", MonthlyTokens: new(int64(1000))}}, &a); err != nil {
 		t.Fatal(err)
 	}
 	c := exec.Command(bin, "--data-dir", dir, "agent", a.ID)

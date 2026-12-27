@@ -283,7 +283,7 @@ paths:
   /v1/self/usage:
     post:
       operationId: recordUsage
-      summary: Count what a built-in agent used, or ask for room before a call. Refused once the monthly limit is reached
+      summary: Count what a built-in agent used, or ask for room before a call. Refused once the monthly limit is reached, when the person set one
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: "#/components/schemas/Used" } } }
@@ -700,7 +700,7 @@ components:
         name: { type: string }
         places: { type: array, items: { type: string }, maxItems: 50, description: Empty for everything }
         model: { type: string, description: Of a built-in agent. Its address never changes, so that its key goes nowhere else }
-        monthlyTokens: { type: integer, format: int64, minimum: 1000 }
+        monthlyTokens: { type: integer, format: int64, minimum: 0, description: 0 for no limit }
     Agent:
       type: object
       required: [id, name, program, places, command, args, addedAt]
@@ -747,13 +747,13 @@ components:
     AI:
       type: object
       description: The AI behind a built-in agent. The engine never calls it, and never sees its key
-      required: [format, address, model, key, monthlyTokens]
+      required: [format, address, model, key]
       properties:
         format: { type: string, enum: [messages, responses, chat], description: "How the address is spoken to: Anthropic Messages, OpenAI Responses or Chat Completions" }
         address: { type: string, description: "Its base address. Encrypted (https), unless it is on this computer" }
         model: { type: string }
         key: { type: string, description: "Where its key is: system (the system's credential store), env:NAME (an environment variable) or none" }
-        monthlyTokens: { type: integer, format: int64, minimum: 1000, description: It stops for the month when this is used }
+        monthlyTokens: { type: integer, format: int64, minimum: 1, description: "A limit the person asked for: it stops for the month when this is used. Missing for no limit" }
     Used:
       type: object
       required: [tokens]

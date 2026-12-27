@@ -39,7 +39,7 @@
 | D-33 | Four menu entries: World, Changes, Agents, Settings | Decided by the owner, 2026-12-26 |
 | D-34 | Trust names one connection per provider at most, instead of one AWS profile (replaces that part of D-27) | Chosen by Claude, easy to change |
 | D-35 | Built-in agents speak the three HTTP formats directly, without a provider's library. Replaces the planned `anthropic-sdk-go`, which would have given one provider a path of its own | Chosen by Claude, easy to change |
-| D-36 | The limit of a built-in agent is a number of tokens a month, not a price, because prices per model are not known yet | Chosen by Claude, easy to change |
+| D-36 | A built-in agent has **no limit of tokens** unless the person sets one, by month. A limit is in tokens, not a price, because prices per model are not known yet. Infrarium counts either way | Asked by the owner, 2026-12-27. Replaces the default limit chosen by Claude |
 | D-37 | The new interface uses Base UI and Lucide. They come in with it, once the owner approved its design | Accepted by the owner, 2026-12-26 |
 | D-38 | Agents of the person connect over HTTP by default, on this computer only, with a key of their own. Starting a command stays for programs that cannot | Decided by the owner, 2026-12-27 |
 | D-39 | One family of AI at a time for the whole app, the same with a key and over MCP. Infrarium still favours none. It cannot check what a program of the person really uses, and says so | Decided by the owner, 2026-12-27 |
@@ -47,6 +47,7 @@
 | D-41 | The Agents page shows work only. The AI, keys and connections are in Settings. The agent inside Infrarium and a program of the person are never in one list | Asked by the owner, 2026-12-27; solution chosen by Claude |
 | D-42 | **The agent of Infrarium is the central part of the platform. MCP is a secondary option.** Both keep the same tools, rules and approvals. The platform must stay usable without any AI: seeing, drawing and undoing never need one | First sentence and MCP decided by the owner, 2026-12-27; the rest is how Claude reads it |
 | D-43 | After Milestone 1b: simulation and cost first, as planned. A more solid agent, with a resource dropped and linked by it, comes next | Order decided by the owner, 2026-12-27. The start of Milestone 2 waits for the approval of 1b |
+| D-44 | Claude, Codex, DeepSeek, Gemini and any compatible AI are offered on equal terms to the built-in agent, in alphabetical order. The model that answers is always shown, under the name its provider gives | Asked by the owner, 2026-12-27 |
 
 D-12, D-19 and D-20 are slightly **stricter than the brief's table** in Full access. Approving the documents accepts that.
 

@@ -26,9 +26,9 @@ func family(id, name string, format AIFamilyFormat, address string, programs ...
 // in alphabetical order. None comes first for any other reason.
 var Families = []AIFamily{
 	family("claude", "Claude (Anthropic)", "messages", "https://api.anthropic.com", AIProgram{"claude-code", "Claude Code"}),
+	family("gpt", "Codex and GPT (OpenAI)", "responses", "https://api.openai.com/v1", AIProgram{"codex", "Codex"}),
 	family("deepseek", "DeepSeek", "chat", "https://api.deepseek.com"),
 	family("gemini", "Gemini (Google)", "chat", "https://generativelanguage.googleapis.com/v1beta/openai", AIProgram{"antigravity", "Antigravity CLI"}, AIProgram{"gemini", "Gemini CLI"}),
-	family("gpt", "GPT and Codex (OpenAI)", "responses", "https://api.openai.com/v1", AIProgram{"codex", "Codex"}),
 	family(other, "Other", "", ""),
 }
 

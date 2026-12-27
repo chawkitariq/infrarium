@@ -35,7 +35,7 @@ func (e *engine) call(_ context.Context, method, path string, body, out any) err
 		v = api.Agent{ID: "agt_0123456789abcdef", Ai: &e.ai}
 	case "/v1/self/usage":
 		n := body.(api.Used).Tokens
-		if n == 0 && e.used >= e.ai.MonthlyTokens {
+		if n == 0 && e.ai.MonthlyTokens != nil && e.used >= *e.ai.MonthlyTokens {
 			return Problem{"limit_reached", "enough"}
 		}
 		e.used += n
@@ -49,7 +49,7 @@ func setup(t *testing.T, format string, h http.Handler) (*Agent, *engine) {
 	pause = time.Millisecond
 	s := httptest.NewServer(h)
 	t.Cleanup(s.Close)
-	e := &engine{ai: api.AI{Format: api.AIFormat(format), Address: s.URL, Model: "small-1", Key: "system", MonthlyTokens: 1000}}
+	e := &engine{ai: api.AI{Format: api.AIFormat(format), Address: s.URL, Model: "small-1", Key: "system"}}
 	return &Agent{Call: e.call, Key: func(_, address, _ string) (string, error) { return secret, nil }}, e
 }
 
@@ -72,7 +72,7 @@ func TestTheSameConversationInEachFormat(t *testing.T) {
 			f := &fakeai.Fake{Key: secret, Answer: "Two servers."}
 			a, e := setup(t, format, f)
 			got := ask(a, "What is here?")
-			if types(got) != "tool answer done" || got[1].Text != "Two servers." || got[1].Tokens != 200 {
+			if types(got) != "tool answer done" || got[1].Text != "Two servers." || got[1].Tokens != 200 || got[1].Limit != 0 || got[1].Model != "small-1-exact" {
 				t.Fatalf("%+v", got)
 			}
 			if got := ask(a, "And then?"); types(got) != "tool answer done" {
@@ -104,12 +104,12 @@ func TestTheSameConversationInEachFormat(t *testing.T) {
 func TestItStopsAtItsMonthlyLimit(t *testing.T) {
 	f := &fakeai.Fake{Key: secret, Answer: "ok"}
 	a, e := setup(t, "chat", f)
-	e.ai.MonthlyTokens = 100
+	e.ai.MonthlyTokens = new(int64(100))
 	if got := types(ask(a, "x")); got != "tool problem:limit_reached done" || len(f.Bodies) != 1 {
 		t.Error(got, len(f.Bodies))
 	}
 	// The question that failed left nothing broken behind.
-	e.ai.MonthlyTokens = 1000
+	e.ai.MonthlyTokens = nil
 	if got := types(ask(a, "y")); got != "tool answer done" || strings.Contains(f.Bodies[1], `"x"`) {
 		t.Error(got, f.Bodies[1])
 	}
@@ -273,7 +273,6 @@ func TestAConversationStaysWhole(t *testing.T) {
 		r.Body = io.NopCloser(strings.NewReader(last))
 		fake.ServeHTTP(w, r)
 	}))
-	e.ai.MonthlyTokens = 1e9
 	ask(a, "q-first")
 	ask(a, "q-second")
 	e.ai.Model, fail = "big-1", true
@@ -298,5 +297,24 @@ func TestAConversationStaysWhole(t *testing.T) {
 	a.Reset()
 	if ask(a, "new"); strings.Contains(last, `"Dx`) {
 		t.Error("a new conversation remembers the old one")
+	}
+}
+
+// Claude refuses its own reasoning once what came before it is gone.
+func TestALongConversationLeavesNoReasoningBehind(t *testing.T) {
+	f := &fakeai.Fake{Key: secret, Answer: "ok"}
+	a, _ := setup(t, "messages", f)
+	big := strings.Repeat("x", 90_000)
+	for _, q := range []string{"A", "B", "C", "D"} {
+		if got := types(ask(a, q+big)); got != "tool answer done" {
+			t.Fatal(got)
+		}
+	}
+	kept, cut := f.Bodies[4], f.Bodies[6] // the first request of the third and of the fourth question
+	if strings.Count(kept, "signed-thought") != 2 {
+		t.Error("nothing was dropped yet, so the reasoning had to stay")
+	}
+	if strings.Contains(cut, `"Ax`) || strings.Contains(cut, "signed-thought") || strings.Count(cut, `"tool_use"`) != strings.Count(cut, `"tool_result"`) || len(f.Strange) > 0 {
+		t.Error("the reasoning stayed without what it depends on", f.Strange)
 	}
 }

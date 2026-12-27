@@ -25,7 +25,7 @@ type AI struct {
 	Address       string `json:"address"`
 	Model         string `json:"model"`
 	Key           string `json:"key"`
-	MonthlyTokens int64  `json:"monthlyTokens"`
+	MonthlyTokens int64  `json:"monthlyTokens"` // 0 for no limit
 }
 
 func (a *AI) text() string {

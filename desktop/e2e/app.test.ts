@@ -349,7 +349,7 @@ test("an agent connects for real, asks, points at things, and loses its access",
   await expect(families).toHaveCount(5);
   for (const p of await families.all()) await expect(p).not.toBeChecked(); // nobody is chosen in advance
   await page.screenshot({ path: join(shots, "choose-ai.png") });
-  await page.getByRole("radio", { name: "GPT and Codex (OpenAI)" }).click();
+  await page.getByRole("radio", { name: "Codex and GPT (OpenAI)" }).click();
   await button("Use this AI").click();
   await expect(page.getByRole("radio", { name: "Claude Code" })).toHaveCount(0); // only the programs of that AI
   await page.getByRole("radio", { name: "Codex" }).click();
@@ -457,7 +457,7 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   const ai = await standIn(KEY, () => `Your data is in the **database** [[${database}]]. This one is made up [[thg_0]].`);
   await button("Add a key").click();
   // The AI chosen for the program is the one of the agent inside too.
-  await expect(dialog()).toContainText("GPT and Codex (OpenAI)");
+  await expect(dialog()).toContainText("Codex and GPT (OpenAI)");
   await expect(page.getByRole("radio")).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Model" })).toHaveValue(""); // no model is chosen for the person
   await page.screenshot({ path: join(shots, "own-ai.png") });
@@ -481,11 +481,20 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   await choose(dialog(), "Where the key is", "In an environment variable");
   await page.getByLabel("Name of the variable").fill("TEST_AI_KEY");
   await page.getByRole("textbox", { name: "Model" }).fill("small-1");
-  await page.getByLabel("Monthly limit").fill("4000");
   await page.getByText("Its name, and what it may see").click();
   await page.getByLabel("Its name", { exact: true }).fill("Helper");
   await button("Add this agent").click();
   await expect(page.getByText("Helper is ready.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  // There is no limit until the person asks for one.
+  await expect(page.getByText(/^small-1 · /)).toBeVisible();
+  await button("Manage Helper").click();
+  await expect(dialog()).toContainText("0 tokens used this month.");
+  await dialog().getByText("Monthly limit (optional)").first().click();
+  await expect(dialog().getByRole("spinbutton")).toHaveValue("");
+  await dialog().getByRole("spinbutton").fill("4000");
+  await button("Save").click();
+  await expect(dialog()).toContainText("0 of 4,000 tokens used this month.");
   await page.keyboard.press("Escape");
 
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "World" }).click();
@@ -498,6 +507,7 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   };
   await ask("Where is my data?");
   await expect(talk.getByRole("log")).toContainText("Your data is in the database1. This one is made up (not in your world).");
+  await expect(talk).toContainText("Model small-1-exact"); // the one that really answered
   await expect(talk).toContainText("2,400 of 4,000 tokens used this month.");
   await expect(page.locator(".pin.num")).toHaveText("1"); // on the place that holds it, from up here
   await still();
@@ -523,7 +533,7 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   expect(JSON.stringify(contents(join(data, "engine"))) + (await page.content()) + ai.seen.join()).not.toContain(KEY);
 
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Agents" }).click();
-  await expect(page.getByRole("region", { name: "In Infrarium" })).toContainText("You talk to it here");
+  await expect(page.getByRole("region", { name: "In Infrarium" })).toContainText("Model small-1-exact");
   await expect(button("Talk to it")).toBeVisible();
   await page.screenshot({ path: join(shots, "agents-inside.png") });
   await button("Settings", true).click();

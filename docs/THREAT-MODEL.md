@@ -96,7 +96,7 @@ Text from the infrastructure (tags, logs, names, SSH output) is wrapped and labe
 
 **An agent that builds the description (Milestone 1b).** A hostile name or tag may push an agent to add, rename or remove what is described. Nothing real changes, each change has its author, and all can be undone. The person's own changes cannot be undone by an agent. An agent limited to some places cannot touch the others. What remains: a wrong description can mislead a person or another agent. What was read from code and what was only described are therefore always shown apart, and in later milestones a decision on something real never rests on a described fact alone.
 
-**The agent of Infrarium is central (D-42).** The whole platform now leans on an AI provider, with three consequences. Availability: the engine, the rules, stopping and undoing never need the AI. Cost: a monthly limit in tokens inside, which counts what the provider reports, and one at the provider, which is the only certain one. Privacy: more of the infrastructure goes to that provider, so the address is confirmed by the person once, and a model on their own computer stays possible.
+**The agent of Infrarium is central (D-42).** The whole platform now leans on an AI provider, with three consequences. Availability: the engine, the rules, stopping and undoing never need the AI. Cost: no limit inside unless the person sets one, in tokens by month, which counts what the provider reports, and one at the provider, which is the only certain one. Privacy: more of the infrastructure goes to that provider, so the address is confirmed by the person once, and a model on their own computer stays possible.
 
 **A program of the person that has a terminal** can act on a provider outside Infrarium. Infrarium cannot prevent it while the credentials are on the same account; it can only notice the difference afterwards by comparing with reality. Prevention needs the credentials to be held where that program cannot reach them: protected mode or a runner. The agent of Infrarium has no terminal, so it is not concerned.
 
@@ -111,7 +111,7 @@ Built-in agents have no terminal, no file access outside the change they are dra
 | F1 | Two writers | Queue, backend lock, fingerprint check |
 | F2 | Crash creates orphans or duplicates | Journal and reconcile; see [Architecture, section 3](ARCHITECTURE.md#crash-recovery) |
 | F3 | Repair loop: Fixer replaces a server forever | Limit per resource and period, then open an incident and ask |
-| F8 | Agent loop consumes the AI budget | Monthly AI limit, step limit per task, stop button covers built-in agents |
+| F8 | Agent loop consumes the AI budget | Step limit per question, stop button, count shown, and a monthly limit if the person sets one (none by default, D-36). A limit at the provider is the only certain one |
 | F4 | Spending through many small additions | Budget on the environment total; unknown price means ask |
 | F9 | Agent invents or misreads a price to fit the budget | Source, link and date required; labeled unverified; never within budget until a human confirms |
 | F5 | Audit altered | Hash chain anchored in Git, when pushed |

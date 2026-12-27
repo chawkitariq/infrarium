@@ -204,7 +204,7 @@ Being central gives it no more rights, and two things follow. It must never be a
 - **AI providers sit behind an adapter.** No provider comes first: the adapter speaks three common formats, and the user picks from an equal list or gives an address ([D-32](DECISIONS.md)).
 - **Tools are identical** for both kinds. The built-in agent uses the same definitions as the MCP server, so neither gets a hidden power.
 - **Unattended repair** starts with a deterministic watcher for known failures. For anything else, the user chooses per environment: a built-in agent, an external program, or "only notify me".
-- **AI spending** has its own monthly limit, separate from the infrastructure budget, plus a limit on steps per task. When it is reached, built-in agents stop and say so.
+- **AI spending** is counted apart from the infrastructure budget. There is no limit of tokens unless the person sets one by month (D-36), only a limit on steps per question. When one is reached, built-in agents stop and say so.
 - **What leaves the machine:** a built-in agent sends the goal, redacted model data and tool results to the chosen provider. The app says this before the first use. With no key configured, nothing is sent.
 
 ### The AI API key
@@ -234,7 +234,7 @@ The limit: in simple mode, another program running as the same user may be able 
 
 A role is a set of allowed tools attached to the agent's token, plus a suggested prompt. The Auditor always includes the deterministic checks; an LLM reviewer can add a block with a reason, and a human can lift it.
 
-**As built in Milestone 1b.** The app starts one `infrarium agent ID` process per agent in use and talks to it in JSON lines. The conversation stays in that process's memory, and ends with the app. Before each call to its AI, the process asks the engine for room under the monthly limit; 16 calls at most for one question. It knows where the person is looking, and says what it is doing, which the world shows on the element. The person can stop it. An answer names things by their id, which the app turns into numbers shown in the world. The stored key is tied to its address, and no redirection is followed, so it cannot be sent elsewhere. The app's system question comes before anything is sent to a new address. Not built yet: a plan it shows and follows, memory between conversations, resuming after a stop or a crash, cost in money, answers word by word, roles, unattended work, and asking a built-in agent through MCP.
+**As built in Milestone 1b.** The app starts one `infrarium agent ID` process per agent in use and talks to it in JSON lines. The conversation stays in that process's memory, and ends with the app. Before each call to its AI, the process asks the engine for room under the monthly limit, if there is one; 16 calls at most for one question. It knows where the person is looking, and says what it is doing, which the world shows on the element. The person can stop it. An answer names things by their id, which the app turns into numbers shown in the world. The stored key is tied to its address, and no redirection is followed, so it cannot be sent elsewhere. The app's system question comes before anything is sent to a new address. Not built yet: a plan it shows and follows, memory between conversations, resuming after a stop or a crash, cost in money, answers word by word, roles, unattended work, and asking a built-in agent through MCP.
 
 ### MCP surface
 

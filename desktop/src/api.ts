@@ -453,7 +453,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Count what a built-in agent used, or ask for room before a call. Refused once the monthly limit is reached */
+        /** Count what a built-in agent used, or ask for room before a call. Refused once the monthly limit is reached, when the person set one */
         post: operations["recordUsage"];
         delete?: never;
         options?: never;
@@ -907,7 +907,10 @@ export interface components {
             places?: string[];
             /** @description Of a built-in agent. Its address never changes */
             model?: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description 0 for no limit
+             */
             monthlyTokens?: number;
         };
         Agent: {
@@ -975,9 +978,9 @@ export interface components {
             key: string;
             /**
              * Format: int64
-             * @description It stops for the month when this is used
+             * @description A limit the person asked for: it stops for the month when this is used. Missing for no limit
              */
-            monthlyTokens: number;
+            monthlyTokens?: number;
         };
         Used: {
             /**

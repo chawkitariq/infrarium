@@ -728,8 +728,8 @@ type AI struct {
 	Key   string `json:"key"`
 	Model string `json:"model"`
 
-	// MonthlyTokens It stops for the month when this is used
-	MonthlyTokens int64 `json:"monthlyTokens"`
+	// MonthlyTokens A limit the person asked for: it stops for the month when this is used. Missing for no limit
+	MonthlyTokens *int64 `json:"monthlyTokens,omitempty"`
 }
 
 // AIFormat How the address is spoken to: Anthropic Messages, OpenAI Responses or Chat Completions
@@ -822,7 +822,9 @@ type Agent struct {
 // AgentChange defines model for AgentChange.
 type AgentChange struct {
 	// Model Of a built-in agent. Its address never changes
-	Model         *string `json:"model,omitempty"`
+	Model *string `json:"model,omitempty"`
+
+	// MonthlyTokens 0 for no limit
 	MonthlyTokens *int64  `json:"monthlyTokens,omitempty"`
 	Name          *string `json:"name,omitempty"`
 
@@ -1516,7 +1518,7 @@ type ServerInterface interface {
 	// GetSelf The agent that calls, with its AI settings and what it used this month
 	// (GET /v1/self)
 	GetSelf(w http.ResponseWriter, r *http.Request)
-	// RecordUsage Count what a built-in agent used, or ask for room before a call. Refused once the monthly limit is reached
+	// RecordUsage Count what a built-in agent used, or ask for room before a call. Refused once the monthly limit is reached, when the person set one
 	// (POST /v1/self/usage)
 	RecordUsage(w http.ResponseWriter, r *http.Request)
 	// GetShown What an agent last pointed at
@@ -4162,7 +4164,7 @@ type StrictServerInterface interface {
 	// GetSelf The agent that calls, with its AI settings and what it used this month
 	// (GET /v1/self)
 	GetSelf(ctx context.Context, request GetSelfRequestObject) (GetSelfResponseObject, error)
-	// RecordUsage Count what a built-in agent used, or ask for room before a call. Refused once the monthly limit is reached
+	// RecordUsage Count what a built-in agent used, or ask for room before a call. Refused once the monthly limit is reached, when the person set one
 	// (POST /v1/self/usage)
 	RecordUsage(ctx context.Context, request RecordUsageRequestObject) (RecordUsageResponseObject, error)
 	// GetShown What an agent last pointed at

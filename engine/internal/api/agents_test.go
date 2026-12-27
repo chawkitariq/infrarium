@@ -255,7 +255,7 @@ func TestExplainAccess(t *testing.T) {
 func TestABuiltInAgentOnlyKeepsAReferenceAndALimit(t *testing.T) {
 	r := start(t)
 	ai := func(change func(*AI)) (int, string) {
-		x := AI{Format: "chat", Address: "https://ai.example/v1", Model: "m-1", Key: "system", MonthlyTokens: 1000}
+		x := AI{Format: "chat", Address: "https://ai.example/v1", Model: "m-1", Key: "system", MonthlyTokens: new(int64(1000))}
 		change(&x)
 		return r.do(r.human, "POST", "/v1/agents", NewAgent{Name: "Helper", Ai: &x})
 	}
@@ -268,7 +268,7 @@ func TestABuiltInAgentOnlyKeepsAReferenceAndALimit(t *testing.T) {
 		"key":    func(x *AI) { x.Key = "sk-a-real-key" },
 		"format": func(x *AI) { x.Format = "other" },
 		"model":  func(x *AI) { x.Model = "a b" },
-		"limit":  func(x *AI) { x.MonthlyTokens = 0 },
+		"limit":  func(x *AI) { x.MonthlyTokens = new(int64(-1)) },
 	} {
 		if code, out := ai(f); code != 400 {
 			t.Error(name, code, out)
@@ -467,7 +467,7 @@ func TestActivitySaysWhoDidWhatToWhat(t *testing.T) {
 func TestOneFamilyOfAI(t *testing.T) {
 	r := start(t)
 	ai := func(address string) *AI {
-		return &AI{Format: "chat", Address: address, Model: "m-1", Key: "none", MonthlyTokens: 1000}
+		return &AI{Format: "chat", Address: address, Model: "m-1", Key: "none", MonthlyTokens: new(int64(1000))}
 	}
 	add := func(want int, n NewAgent) (a Agent) {
 		t.Helper()

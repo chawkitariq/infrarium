@@ -129,6 +129,9 @@ CREATE TABLE setting (name TEXT PRIMARY KEY, value TEXT NOT NULL);
 ALTER TABLE item ADD COLUMN known TEXT NOT NULL DEFAULT '[]';
 ALTER TABLE event ADD COLUMN edit TEXT NOT NULL DEFAULT '';
 ALTER TABLE event ADD COLUMN undone INTEGER NOT NULL DEFAULT 0;
+`, `
+-- These two were set by Infrarium, not by a person. There is no limit unless a person asks for one.
+UPDATE agent SET ai = json_remove(ai, '$.monthlyTokens') WHERE ai <> '' AND json_extract(ai, '$.monthlyTokens') IN (200000, 1000000);
 `}
 
 func Open(dir string) (*Store, error) {

@@ -29,14 +29,14 @@ function One({ agent, onGone }: { agent: Agent; onGone(): void }) {
 
 /** The AI of a built-in agent. Its address is fixed, because its key was given for that address. */
 function Brain({ agent, ai, attempt, busy }: { agent: Agent; ai: NonNullable<Agent["ai"]>; busy: boolean; attempt(f: () => Promise<unknown>): Promise<unknown> }) {
-  const { ai: all } = useAll(), [model, setModel] = useState(ai.model), [tokens, setTokens] = useState(String(ai.monthlyTokens));
+  const { ai: all } = useAll(), [model, setModel] = useState(ai.model), [tokens, setTokens] = useState(ai.monthlyTokens ? String(ai.monthlyTokens) : "");
   const change: Schemas["AgentChange"] = { model: model.trim(), monthlyTokens: Number(tokens) };
   return (
     <form className="stack loose" onSubmit={(e) => { e.preventDefault(); void attempt(() => call("PATCH", `/agents/${agent.id}`, change)); }}>
-      <p>{T.usesAI(aiName(ai.address, all.families))} {T.used(agent.usage?.tokens ?? 0, ai.monthlyTokens)} <span className="muted">{T.keyKept(ai.key)}</span></p>
+      <p>{T.usesAI(aiName(ai.address, all.families))} {T.usedOf(agent.usage?.tokens ?? 0, ai.monthlyTokens)} <span className="muted">{T.keyKept(ai.key)}</span></p>
       <Field label={T.model}>{(p) => <Input {...p} value={model} onChange={(e) => setModel(e.target.value)} />}</Field>
-      <Field label={T.monthly}>{(p) => <Input {...p} type="number" min={1000} step={1000} value={tokens} onChange={(e) => setTokens(e.target.value)} />}</Field>
-      {(change.model !== ai.model || change.monthlyTokens !== ai.monthlyTokens) && <Button type="submit" variant="primary" busy={busy} disabled={!change.model || !(Number(tokens) >= 1000)}>{T.save}</Button>}
+      <More title={T.monthly}><div style={{ padding: "8px 0" }}><Field label={T.monthly} hint={T.monthlyText}>{(p) => <Input {...p} type="number" min={1} value={tokens} placeholder={T.noLimit} onChange={(e) => setTokens(e.target.value)} />}</Field></div></More>
+      {(change.model !== ai.model || change.monthlyTokens !== (ai.monthlyTokens ?? 0)) && <Button type="submit" variant="primary" busy={busy} disabled={!change.model}>{T.save}</Button>}
     </form>
   );
 }

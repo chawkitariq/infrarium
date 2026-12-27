@@ -51,6 +51,7 @@ type Turn struct {
 	Uses   []Use
 	Raw    []json.RawMessage
 	Tokens int64
+	Model  string // which model answered, when the provider says it
 }
 
 // messages is the conversation, in the format of the AI.
@@ -68,6 +69,29 @@ type format struct {
 	results func([]Result) []json.RawMessage
 	request func(model, system string, talk messages, tools []Offer) m
 	read    func([]byte) (Turn, error)
+	bare    func(messages) messages // without the reasoning that depends on what came before
+}
+
+func same(talk messages) messages { return talk }
+
+// withoutThinking removes it from the turns that stay: Claude refuses it once
+// an older turn is gone.
+func withoutThinking(talk messages) messages {
+	for i, x := range talk {
+		var said struct {
+			Role    string            `json:"role"`
+			Content []json.RawMessage `json:"content"`
+		}
+		if json.Unmarshal(x, &said) != nil || said.Role != "assistant" {
+			continue // a question is a plain text
+		}
+		said.Content = slices.DeleteFunc(said.Content, func(b json.RawMessage) bool {
+			var kind struct{ Type string }
+			return json.Unmarshal(b, &kind) == nil && (kind.Type == "thinking" || kind.Type == "redacted_thinking")
+		})
+		talk[i] = raw(said)
+	}
+	return talk
 }
 
 func bearer(key string) map[string]string {
@@ -85,7 +109,7 @@ var (
 
 var formats = map[string]format{
 	"messages": {
-		path: "/v1/messages",
+		path: "/v1/messages", bare: withoutThinking,
 		headers: func(key string) map[string]string {
 			h := map[string]string{"anthropic-version": "2026-10-21"}
 			if key != "" {
@@ -110,6 +134,7 @@ var formats = map[string]format{
 		},
 		read: func(b []byte) (Turn, error) {
 			var r struct {
+				Model      string          `json:"model"`
 				Content    json.RawMessage `json:"content"`
 				StopReason string          `json:"stop_reason"`
 				Usage      struct {
@@ -126,7 +151,7 @@ var formats = map[string]format{
 			if json.Unmarshal(b, &r) != nil || json.Unmarshal(r.Content, &blocks) != nil {
 				return Turn{}, errFormat
 			}
-			t := Turn{Tokens: r.Usage.In + r.Usage.Out + r.Usage.Stored + r.Usage.Reused, Raw: []json.RawMessage{raw(m{"role": "assistant", "content": r.Content})}}
+			t := Turn{Model: r.Model, Tokens: r.Usage.In + r.Usage.Out + r.Usage.Stored + r.Usage.Reused, Raw: []json.RawMessage{raw(m{"role": "assistant", "content": r.Content})}}
 			for _, x := range blocks {
 				switch x.Type {
 				case "text":
@@ -148,7 +173,7 @@ var formats = map[string]format{
 		},
 	},
 	"responses": {
-		path: "/responses", headers: bearer,
+		path: "/responses", headers: bearer, bare: same,
 		person: func(text string) json.RawMessage { return raw(m{"role": "user", "content": text}) },
 		results: func(rs []Result) (out []json.RawMessage) {
 			for _, r := range rs {
@@ -166,6 +191,7 @@ var formats = map[string]format{
 		},
 		read: func(b []byte) (Turn, error) {
 			var r struct {
+				Model      string            `json:"model"`
 				Status     string            `json:"status"`
 				Output     []json.RawMessage `json:"output"`
 				Incomplete struct {
@@ -178,7 +204,7 @@ var formats = map[string]format{
 			if json.Unmarshal(b, &r) != nil || r.Output == nil {
 				return Turn{}, errFormat
 			}
-			t := Turn{Raw: r.Output, Tokens: r.Usage.Total}
+			t := Turn{Model: r.Model, Raw: r.Output, Tokens: r.Usage.Total}
 			for _, o := range r.Output {
 				var x struct {
 					Type, Name, Arguments string
@@ -210,7 +236,7 @@ var formats = map[string]format{
 		},
 	},
 	"chat": {
-		path: "/chat/completions", headers: bearer,
+		path: "/chat/completions", headers: bearer, bare: same,
 		person: func(text string) json.RawMessage { return raw(m{"role": "user", "content": text}) },
 		results: func(rs []Result) (out []json.RawMessage) {
 			for _, r := range rs {
@@ -227,6 +253,7 @@ var formats = map[string]format{
 		},
 		read: func(b []byte) (Turn, error) {
 			var r struct {
+				Model   string `json:"model"`
 				Choices []struct {
 					Message json.RawMessage `json:"message"`
 					Finish  string          `json:"finish_reason"`
@@ -246,7 +273,7 @@ var formats = map[string]format{
 			if json.Unmarshal(b, &r) != nil || len(r.Choices) == 0 || json.Unmarshal(r.Choices[0].Message, &x) != nil {
 				return Turn{}, errFormat
 			}
-			t := Turn{Text: x.Content, Tokens: r.Usage.Total, Raw: []json.RawMessage{r.Choices[0].Message}}
+			t := Turn{Model: r.Model, Text: x.Content, Tokens: r.Usage.Total, Raw: []json.RawMessage{r.Choices[0].Message}}
 			for _, c := range x.Calls {
 				t.Uses = append(t.Uses, Use{ID: c.ID, Name: c.Function.Name, Args: json.RawMessage(c.Function.Arguments)})
 			}

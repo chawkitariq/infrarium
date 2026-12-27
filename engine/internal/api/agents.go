@@ -107,7 +107,10 @@ func (s *Server) agent(a store.Agent) Agent {
 	}
 	if a.AI != nil {
 		out.Command, out.Args = "", []string{} // it runs inside Infrarium
-		out.Ai = &AI{Format: AIFormat(a.AI.Format), Address: a.AI.Address, Model: a.AI.Model, Key: a.AI.Key, MonthlyTokens: a.AI.MonthlyTokens}
+		out.Ai = &AI{Format: AIFormat(a.AI.Format), Address: a.AI.Address, Model: a.AI.Model, Key: a.AI.Key}
+		if a.AI.MonthlyTokens > 0 {
+			out.Ai.MonthlyTokens = &a.AI.MonthlyTokens
+		}
 		out.Usage = &Usage{Month: month()}
 		if a.Month == out.Usage.Month {
 			out.Usage.Tokens = a.Used
@@ -146,9 +149,12 @@ func checkAI(x *AI) (*store.AI, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &store.AI{Format: string(x.Format), Address: address, Model: strings.TrimSpace(x.Model), Key: x.Key, MonthlyTokens: x.MonthlyTokens}
+	a := &store.AI{Format: string(x.Format), Address: address, Model: strings.TrimSpace(x.Model), Key: x.Key}
+	if x.MonthlyTokens != nil {
+		a.MonthlyTokens = *x.MonthlyTokens
+	}
 	switch {
-	case !slices.Contains([]string{"messages", "responses", "chat"}, a.Format), a.MonthlyTokens < 1000:
+	case !slices.Contains([]string{"messages", "responses", "chat"}, a.Format), a.MonthlyTokens < 0:
 		return nil, problem{400, "invalid", "These AI settings are not valid."}
 	case !modelName.MatchString(a.Model):
 		return nil, problem{400, "invalid_model", "Give the name of a model."}
@@ -181,7 +187,7 @@ func (s *Server) RecordUsage(ctx context.Context, r RecordUsageRequestObject) (R
 	if err != nil {
 		return nil, err
 	}
-	if r.Body.Tokens == 0 && used >= a.AI.MonthlyTokens {
+	if r.Body.Tokens == 0 && a.AI.MonthlyTokens > 0 && used >= a.AI.MonthlyTokens {
 		if err := s.record(ctx, "agent.limit_reached", a.ID, a.Name); err != nil {
 			return nil, err
 		}
@@ -312,7 +318,7 @@ func (s *Server) ChangeAgent(ctx context.Context, r ChangeAgentRequestObject) (C
 			x.Model = *r.Body.Model
 		}
 		if r.Body.MonthlyTokens != nil {
-			x.MonthlyTokens = *r.Body.MonthlyTokens
+			x.MonthlyTokens = r.Body.MonthlyTokens
 		}
 		if a.AI, err = checkAI(x); err != nil {
 			return nil, err

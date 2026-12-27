@@ -19,8 +19,6 @@ import (
 	"github.com/chawkitariq/infrarium/engine/internal/api"
 )
 
-const usualTokens = 1_000_000 // a month, when nothing else is said
-
 // readKey takes a key from a hidden prompt, or from the app through a pipe.
 // Never from the arguments, which other programs can read.
 func readKey() (string, error) {
@@ -60,7 +58,7 @@ func (c client) ai(cmd string, a []string, w io.Writer) (bool, error) {
 		if err := human("Your questions and what the agent reads here (names, settings, folder paths) go to "+u.Host+". It can act on nothing real.", cmd); err != nil {
 			return true, err
 		}
-		x := api.AI{Format: api.AIFormat(a[1]), Address: address, Model: a[3], Key: "system", MonthlyTokens: usualTokens}
+		x := api.AI{Format: api.AIFormat(a[1]), Address: address, Model: a[3], Key: "system"}
 		if len(a) > 4 && a[4] != "" {
 			x.Key = "env:" + a[4]
 			if a[4] == "none" {
@@ -68,9 +66,11 @@ func (c client) ai(cmd string, a []string, w io.Writer) (bool, error) {
 			}
 		}
 		if len(a) > 5 {
-			if x.MonthlyTokens, err = strconv.ParseInt(a[5], 10, 64); err != nil {
+			limit, err := strconv.ParseInt(a[5], 10, 64)
+			if err != nil {
 				return true, errors.New("the monthly limit is a number of tokens")
 			}
+			x.MonthlyTokens = &limit
 		}
 		key := ""
 		if x.Key == "system" {
@@ -109,6 +109,7 @@ func (c client) ai(cmd string, a []string, w io.Writer) (bool, error) {
 				fmt.Fprintln(os.Stderr, "...", e.Tool)
 			case e.Type == "answer":
 				fmt.Fprintln(w, e.Text)
+				fmt.Fprintln(os.Stderr, "Model:", e.Model)
 			}
 			if e.Type == "problem" {
 				failed = errors.New(e.Message)

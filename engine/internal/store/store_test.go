@@ -60,3 +60,35 @@ func TestDataOfTheFirstVersionIsKept(t *testing.T) {
 		t.Error(info, err)
 	}
 }
+
+// The limits that Infrarium set by itself go away. One that a person chose stays.
+func TestOnlyTheLimitsOfAPersonStay(t *testing.T) {
+	dir := t.TempDir()
+	db, err := sql.Open("sqlite", filepath.Join(dir, "infrarium.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range migrations[:4] {
+		if _, err := db.Exec(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Exec(`PRAGMA user_version = 4;
+		INSERT INTO person VALUES ('owner', 'Sara', 'owner');
+		INSERT INTO agent (id, name, program, places, added_by, added_at, ai) VALUES
+		  ('agt_1', 'a', '', '[]', 'owner', 1, '{"model":"m-1","monthlyTokens":200000}'),
+		  ('agt_2', 'b', '', '[]', 'owner', 2, '{"model":"m-1","monthlyTokens":5000}'),
+		  ('agt_3', 'c', 'codex', '[]', 'owner', 3, '');`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	list, err := s.Agents()
+	if err != nil || len(list) != 3 || list[0].AI.MonthlyTokens != 0 || list[0].AI.Model != "m-1" || list[1].AI.MonthlyTokens != 5000 || list[2].AI != nil {
+		t.Error(list, err)
+	}
+}

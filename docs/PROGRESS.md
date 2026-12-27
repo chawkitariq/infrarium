@@ -83,7 +83,7 @@ Tried by hand on Linux with the real programs and a stand-in for the AI: Claude 
 
 - A person gives an AI address and their own key, and asks questions beside the world. The answer names things with numbers that are also on the blocks.
 - Claude, DeepSeek, Gemini, GPT and "Other" (any compatible address, also on this computer) are offered in alphabetical order. No provider and no model is chosen in advance. The models come from the provider's own list, or are typed.
-- The agent has the same tools as others, minus the two that take a folder. It runs in its own process, and stops at a monthly limit.
+- The agent has the same tools as others, minus the two that take a folder. It runs in its own process. It has no limit of tokens unless the person sets one, and shows the model that answers.
 - The key goes to the system's store. On the command line: `connect-ai`, `ask-ai`, `models`, `save-key`, `forget-key`.
 
 | Proof | Test |
