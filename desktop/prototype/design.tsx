@@ -55,6 +55,7 @@ function Page() {
           <ol className="rules">
             <li><b>Une chose à la fois.</b> Le monde nomme seulement le niveau où l’on est. Le détail arrive quand on touche un élément.</li>
             <li><b>Voir avant d’accepter.</b> Tout changement se montre dans le monde, puis en mots. Jamais en mots seulement.</li>
+            <li><b>L’agent d’abord.</b> On crée et on change en le demandant, depuis le lieu ou l’élément regardé. Le formulaire vient en second.</li>
             <li><b>Toujours savoir qui fait quoi.</b> Le nom de l’agent accompagne chaque action, là où elle a lieu.</li>
             <li><b>Le normal se tait.</b> Seul ce qui demande ton attention prend une couleur.</li>
           </ol>

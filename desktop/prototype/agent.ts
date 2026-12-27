@@ -1,0 +1,59 @@
+// A stand-in for the agent, for the prototype only: a few requests it understands, and what it would do with them.
+import { KINDS, type Change, type Thing } from "./data";
+import type { ShapeKind } from "../src/ds/world/shapes";
+
+export interface Plan { change: Change; /** Where one sees it best */ place: string; /** What the agent does before it proposes, and on what */ steps: { title: string; at: string }[]; why: string }
+export type Answer = { text: string; about?: [id: string, text: string][] };
+/** One request, and what came of it. */
+export interface Turn { said: string; by: string; way: "program" | "inside"; plan?: Plan; answer?: Answer }
+
+const plain = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const WORDS: [RegExp, ShapeKind][] = [[/base|donnees? pour/, "database"], [/stockage|fichiers|sauvegarde/, "storage"], [/repartiteur/, "balancer"], [/pare-feu/, "firewall"], [/serveur|machine/, "server"], [/application|site|outil/, "app"]];
+const euro = (n: number) => `${n > 0 ? "+" : "−"}${Math.abs(n)} € par mois`;
+const VISIBLE = ["bureau", "vps"];
+
+export const ideas = (on: Thing | undefined, level: string): string[] =>
+  on ? (on.code ? ["Agrandis-le", "Ajoute le même à côté", "Supprime-le"] : ["Décris-le en code pour que je puisse le gérer"])
+    : level ? ["Ajoute un serveur ici", "Ajoute une base de données pour les réservations"]
+    : ["Ajoute une base de données pour les réservations", "Ajoute un serveur à la boutique", "Où sont mes données ?", "Qu’est-ce qui est ouvert à Internet ?"];
+
+export function understand(said: string, by: string, level: string, on: Thing | undefined, things: Thing[], last?: Plan): Answer | Plan {
+  const t = plain(said), id = `c${Date.now()}`;
+  const base = { id, by, when: "À l’instant", state: "ready" as const, at: 0, env: on?.env === "Test" || level === "fra" ? "test" : "production", access: "Aucun nouveau", data: "Aucune touchée", undo: "Oui, sans perte", adds: [], links: [], removes: [] };
+  if (/ou sont|mes donnees|quelles donnees/.test(t)) return { text: "Tes données sont à trois endroits, en dehors du test. Aucun n’est ouvert à Internet.", about: [["db", "Commandes et clients, Cloud A"], ["nas", "Documents de l’équipe, Bureau de Paris"], ["st", "Exports de l’outil, Cloud B"]] };
+  if (/qu.est-ce qui est ouvert|expose/.test(t)) return { text: "Trois éléments sont ouverts à Internet. Aucun ne garde de données.", about: [["lb", "Reçoit les visiteurs de la boutique"], ["site", "Présente l’entreprise"], ["app", "Outil interne, à vérifier"]] };
+
+  const smaller = /plus petit|moins cher/.test(t), bigger = /plus grand|agrandi|puissan/.test(t), draft = last?.change.adds[0];
+  if ((smaller || bigger) && !on && last && draft) {
+    const sizes = KINDS[draft.kind].cost!, cost = sizes[Math.max(0, Math.min(2, sizes.indexOf(draft.cost!) + (bigger ? 1 : -1)))]!;
+    return { ...last, why: `J’ai changé la taille. Le reste ne bouge pas.`, steps: [{ title: "Change la taille", at: draft.id }], change: { ...last.change, id, by, adds: [{ ...draft, cost }], cost: euro(cost) } };
+  }
+  if (on && !on.code) return { text: `${on.name} est visible seulement : Infrarium n’a pas son code. Je peux l’écrire à partir de ce que tu me dis, puis je pourrai le gérer. Cette suite n’est pas dans le prototype.` };
+  if (on && bigger) {
+    const sizes = KINDS[on.kind].cost ?? [], cost = sizes.find((c) => c > (on.cost ?? 0));
+    if (!cost) return { text: `${on.name} a déjà la plus grande taille proposée.` };
+    return { place: on.place, why: `${on.name} aura environ deux fois plus de puissance.`, steps: [{ title: `Lit ${on.name}`, at: on.id }, { title: "Compare les tailles et les prix", at: on.id }], change: { ...base, title: `Agrandir ${on.name}`, why: "Tu l’as demandé. L’élément redémarre, l’arrêt dure environ une minute.", cost: euro(cost - on.cost!), sets: { id: on.id, cost, state: "Fonctionne" }, ops: [{ title: "Passer à la taille au-dessus", text: "Arrêt d’environ une minute", at: on.id }, { title: "Vérifier qu’il répond", text: "Sinon, la taille d’avant est remise", at: on.id }] } };
+  }
+  if (on && /supprim|enleve|retire/.test(t)) {
+    const near = things.find((x) => x.place === on.place && x.id !== on.id && x.kind !== "internet") ?? on;
+    return { place: on.place, why: on.data ? "Attention, il garde des données. Je propose de les sauvegarder d’abord." : "Il ne garde aucune donnée.", steps: [{ title: "Cherche ce qui en dépend", at: near.id }, { title: `Prépare le retrait de ${on.name}`, at: on.id }], change: { ...base, title: `Supprimer ${on.name}`, why: "Tu l’as demandé.", removes: [on.id], cost: euro(-(on.cost ?? 0)), data: on.data ? "Sauvegardées, puis supprimées ici" : "Aucune touchée", undo: on.data ? "Depuis la sauvegarde" : "Oui, sans perte", ops: [...(on.data ? [{ title: "Sauvegarder ses données", text: "Gardées 30 jours", at: on.id }] : []), { title: `Supprimer ${on.name}`, text: "Plus rien ne lui est envoyé avant", at: on.id }] } };
+  }
+  const kind = on && /meme|copie|double/.test(t) ? on.kind : WORDS.find(([w]) => w.test(t))?.[1];
+  if (!kind) return { text: "Dans ce prototype, je comprends seulement quelques demandes : ajouter un serveur, une base ou un stockage, agrandir ou supprimer l’élément choisi, trouver tes données." };
+  const place = on?.place ?? (level === "cb" || level === "fra" || level === "pub" || VISIBLE.includes(level) ? level : kind === "balancer" ? "pub" : "pri");
+  if (VISIBLE.includes(place)) return { text: "Ce lieu est visible seulement, je ne peux rien y créer. Je peux le faire dans Cloud A ou Cloud B." };
+  const data = kind === "database" || kind === "storage";
+  if (data && /internet|public/.test(t)) return { text: "Ta règle interdit d’ouvrir des données à Internet. Je peux préparer la même chose, fermée." };
+  const wanted = /pour (?:les |la |le |l.|des |mes )?([\p{L}-]{3,})/iu.exec(said)?.[1], taken = (n: string) => things.some((x) => x.name === n);
+  let name = wanted ? wanted[0]!.toUpperCase() + wanted.slice(1) : on ? on.name.replace(/ \d+$/, "") : kind === "server" && place === "pri" ? "Web" : KINDS[kind].name;
+  if (!wanted || taken(name)) { let n = on || kind === "server" ? 2 : 1; while (taken(n === 1 ? name : `${name} ${n}`)) n++; if (n > 1) name = `${name} ${n}`; }
+  const cost = KINDS[kind].cost![kind === "server" || data ? 0 : 1]! + (on?.cost && kind === on.kind ? on.cost - KINDS[kind].cost![0]! : 0), thing: Thing = { id: `t${id}`, name, kind, place, role: `${KINDS[kind].text}.`, state: "Fonctionne", cost, data, code: "nouveau, à écrire", env: place === "fra" ? "Test" : "Production" };
+  const beside = things.find((x) => x.place === place && x.kind === "server"), base1 = things.find((x) => x.place === place && x.kind === "database"), lb = place === "pri" ? "lb" : undefined;
+  const links = data ? things.filter((x) => x.place === place && x.kind === "server").map((x) => ({ from: x.id, to: thing.id })) : kind === "server" ? [...(lb ? [{ from: lb, to: thing.id }] : []), ...(base1 ? [{ from: thing.id, to: base1.id }] : [])] : [];
+  const read = on ?? beside ?? things.find((x) => x.place === place);
+  return {
+    place, why: !on && place !== level && beside ? `Je l’ai placé à côté de ${beside.name}, qui en aura besoin. J’ai pris la plus petite taille, on peut l’agrandir plus tard.` : "J’ai pris la plus petite taille qui convient, et il reste fermé à Internet.",
+    steps: [...(read ? [{ title: "Lit ce qui est autour", at: read.id }] : []), { title: `Écrit le code de ${name}`, at: thing.id }, { title: "Calcule le coût et les accès", at: thing.id }],
+    change: { ...base, env: place === "fra" ? "test" : "production", title: `Créer ${name}`, why: "Tu l’as demandé.", adds: [thing], links, cost: euro(cost), ops: [{ title: `Créer ${name}`, text: "Fermé à Internet", at: thing.id }, ...(links.length ? [{ title: "Le relier", text: `À ${links.length} élément${links.length > 1 ? "s" : ""}`, at: thing.id }] : []), { title: "Vérifier qu’il répond", text: "Sinon, il est retiré", at: thing.id }] },
+  };
+}

@@ -30,6 +30,9 @@ Put `Providers` once around the app. Theme: `data-theme="light" | "dark"` on `<h
 6. A color with a meaning always comes with a word, a sign or a pattern.
 7. No raw color, size or duration outside `tokens.css`. A missing look is added here first, with its state on the reference page.
 8. No brand of a provider or an agent.
+9. The agent comes first. Creating, enriching and changing starts by asking it, from the place or the element one is looking at. A form is the second way, for whoever wants it.
+10. An agent connected by MCP and the one inside Infrarium look the same at work: same name beside the action, same steps, same proposal, same approval, same history.
+11. Work is shown where it happens, while it happens: a marker with the agent's name, then the hatched object. The person's view moves only when they asked for it themselves; otherwise a line in "En ce moment" leads there.
 
 ## The world
 

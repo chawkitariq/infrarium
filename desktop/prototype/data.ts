@@ -71,6 +71,8 @@ export interface Op { title: string; text: string; at: string }
 export interface Change {
   id: string; title: string; by: string; when: string; why: string; env: string; state: "ready" | "running" | "done" | "refused"; at: number;
   ops: Op[]; adds: Thing[]; links: WLink[]; removes: string[]; cost: string; access: string; data: string; undo: string;
+  /** What is different on a thing once this is done */
+  sets?: Partial<Thing> & { id: string };
 }
 export const changes: Change[] = [
   {
