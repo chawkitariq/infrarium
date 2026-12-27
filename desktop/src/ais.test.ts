@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
-import { AIS, aiName, cite } from "./ais";
+import { aiName, cite } from "./ais";
 
-it("offers every AI in alphabetical order", () => {
-  expect(AIS.map((a) => a.name)).toEqual(AIS.map((a) => a.name).sort((a, b) => a.localeCompare(b)));
-  expect(AIS.every((a) => a.address.startsWith("https://") && !a.address.endsWith("/"))).toBe(true);
-  expect(aiName("http://localhost:11434/v1")).toBe("localhost:11434");
+it("names an AI by its family, or by its address", () => {
+  const families = [{ id: "x", name: "X", address: "https://x.example", programs: [] }];
+  expect(aiName("https://x.example", families)).toBe("X");
+  expect(aiName("http://localhost:11434/v1", families)).toBe("localhost:11434");
 });
 
 it("turns the ids of an answer into numbers", () => {

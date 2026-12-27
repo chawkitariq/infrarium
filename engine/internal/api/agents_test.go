@@ -129,7 +129,8 @@ func TestAnAccessIsTakenBackAtOnce(t *testing.T) {
 	// Every operation that only a human may do is refused, and written down with the agent's name.
 	for op, x := range map[string][2]string{"removeProject": {"DELETE", "/v1/projects/x"}, "moveProject": {"PUT", "/v1/projects/x/place"}, "trustProject": {"POST", "/v1/projects/x/trust"},
 		"changeItem": {"PATCH", "/v1/world/items/x"}, "removeItem": {"DELETE", "/v1/world/items/x"}, "confirmItem": {"POST", "/v1/world/items/x/confirm"}, "askItem": {"POST", "/v1/world/items/x/ask"},
-		"answerRequest": {"POST", "/v1/requests/x/answer"}, "addAgent": {"POST", "/v1/agents"}, "changeAgent": {"PATCH", "/v1/agents/" + a.ID}, "removeAgent": {"DELETE", "/v1/agents/" + a.ID}} {
+		"answerRequest": {"POST", "/v1/requests/x/answer"}, "addAgent": {"POST", "/v1/agents"}, "changeAgent": {"PATCH", "/v1/agents/" + a.ID}, "removeAgent": {"DELETE", "/v1/agents/" + a.ID},
+		"renewKey": {"POST", "/v1/agents/" + a.ID + "/key"}, "chooseAI": {"PUT", "/v1/ai"}} {
 		if !slices.Contains(policy.HumanOnly, op) {
 			t.Error("not reserved:", op)
 		}
@@ -141,7 +142,7 @@ func TestAnAccessIsTakenBackAtOnce(t *testing.T) {
 			t.Errorf("%+v", e)
 		}
 	}
-	if len(policy.HumanOnly) != 11 {
+	if len(policy.HumanOnly) != 13 {
 		t.Error("add the new operation above")
 	}
 	if code, out := r.do(r.human, "DELETE", "/v1/agents/"+a.ID, nil); code != 200 || out != "[]\n" {
@@ -443,5 +444,79 @@ func TestActivitySaysWhoDidWhatToWhat(t *testing.T) {
 	_, limited := r.connect("Limited", paris.ID)
 	if code, _ := r.do(limited, "GET", "/v1/activity", nil); code != 403 {
 		t.Error("a limited agent read what was done elsewhere", code)
+	}
+}
+
+func TestOneFamilyOfAI(t *testing.T) {
+	r := start(t)
+	ai := func(address string) *AI {
+		return &AI{Format: "chat", Address: address, Model: "m-1", Key: "none", MonthlyTokens: 1000}
+	}
+	add := func(want int, n NewAgent) (a Agent) {
+		t.Helper()
+		n.Name = "A"
+		code, out := r.do(r.human, "POST", "/v1/agents", n)
+		if code != want {
+			t.Errorf("%+v: %d %s", n, code, out)
+		}
+		_ = json.Unmarshal([]byte(out), &a)
+		return
+	}
+	is := func(want string) {
+		t.Helper()
+		var c AIChoice
+		_, out := r.do(r.human, "GET", "/v1/ai", nil)
+		_ = json.Unmarshal([]byte(out), &c)
+		if text(c.Family) != want || len(c.Families) != len(Families) {
+			t.Error(want, out)
+		}
+	}
+	choose := func(want int, family string) {
+		t.Helper()
+		if code, out := r.do(r.human, "PUT", "/v1/ai", NewAIChoice{Family: family}); code != want {
+			t.Error(family, code, out)
+		}
+	}
+	is("")
+	neutral := add(200, NewAgent{})
+	is("") // only the person knows what it uses
+	codex := add(200, NewAgent{Program: p("codex")})
+	is("gpt")
+	add(409, NewAgent{Program: p("claude-code")})
+	add(409, NewAgent{Ai: ai("https://api.anthropic.com")})
+	add(409, NewAgent{Ai: ai("https://ai.example/v1")})
+	inside := add(200, NewAgent{Ai: ai("https://api.openai.com/v1")}) // the same AI, both ways
+	if text(codex.Family) != "gpt" || text(inside.Family) != "gpt" || inside.URL != nil || inside.Key != nil {
+		t.Errorf("%+v %+v", codex, inside)
+	}
+	choose(409, "claude")
+	choose(400, "nobody")
+	for _, a := range []Agent{codex, inside, neutral} {
+		choose(409, "claude")
+		r.do(r.human, "DELETE", "/v1/agents/"+a.ID, nil)
+	}
+	choose(200, "claude")
+	is("claude")
+	add(409, NewAgent{Program: p("codex")})
+	add(200, NewAgent{Program: p("claude-code")})
+	if code, _ := r.do(r.agent, "PUT", "/v1/ai", NewAIChoice{Family: "claude"}); code != 403 {
+		t.Error("an agent chose the AI", code)
+	}
+
+	// Another AI is one address.
+	r = start(t)
+	choose(200, "other")
+	add(200, NewAgent{Ai: ai("https://ai.example/v1")})
+	add(200, NewAgent{Ai: ai("https://ai.example/v1/")})
+	add(409, NewAgent{Ai: ai("https://second.example/v1")})
+}
+
+func TestTheListOfAIsFavoursNobody(t *testing.T) {
+	names := []string{}
+	for _, f := range Families[:len(Families)-1] {
+		names = append(names, strings.ToLower(f.Name))
+	}
+	if !slices.IsSorted(names) || Families[len(Families)-1].ID != "other" {
+		t.Error(names)
 	}
 }

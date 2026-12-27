@@ -251,6 +251,32 @@ paths:
       responses:
         "200": { description: The agents that are left, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Agent" } } } } }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/agents/{agentId}/key:
+    parameters: [{ name: agentId, in: path, required: true, schema: { type: string } }]
+    post:
+      operationId: renewKey
+      x-human-only: true
+      summary: Make a new key for an agent that connects over HTTP. The one before stops at once
+      responses:
+        "200": { description: The agent and its new key, content: { application/json: { schema: { $ref: "#/components/schemas/Agent" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/ai:
+    get:
+      operationId: getAI
+      summary: The one family of AI that works in Infrarium, and those that can be chosen
+      responses:
+        "200": { description: The choice, content: { application/json: { schema: { $ref: "#/components/schemas/AIChoice" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: chooseAI
+      x-human-only: true
+      summary: Choose the one family of AI, for the agents that connect and for those inside Infrarium. Refused while an agent of another family has an access
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NewAIChoice" } } }
+      responses:
+        "200": { description: Chosen, content: { application/json: { schema: { $ref: "#/components/schemas/AIChoice" } } } }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/self:
     get:
       operationId: getSelf
@@ -612,12 +638,41 @@ components:
         name: { type: string }
         program: { type: string }
         places: { type: array, items: { type: string }, description: Empty for everything }
-        command: { type: string, description: The program that an MCP client starts }
+        family: { type: string, description: "The family of AI it belongs to, as in AIChoice. Missing for a program that is not known" }
+        url: { type: string, description: "The MCP address on this computer, for an agent that connects over HTTP. Missing when its port is not free" }
+        key: { type: string, description: "Its key for that address. Only in the answer that makes it: Infrarium keeps no copy" }
+        command: { type: string, description: The program that an MCP client starts when it does not use HTTP }
         args: { type: array, items: { type: string }, description: Its arguments. They hold no secret }
         addedAt: { type: string, format: date-time }
         seenAt: { type: string, format: date-time, description: Its last call. Missing until it really connects }
         ai: { $ref: "#/components/schemas/AI" }
         usage: { $ref: "#/components/schemas/Usage" }
+    AIFamily:
+      type: object
+      required: [id, name, programs]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        format: { type: string, enum: [messages, responses, chat], description: "How its address is spoken to. Missing when the person gives it" }
+        address: { type: string }
+        programs: { type: array, items: { $ref: "#/components/schemas/AIProgram" }, description: The known agent programs of this family. Any other program that speaks MCP can be connected too }
+    AIProgram:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    AIChoice:
+      type: object
+      required: [families]
+      properties:
+        family: { type: string, description: The id of the chosen family. Missing until a person chooses }
+        families: { type: array, items: { $ref: "#/components/schemas/AIFamily" }, description: "In alphabetical order, then any other" }
+    NewAIChoice:
+      type: object
+      required: [family]
+      properties:
+        family: { type: string }
     AI:
       type: object
       description: The AI behind a built-in agent. The engine never calls it, and never sees its key

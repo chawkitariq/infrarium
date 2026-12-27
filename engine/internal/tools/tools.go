@@ -173,6 +173,7 @@ var NotTools = map[string]string{
 	"recordUsage":  "it is how the built-in agent counts what it uses",
 	"streamEvents": "MCP programs ask when they need to know",
 	"getShown":     "it is for the window that shows it",
+	"getAI":        "the choice of an AI is the person's; the command line shows it",
 	"listAgents":   "an agent needs only its own access; the command line lists them",
 }
 

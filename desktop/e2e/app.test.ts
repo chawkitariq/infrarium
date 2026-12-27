@@ -78,7 +78,7 @@ test("imports the shop and shows the world the code describes", async () => {
   await page.getByRole("checkbox", { name: "production" }).click();
   await button("Add 1, read only").click();
   await button("Continue").click();
-  await expect(page.getByRole("heading", { name: "Which AI agent do you use?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Which AI do you use?" })).toBeVisible();
   await button("Skip for now").click();
   // From the cloud down to the network, one click at a time.
   await expect(block("Internet")).toBeVisible();
@@ -334,12 +334,20 @@ test("a person adds, files and links things by hand, and a server is only asked 
 test("an agent connects for real, asks, points at things, and loses its access", async () => {
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Agents" }).click();
   await button("Connect an agent").click();
-  const programs = page.getByRole("radio");
-  await expect(programs).toHaveCount(5);
-  for (const p of await programs.all()) await expect(p).not.toBeChecked(); // nobody is chosen in advance
+  const families = page.getByRole("radio");
+  await expect(families).toHaveCount(5);
+  for (const p of await families.all()) await expect(p).not.toBeChecked(); // nobody is chosen in advance
+  await page.screenshot({ path: join(shots, "choose-ai.png") });
+  await page.getByRole("radio", { name: "GPT and Codex (OpenAI)" }).click();
+  await button("Use this AI").click();
+  await expect(page.getByRole("radio", { name: "Claude Code" })).toHaveCount(0); // only the programs of that AI
   await page.getByRole("radio", { name: "Codex" }).click();
   await button("Give it an access").click();
+  const settings = (await page.getByRole("group", { name: "Configuration" }).textContent())!;
+  const [, url, key] = /url = "(http:\/\/127\.0\.0\.1:\d+\/mcp)"\n.*"Bearer (infrarium_\w+)"/.exec(settings)!;
+  await page.getByText("If the program cannot use an address").click();
   const command = (await page.getByRole("group", { name: "Command" }).textContent())!;
+  await page.getByText("If the program cannot use an address").click();
   expect(command).toMatch(/^codex mcp add infrarium "?--"? .*mcp agt_[0-9a-f]{16}$/);
   await button("Copy").click();
   await expect(button("Copied")).toBeVisible();
@@ -348,7 +356,12 @@ test("an agent connects for real, asks, points at things, and loses its access",
   const id = /agt_[0-9a-f]{16}/.exec(command)![0];
   const bin = join(root, "out", "bin", process.platform === "win32" ? "infrarium.exe" : "infrarium");
   const use = (tool: string, args: object) => execFileSync(bin, ["--data-dir", join(data, "engine"), "--agent", id, "call", tool, JSON.stringify(args)], { encoding: "utf8" });
-  const found = use("world_search", { text: "database" });
+  // The usual way is an address and a key.
+  const over = async (tool: string, args: object) => {
+    const r = await fetch(url!, { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: args } }) });
+    return { status: r.status, text: await r.text() };
+  };
+  const found = (await over("world_search", { text: "database" })).text;
   await expect(page.getByText("Codex made its first call.")).toBeVisible();
   await page.keyboard.press("Escape");
   const thing = /id (prj_[^,)]+)/.exec(found)![1]!;
@@ -389,6 +402,7 @@ test("an agent connects for real, asks, points at things, and loses its access",
   await button("Take it back").click();
   await expect(page.getByText("No agent yet")).toBeVisible();
   expect(() => execFileSync(bin, ["--data-dir", join(data, "engine"), "--agent", id, "call", "world_overview"], { stdio: "pipe" })).toThrow(/no access/);
+  expect((await over("world_overview", {})).status).toBe(401);
 });
 
 test("a built-in agent answers beside the world, with an AI and a key of one's own", async () => {
@@ -396,15 +410,17 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   const found = execFileSync(bin, ["--data-dir", join(data, "engine"), "call", "world_search", '{"text":"database"}'], { encoding: "utf8" });
   const database = /id (prj_[^,)]+)/.exec(found)![1]!;
   const ai = await standIn(KEY, () => `Your data is in the **database** [[${database}]]. This one is made up [[thg_0]].`);
-  await button("Connect an agent").click();
+  await button("Connect an agent").first().click();
+  // The AI chosen for the program is the one of the agent inside too.
   await button("I have an AI key").click();
-  const choices = page.getByRole("radio");
-  await expect(choices).toHaveCount(5);
-  for (const c of await choices.all()) await expect(c).not.toBeChecked();
-  await page.getByRole("radio", { name: "DeepSeek" }).click();
-  await expect(page.getByRole("textbox", { name: "Model" })).toHaveValue(""); // no model is chosen either
+  await expect(dialog()).toContainText("GPT and Codex (OpenAI)");
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Model" })).toHaveValue(""); // no model is chosen for the person
   await page.screenshot({ path: join(shots, "own-ai.png") });
+  await button("Change the AI").last().click();
   await page.getByRole("radio", { name: "Other, or on this computer" }).click();
+  await button("Use this AI").click();
+  await button("I have an AI key").click();
   await page.getByRole("textbox", { name: "Address" }).fill(ai.address);
   await choose(dialog(), "Format", "Chat Completions");
   await page.getByLabel("Key", { exact: true }).fill(KEY);

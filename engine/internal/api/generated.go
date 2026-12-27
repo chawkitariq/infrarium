@@ -19,19 +19,40 @@ import (
 
 // Defines values for AIFormat.
 const (
-	Chat      AIFormat = "chat"
-	Messages  AIFormat = "messages"
-	Responses AIFormat = "responses"
+	AIFormatChat      AIFormat = "chat"
+	AIFormatMessages  AIFormat = "messages"
+	AIFormatResponses AIFormat = "responses"
 )
 
 // Valid indicates whether the value is a known member of the AIFormat enum.
 func (e AIFormat) Valid() bool {
 	switch e {
-	case Chat:
+	case AIFormatChat:
 		return true
-	case Messages:
+	case AIFormatMessages:
 		return true
-	case Responses:
+	case AIFormatResponses:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIFamilyFormat.
+const (
+	AIFamilyFormatChat      AIFamilyFormat = "chat"
+	AIFamilyFormatMessages  AIFamilyFormat = "messages"
+	AIFamilyFormatResponses AIFamilyFormat = "responses"
+)
+
+// Valid indicates whether the value is a known member of the AIFamilyFormat enum.
+func (e AIFamilyFormat) Valid() bool {
+	switch e {
+	case AIFamilyFormatChat:
+		return true
+	case AIFamilyFormatMessages:
+		return true
+	case AIFamilyFormatResponses:
 		return true
 	default:
 		return false
@@ -696,6 +717,37 @@ type AI struct {
 // AIFormat How the address is spoken to: Anthropic Messages, OpenAI Responses or Chat Completions
 type AIFormat string
 
+// AIChoice defines model for AIChoice.
+type AIChoice struct {
+	// Families In alphabetical order, then any other
+	Families []AIFamily `json:"families"`
+
+	// Family The id of the chosen family. Missing until a person chooses
+	Family *string `json:"family,omitempty"`
+}
+
+// AIFamily defines model for AIFamily.
+type AIFamily struct {
+	Address *string `json:"address,omitempty"`
+
+	// Format How its address is spoken to. Missing when the person gives it
+	Format *AIFamilyFormat `json:"format,omitempty"`
+	ID     string          `json:"id"`
+	Name   string          `json:"name"`
+
+	// Programs The known agent programs of this family. Any other program that speaks MCP can be connected too
+	Programs []AIProgram `json:"programs"`
+}
+
+// AIFamilyFormat How its address is spoken to. Missing when the person gives it
+type AIFamilyFormat string
+
+// AIProgram defines model for AIProgram.
+type AIProgram struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 // Access defines model for Access.
 type Access struct {
 	// Direct Everything that can reach the target directly
@@ -726,10 +778,16 @@ type Agent struct {
 	// Args Its arguments. They hold no secret
 	Args []string `json:"args"`
 
-	// Command The program that an MCP client starts
+	// Command The program that an MCP client starts when it does not use HTTP
 	Command string `json:"command"`
-	ID      string `json:"id"`
-	Name    string `json:"name"`
+
+	// Family The family of AI it belongs to, as in AIChoice. Missing for a program that is not known
+	Family *string `json:"family,omitempty"`
+	ID     string  `json:"id"`
+
+	// Key Its key for that address. Only in the answer that makes it: Infrarium keeps no copy
+	Key  *string `json:"key,omitempty"`
+	Name string  `json:"name"`
 
 	// Places Empty for everything
 	Places  []string `json:"places"`
@@ -737,7 +795,10 @@ type Agent struct {
 
 	// SeenAt Its last call. Missing until it really connects
 	SeenAt *time.Time `json:"seenAt,omitempty"`
-	Usage  *Usage     `json:"usage,omitempty"`
+
+	// URL The MCP address on this computer, for an agent that connects over HTTP. Missing when its port is not free
+	URL   *string `json:"url,omitempty"`
+	Usage *Usage  `json:"usage,omitempty"`
 }
 
 // AgentChange defines model for AgentChange.
@@ -881,6 +942,11 @@ type LinkKind string
 type MoveRequest struct {
 	// Place Without it, the project goes to the top
 	Place *string `json:"place,omitempty"`
+}
+
+// NewAIChoice defines model for NewAIChoice.
+type NewAIChoice struct {
+	Family string `json:"family"`
 }
 
 // NewAgent defines model for NewAgent.
@@ -1266,6 +1332,9 @@ type AddAgentJSONRequestBody = NewAgent
 // ChangeAgentJSONRequestBody defines body for ChangeAgent for application/json ContentType.
 type ChangeAgentJSONRequestBody = AgentChange
 
+// ChooseAIJSONRequestBody defines body for ChooseAI for application/json ContentType.
+type ChooseAIJSONRequestBody = NewAIChoice
+
 // DetectJSONRequestBody defines body for Detect for application/json ContentType.
 type DetectJSONRequestBody = DetectRequest
 
@@ -1316,6 +1385,15 @@ type ServerInterface interface {
 	// ChangeAgent Rename an agent, or change the places it sees
 	// (PATCH /v1/agents/{agentId})
 	ChangeAgent(w http.ResponseWriter, r *http.Request, agentID string)
+	// RenewKey Make a new key for an agent that connects over HTTP. The one before stops at once
+	// (POST /v1/agents/{agentId}/key)
+	RenewKey(w http.ResponseWriter, r *http.Request, agentID string)
+	// GetAI The one family of AI that works in Infrarium, and those that can be chosen
+	// (GET /v1/ai)
+	GetAI(w http.ResponseWriter, r *http.Request)
+	// ChooseAI Choose the one family of AI, for the agents that connect and for those inside Infrarium. Refused while an agent of another family has an access
+	// (PUT /v1/ai)
+	ChooseAI(w http.ResponseWriter, r *http.Request)
 	// Detect Look for infrastructure projects in a folder, without running anything
 	// (POST /v1/detect)
 	Detect(w http.ResponseWriter, r *http.Request)
@@ -1578,6 +1656,60 @@ func (siw *ServerInterfaceWrapper) ChangeAgent(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangeAgent(w, r, agentID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RenewKey operation middleware
+func (siw *ServerInterfaceWrapper) RenewKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentID string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RenewKey(w, r, agentID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAI operation middleware
+func (siw *ServerInterfaceWrapper) GetAI(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAI(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChooseAI operation middleware
+func (siw *ServerInterfaceWrapper) ChooseAI(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChooseAI(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2254,6 +2386,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/agents", wrapper.AddAgent)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/agents/{agentId}", wrapper.RemoveAgent)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/agents/{agentId}", wrapper.ChangeAgent)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/agents/{agentId}/key", wrapper.RenewKey)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/ai", wrapper.GetAI)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/ai", wrapper.ChooseAI)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/self", wrapper.GetSelf)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/self/usage", wrapper.RecordUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/activity", wrapper.ListActivity)
@@ -2487,6 +2622,122 @@ type ChangeAgentdefaultJSONResponse struct {
 }
 
 func (response ChangeAgentdefaultJSONResponse) VisitChangeAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenewKeyRequestObject struct {
+	AgentID string `json:"agentId"`
+}
+
+type RenewKeyResponseObject interface {
+	VisitRenewKeyResponse(w http.ResponseWriter) error
+}
+
+type RenewKey200JSONResponse Agent
+
+func (response RenewKey200JSONResponse) VisitRenewKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenewKeydefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RenewKeydefaultJSONResponse) VisitRenewKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIRequestObject struct {
+}
+
+type GetAIResponseObject interface {
+	VisitGetAIResponse(w http.ResponseWriter) error
+}
+
+type GetAI200JSONResponse AIChoice
+
+func (response GetAI200JSONResponse) VisitGetAIResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAIdefaultJSONResponse) VisitGetAIResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChooseAIRequestObject struct {
+	Body *ChooseAIJSONRequestBody
+}
+
+type ChooseAIResponseObject interface {
+	VisitChooseAIResponse(w http.ResponseWriter) error
+}
+
+type ChooseAI200JSONResponse AIChoice
+
+func (response ChooseAI200JSONResponse) VisitChooseAIResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChooseAIdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ChooseAIdefaultJSONResponse) VisitChooseAIResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -3485,6 +3736,15 @@ type StrictServerInterface interface {
 	// ChangeAgent Rename an agent, or change the places it sees
 	// (PATCH /v1/agents/{agentId})
 	ChangeAgent(ctx context.Context, request ChangeAgentRequestObject) (ChangeAgentResponseObject, error)
+	// RenewKey Make a new key for an agent that connects over HTTP. The one before stops at once
+	// (POST /v1/agents/{agentId}/key)
+	RenewKey(ctx context.Context, request RenewKeyRequestObject) (RenewKeyResponseObject, error)
+	// GetAI The one family of AI that works in Infrarium, and those that can be chosen
+	// (GET /v1/ai)
+	GetAI(ctx context.Context, request GetAIRequestObject) (GetAIResponseObject, error)
+	// ChooseAI Choose the one family of AI, for the agents that connect and for those inside Infrarium. Refused while an agent of another family has an access
+	// (PUT /v1/ai)
+	ChooseAI(ctx context.Context, request ChooseAIRequestObject) (ChooseAIResponseObject, error)
 	// Detect Look for infrastructure projects in a folder, without running anything
 	// (POST /v1/detect)
 	Detect(ctx context.Context, request DetectRequestObject) (DetectResponseObject, error)
@@ -3763,6 +4023,87 @@ func (sh *strictHandler) ChangeAgent(w http.ResponseWriter, r *http.Request, age
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeAgentResponseObject); ok {
 		if err := validResponse.VisitChangeAgentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RenewKey operation middleware
+func (sh *strictHandler) RenewKey(w http.ResponseWriter, r *http.Request, agentID string) {
+	var request RenewKeyRequestObject
+
+	request.AgentID = agentID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RenewKey(ctx, request.(RenewKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RenewKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RenewKeyResponseObject); ok {
+		if err := validResponse.VisitRenewKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAI operation middleware
+func (sh *strictHandler) GetAI(w http.ResponseWriter, r *http.Request) {
+	var request GetAIRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAI(ctx, request.(GetAIRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAI")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAIResponseObject); ok {
+		if err := validResponse.VisitGetAIResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChooseAI operation middleware
+func (sh *strictHandler) ChooseAI(w http.ResponseWriter, r *http.Request) {
+	var request ChooseAIRequestObject
+
+	var body ChooseAIJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChooseAI(ctx, request.(ChooseAIRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChooseAI")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChooseAIResponseObject); ok {
+		if err := validResponse.VisitChooseAIResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

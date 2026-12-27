@@ -57,7 +57,9 @@ const usage = `Usage: infrarium [--data-dir DIR] <command> [--json]
   answer REQUEST TEXT           Answer an agent (human only)
   tools                         List what an agent can do
   call TOOL [ARGUMENTS]         Use one of these tools, with its arguments in JSON
-  mcp [AGENT]                   Offer these tools to an AI program, over MCP
+  mcp [AGENT]                   Offer these tools to an AI program that cannot use HTTP, over MCP
+  new-key AGENT                 Make a new key for an agent that connects over HTTP (human only)
+  ai [FAMILY]                   Show the one AI that works here, or choose it (human only)
   connect-ai NAME FORMAT ADDRESS MODEL [KEY_VARIABLE|none] [TOKENS]
                                 Make an agent from an AI address and your own key (human only). FORMAT is
                                 messages, responses or chat. TOKENS is its monthly limit
@@ -195,6 +197,11 @@ func engine(dir string, stay bool) error {
 		s.Command = append(s.Command, "--data-dir", full)
 	}
 	s.Command = append(s.Command, "mcp")
+	doors, address, err := openMCP(st)
+	if err != nil {
+		return err
+	}
+	s.MCPAddress = address
 	if err := s.IssueAgents(owner.Role); err != nil {
 		return err
 	}
@@ -224,6 +231,12 @@ func engine(dir string, stay bool) error {
 	srv.BaseContext = func(net.Listener) context.Context { return ctx }
 	if stay { // works the same on the three systems: the pipe closes with the parent
 		go func() { _, _ = io.Copy(io.Discard, os.Stdin); stop() }()
+	}
+	var forMCP *http.Server
+	if doors != nil {
+		forMCP = &http.Server{Handler: mcpOverHTTP(s, client{dir: dir}, doors.Addr().String()), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+		go func() { _ = forMCP.Serve(doors) }()
+		defer forMCP.Close()
 	}
 	fmt.Println(string(b))
 	go func() {

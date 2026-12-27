@@ -390,6 +390,43 @@ export interface paths {
         patch: operations["changeAgent"];
         trace?: never;
     };
+    "/v1/agents/{agentId}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a new key for an agent that connects over HTTP. The one before stops at once */
+        post: operations["renewKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The one family of AI that works in Infrarium, and those that can be chosen */
+        get: operations["getAI"];
+        /** Choose the one family of AI, for the agents that connect and for those inside Infrarium. Refused while an agent of another family has an access */
+        put: operations["chooseAI"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/self": {
         parameters: {
             query?: never;
@@ -787,7 +824,13 @@ export interface components {
             program: string;
             /** @description Empty for everything */
             places: string[];
-            /** @description The program that an MCP client starts */
+            /** @description The family of AI it belongs to, as in AIChoice. Missing for a program that is not known */
+            family?: string;
+            /** @description The MCP address on this computer, for an agent that connects over HTTP. Missing when its port is not free */
+            url?: string;
+            /** @description Its key for that address. Only in the answer that makes it: Infrarium keeps no copy */
+            key?: string;
+            /** @description The program that an MCP client starts when it does not use HTTP */
             command: string;
             /** @description Its arguments. They hold no secret */
             args: string[];
@@ -800,6 +843,31 @@ export interface components {
             seenAt?: string;
             ai?: components["schemas"]["AI"];
             usage?: components["schemas"]["Usage"];
+        };
+        AIFamily: {
+            id: string;
+            name: string;
+            /**
+             * @description How its address is spoken to. Missing when the person gives it
+             * @enum {string}
+             */
+            format?: "messages" | "responses" | "chat";
+            address?: string;
+            /** @description The known agent programs of this family. Any other program that speaks MCP can be connected too */
+            programs: components["schemas"]["AIProgram"][];
+        };
+        AIProgram: {
+            id: string;
+            name: string;
+        };
+        AIChoice: {
+            /** @description The id of the chosen family. Missing until a person chooses */
+            family?: string;
+            /** @description In alphabetical order, then any other */
+            families: components["schemas"]["AIFamily"][];
+        };
+        NewAIChoice: {
+            family: string;
         };
         /** @description The AI behind a built-in agent. The engine never calls it, and never sees its key */
         AI: {
@@ -1493,6 +1561,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Agent"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    renewKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The agent and its new key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Agent"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAI: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIChoice"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    chooseAI: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAIChoice"];
+            };
+        };
+        responses: {
+            /** @description Chosen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIChoice"];
                 };
             };
             default: components["responses"]["Problem"];

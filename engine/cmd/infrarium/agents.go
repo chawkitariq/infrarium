@@ -61,9 +61,42 @@ func (c client) agents(cmd string, a []string, w io.Writer) (bool, error) {
 			return true, err
 		}
 		print(x)
-		fmt.Fprintf(w, "\nAdd this MCP server to your AI program:\n")
-		b, _ := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{"infrarium": map[string]any{"command": x.Command, "args": x.Args}}}, "", "  ")
-		fmt.Fprintln(w, string(b))
+		howTo(w, x)
+		return true, nil
+	case "new-key":
+		if err := need(1, "the id of an agent"); err != nil {
+			return true, err
+		}
+		if err := human("The key it uses now stops at once.", cmd); err != nil {
+			return true, err
+		}
+		var x api.Agent
+		if err := c.call("human", "POST", "/v1/agents/"+url.PathEscape(a[0])+"/key", nil, &x); err != nil || c.json {
+			return true, err
+		}
+		howTo(w, x)
+		return true, nil
+	case "ai":
+		var x api.AIChoice
+		if len(a) == 0 {
+			if err := c.call("agent", "GET", "/v1/ai", nil, &x); err != nil || c.json {
+				return true, err
+			}
+		} else {
+			if err := human("Every agent of Infrarium, connected or inside it, uses this AI.", cmd); err != nil {
+				return true, err
+			}
+			if err := c.call("human", "PUT", "/v1/ai", api.NewAIChoice{Family: a[0]}, &x); err != nil || c.json {
+				return true, err
+			}
+		}
+		for _, f := range x.Families {
+			mark := ""
+			if x.Family != nil && *x.Family == f.ID {
+				mark = "chosen"
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\n", f.ID, f.Name, mark)
+		}
 		return true, nil
 	case "disconnect":
 		if err := need(1, "the id of an agent"); err != nil {
@@ -180,6 +213,18 @@ func (c client) agents(cmd string, a []string, w io.Writer) (bool, error) {
 		return true, mcpServer(c.asAgent).Run(ctx, &mcp.StdioTransport{})
 	}
 	return false, nil
+}
+
+// howTo says how to connect a program: over HTTP, or by starting this one.
+func howTo(w io.Writer, x api.Agent) {
+	server := map[string]any{"command": x.Command, "args": x.Args}
+	if x.URL != nil && x.Key != nil {
+		server = map[string]any{"type": "http", "url": *x.URL, "headers": map[string]string{"Authorization": "Bearer " + *x.Key}}
+		fmt.Fprintln(w, "\nThis key is shown once. Whoever has it reads what this agent reads.")
+	}
+	fmt.Fprintf(w, "\nAdd this MCP server to your AI program:\n")
+	b, _ := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{"infrarium": server}}, "", "  ")
+	fmt.Fprintln(w, string(b))
 }
 
 // asAgent always decodes: the --json option is for the command's own output.

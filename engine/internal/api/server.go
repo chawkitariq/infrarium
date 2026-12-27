@@ -40,6 +40,8 @@ type Server struct {
 	// Command starts the program that reads it. An MCP client is only told an id.
 	AgentKeys string
 	Command   []string
+	// MCPAddress is where agents connect over HTTP, or "" when its port is not free.
+	MCPAddress string
 
 	access  sync.RWMutex // guards the three below
 	callers map[[32]byte]policy.Caller

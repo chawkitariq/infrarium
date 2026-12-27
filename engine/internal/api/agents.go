@@ -96,6 +96,12 @@ func (s *Server) agent(a store.Agent) Agent {
 	if len(s.Command) > 0 {
 		out.Command, out.Args = s.Command[0], append(append(out.Args, s.Command[1:]...), a.ID)
 	}
+	if f := familyOf(a); f != "" {
+		out.Family = &f
+	}
+	if a.AI == nil && s.MCPAddress != "" {
+		out.URL = &s.MCPAddress
+	}
 	if !a.SeenAt.IsZero() {
 		out.SeenAt = &a.SeenAt
 	}
@@ -244,13 +250,30 @@ func (s *Server) AddAgent(ctx context.Context, r AddAgentRequestObject) (AddAgen
 	if len(known) >= maxAgents {
 		return nil, problem{409, "too_many_agents", "Too many agents. Remove one first."}
 	}
+	family, err := s.fits(a, known)
+	if err != nil {
+		return nil, err
+	}
+	key := ""
+	if a.AI == nil {
+		key, a.KeyHash = newKey()
+	}
 	if err := s.Store.AddAgent(a); err != nil {
 		return nil, err
+	}
+	if family != "" { // the first agent of a family chooses it
+		if err := s.Store.Set("family", family); err != nil {
+			return nil, err
+		}
 	}
 	if err := s.issueAgent(a, who(ctx).Role); err != nil {
 		return nil, err
 	}
-	return AddAgent200JSONResponse(s.agent(a)), s.record(ctx, "agent.added", a.ID, a.Name)
+	out := s.agent(a)
+	if key != "" {
+		out.Key = &key
+	}
+	return AddAgent200JSONResponse(out), s.record(ctx, "agent.added", a.ID, a.Name)
 }
 
 func (s *Server) known(id string) (store.Agent, error) {

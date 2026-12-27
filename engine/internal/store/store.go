@@ -115,6 +115,9 @@ ALTER TABLE event ADD COLUMN target TEXT NOT NULL DEFAULT '';
 ALTER TABLE event ADD COLUMN name TEXT NOT NULL DEFAULT '';
 UPDATE event SET target = coalesce(project_id, ''), name = coalesce((SELECT name || ' / ' || environment FROM project WHERE id = project_id), '');
 CREATE INDEX event_target ON event (target, seq);
+`, `
+ALTER TABLE agent ADD COLUMN key_hash TEXT NOT NULL DEFAULT '';
+CREATE TABLE setting (name TEXT PRIMARY KEY, value TEXT NOT NULL);
 `}
 
 func Open(dir string) (*Store, error) {

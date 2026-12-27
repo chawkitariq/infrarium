@@ -15,7 +15,8 @@ type Agent struct {
 	AddedAt, SeenAt   time.Time
 	AI                *AI // of a built-in agent
 	Month             string
-	Used              int64 // tokens, in that month
+	Used              int64  // tokens, in that month
+	KeyHash           string // of the key it uses over HTTP, which is not kept
 }
 
 // AI says where the AI of a built-in agent is. Key is a reference, never the key.
@@ -57,7 +58,7 @@ func list(v []string) string {
 
 // Agents lists those that still have an access.
 func (s *Store) Agents() ([]Agent, error) {
-	rows, err := s.db.Query("SELECT id, name, program, places, added_by, added_at, seen_at, ai, month, used FROM agent WHERE removed_at = 0 ORDER BY added_at, id")
+	rows, err := s.db.Query("SELECT id, name, program, places, added_by, added_at, seen_at, ai, month, used, key_hash FROM agent WHERE removed_at = 0 ORDER BY added_at, id")
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +68,7 @@ func (s *Store) Agents() ([]Agent, error) {
 		var a Agent
 		var places, ai string
 		var added, seen int64
-		if err := rows.Scan(&a.ID, &a.Name, &a.Program, &places, &a.AddedBy, &added, &seen, &ai, &a.Month, &a.Used); err != nil {
+		if err := rows.Scan(&a.ID, &a.Name, &a.Program, &places, &a.AddedBy, &added, &seen, &ai, &a.Month, &a.Used, &a.KeyHash); err != nil {
 			return nil, err
 		}
 		// An unreadable limit must never become no limit.
@@ -86,13 +87,13 @@ func (s *Store) Agents() ([]Agent, error) {
 }
 
 func (s *Store) AddAgent(a Agent) error {
-	_, err := s.db.Exec("INSERT INTO agent (id, name, program, places, added_by, added_at, ai) VALUES (?,?,?,?,?,?,?)",
-		a.ID, a.Name, a.Program, list(a.Places), a.AddedBy, a.AddedAt.UnixMilli(), a.AI.text())
+	_, err := s.db.Exec("INSERT INTO agent (id, name, program, places, added_by, added_at, ai, key_hash) VALUES (?,?,?,?,?,?,?,?)",
+		a.ID, a.Name, a.Program, list(a.Places), a.AddedBy, a.AddedAt.UnixMilli(), a.AI.text(), a.KeyHash)
 	return err
 }
 
 func (s *Store) ChangeAgent(a Agent) error {
-	_, err := s.db.Exec("UPDATE agent SET name = ?, places = ?, ai = ? WHERE id = ? AND removed_at = 0", a.Name, list(a.Places), a.AI.text(), a.ID)
+	_, err := s.db.Exec("UPDATE agent SET name = ?, places = ?, ai = ?, key_hash = ? WHERE id = ? AND removed_at = 0", a.Name, list(a.Places), a.AI.text(), a.KeyHash, a.ID)
 	return err
 }
 
@@ -118,6 +119,21 @@ func (s *Store) AgentName(id string) string {
 	var name string
 	_ = s.db.QueryRow("SELECT name FROM agent WHERE id = ?", id).Scan(&name)
 	return name
+}
+
+// Setting returns "" when it was never set.
+func (s *Store) Setting(name string) (string, error) {
+	var v string
+	err := s.db.QueryRow("SELECT value FROM setting WHERE name = ?", name).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return v, err
+}
+
+func (s *Store) Set(name, value string) error {
+	_, err := s.db.Exec("INSERT INTO setting (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value", name, value)
+	return err
 }
 
 const requestColumns = "id, agent, person_id, text, about, asked_at, answer, answered_at"

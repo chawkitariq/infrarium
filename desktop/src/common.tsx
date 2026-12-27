@@ -11,7 +11,7 @@ import { TriangleAlert } from "lucide-react";
 export type Agent = Schemas["Agent"];
 export interface Shared {
   world: World; atlas: Atlas; tree: Tree; theme: string; status?: Schemas["Status"];
-  agents: Agent[]; requests: Schemas["Request"][]; talks: Talks;
+  agents: Agent[]; /** The one family of AI in use, and those that can be chosen. */ ai: Schemas["AIChoice"]; requests: Schemas["Request"][]; talks: Talks;
   /** The made-up company: everything can be looked at, and nothing changed. */
   example: boolean;
   reload(): Promise<void>;

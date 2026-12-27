@@ -1,10 +1,4 @@
-/** AI providers whose own documentation gives an address, in alphabetical order. None is chosen for the person. */
-export const AIS = [
-  { id: "claude", name: "Claude (Anthropic)", format: "messages", address: "https://api.anthropic.com" },
-  { id: "deepseek", name: "DeepSeek", format: "chat", address: "https://api.deepseek.com" },
-  { id: "gemini", name: "Gemini (Google)", format: "chat", address: "https://generativelanguage.googleapis.com/v1beta/openai" },
-  { id: "gpt", name: "GPT (OpenAI)", format: "responses", address: "https://api.openai.com/v1" },
-] as const;
+import type { Schemas } from "./client";
 
 export const FORMATS = [
   { id: "chat", name: "Chat Completions" },
@@ -13,8 +7,9 @@ export const FORMATS = [
 ] as const;
 export type Format = (typeof FORMATS)[number]["id"];
 
-export function aiName(address: string): string {
-  const known = AIS.find((a) => a.address === address)?.name;
+/** What to call the AI at an address. */
+export function aiName(address: string, families: Schemas["AIFamily"][]): string {
+  const known = families.find((f) => f.address === address)?.name;
   if (known) return known;
   try {
     return new URL(address).host;

@@ -47,7 +47,7 @@ function useTheme(mode: Mode) {
 
 export function App() {
   const [state, setState] = useState(kept), [status, setStatus] = useState<Schemas["Status"]>(), [world, setWorld] = useState<World>();
-  const [agents, setAgents] = useState<Schemas["Agent"][]>([]), [requests, setRequests] = useState<Schemas["Request"][]>([]), [shown, setShown] = useState<Schemas["Shown"]>(), [events, setEvents] = useState<Schemas["Event"][]>([]);
+  const [agents, setAgents] = useState<Schemas["Agent"][]>([]), [ai, setAI] = useState<Schemas["AIChoice"]>({ families: [] }), [requests, setRequests] = useState<Schemas["Request"][]>([]), [shown, setShown] = useState<Schemas["Shown"]>(), [events, setEvents] = useState<Schemas["Event"][]>([]);
   const [problem, setProblem] = useState<string>(), { talks, ask, reset } = useTalks(), [example, setExample] = useState<World>();
   const [way, setWay] = useState<Way>(), [place, setPlace] = useState("");
   const { lang, mode, seen, start, closed } = state;
@@ -57,10 +57,11 @@ export function App() {
 
   const load = useCallback(async () => {
     try {
-      const [w, a, r, s, e] = await Promise.all([call<World>("GET", "/world"), call<Schemas["Agent"][]>("GET", "/agents"), call<Schemas["Request"][]>("GET", "/requests"), call<Schemas["Shown"]>("GET", "/shown"), call<Schemas["Event"][]>("GET", "/activity?limit=50")]);
+      const [w, a, r, s, e, i] = await Promise.all([call<World>("GET", "/world"), call<Schemas["Agent"][]>("GET", "/agents"), call<Schemas["Request"][]>("GET", "/requests"), call<Schemas["Shown"]>("GET", "/shown"), call<Schemas["Event"][]>("GET", "/activity?limit=50"), call<Schemas["AIChoice"]>("GET", "/ai")]);
       // What did not change keeps its identity, so that the world is not laid out again.
       setWorld((old) => (old && JSON.stringify(old) === JSON.stringify(w) ? old : w));
       setAgents(a);
+      setAI(i);
       setRequests(r);
       setShown((old) => (old?.at === s.at ? old : s));
       setEvents(e);
@@ -89,18 +90,18 @@ export function App() {
   const step = (s?: Step) => { setWay(undefined); setState((x) => ({ ...x, seen: { ...x.seen, page: "world" }, start: s })); };
   if (example && sample) {
     const nothing = () => Promise.resolve(false);
-    return <Everything value={{ world: example, atlas: sample, tree: sample.tree, theme, status, agents: [], requests: [], talks: {}, example: true, reload: () => Promise.resolve(), onAsk: nothing, onReset: () => undefined }}>
+    return <Everything value={{ world: example, atlas: sample, tree: sample.tree, theme, status, agents: [], ai, requests: [], talks: {}, example: true, reload: () => Promise.resolve(), onAsk: nothing, onReset: () => undefined }}>
       <Example onLeave={() => { setExample(undefined); step("infrastructure"); }} /></Everything>;
   }
   if (!world || !atlas) return problem ? <Problem>{problem}</Problem> : null;
-  const shared: Shared = { world, atlas, tree: atlas.tree, theme, status, agents, requests, talks, example: false, reload: load, onAsk: ask, onReset: reset };
+  const shared: Shared = { world, atlas, tree: atlas.tree, theme, status, agents, ai, requests, talks, example: false, reload: load, onAsk: ask, onReset: reset };
   const empty = !world.places.length && !world.things.some((t) => t.id !== "internet") && !world.sources.length;
   // Someone who already has a world does not start again, unless they ask to.
   if (start && (start !== "welcome" || empty)) return (
     <Everything value={shared}>
       <Welcome step={start} onStep={step} onExample={() => void import("./example.json").then((x) => setExample(x.default as unknown as World))} onDone={() => step(undefined)}>{{
         infrastructure: { title: T.whereIs, text: T.whereText, done: !empty, body: <div className="card"><Add way={way} onWay={setWay} place={place} onPlace={setPlace} onAdded={() => setWay(undefined)} /></div> },
-        agent: { title: T.whichAgent, text: T.connectText, done: agents.some((a) => a.seenAt ?? a.ai), body: <Connect /> },
+        agent: { title: T.whichAgent, text: T.oneAI, done: agents.some((a) => a.seenAt ?? a.ai), body: <Connect /> },
       }}</Welcome>
     </Everything>
   );
