@@ -42,8 +42,9 @@ const usage = `Usage: infrarium [--data-dir DIR] <command> [--json]
   ask ITEM                      Connect to it by SSH and read what it is (human only)
   link FROM TO [NAME]           Declare a connection between two places or things
   confirm ITEM                  Accept a suggestion (human only)
-  forget ITEM|PROJECT           Forget it. Nothing real is touched (human only)
-  move ITEM|PROJECT [PLACE]     Put it in a place, or at the top (human only)
+  forget ITEM|PROJECT           Forget it. Nothing real is touched
+  move ITEM|PROJECT [PLACE]     Put it in a place, or at the top
+  undo CHANGE                   Undo a change, by its number in: infrarium activity
   projects                      List imported projects
   scene PROJECT                 Show what a project contains
   refresh PROJECT               Read the files again

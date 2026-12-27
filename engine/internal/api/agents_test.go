@@ -84,10 +84,27 @@ func TestAnAgentKeepsToItsPlaces(t *testing.T) {
 		{"POST", "/v1/world/items", NewItem{Sort: "thing", Kind: p("compute"), Name: p("x"), Parent: &lyon.ID}, 400},
 		{"POST", "/v1/world/items", NewItem{Sort: "link", Kind: p("connects"), From: &nas.ID, To: &lyon.ID}, 400},
 		{"POST", "/v1/world/items", NewItem{Sort: "thing", Kind: p("compute"), Name: p("Printer"), Parent: &room.ID}, 200},
+		{"PATCH", "/v1/world/items/" + nas.ID, ItemChange{Name: p("Old files")}, 200},
+		{"PATCH", "/v1/world/items/" + nas.ID, ItemChange{Parent: &lyon.ID}, 403},
+		{"PATCH", "/v1/world/items/" + nas.ID, ItemChange{Parent: p("")}, 403},
+		{"PATCH", "/v1/world/items/" + paris.ID, ItemChange{Name: p("Mine")}, 403},
+		{"DELETE", "/v1/world/items/" + paris.ID, nil, 403},
+		{"DELETE", "/v1/world/items/" + lyon.ID, nil, 403},
+		{"POST", "/v1/activity/1/undo", nil, 403},
+		{"DELETE", "/v1/projects/" + shop.ID, nil, 403},
+		{"POST", "/v1/work", NewWork{Title: "Reading", About: &lyon.ID}, 404},
+		{"POST", "/v1/work", NewWork{Title: "Reading", About: &nas.ID}, 200},
 	} {
 		if code, out := r.do(key, x.method, x.path, x.body); code != x.want {
 			t.Errorf("%s %s %+v: %d %s", x.method, x.path, x.body, code, out)
 		}
+	}
+	r.do(r.human, "PUT", "/v1/view", View{Place: &lyon.ID, Selected: &nas.ID})
+	if _, out := r.do(key, "GET", "/v1/view", nil); strings.Contains(out, lyon.ID) || !strings.Contains(out, nas.ID) {
+		t.Error("it learns where the person is outside its places:", out)
+	}
+	if _, out := r.do(r.human, "GET", "/v1/work", nil); !strings.Contains(out, "Reading") || !strings.Contains(out, a.ID) {
+		t.Error(out)
 	}
 	// A place that goes away leaves nothing to see, and never everything.
 	r.do(r.human, "DELETE", "/v1/world/items/"+paris.ID, nil)
@@ -127,10 +144,10 @@ func TestAnAccessIsTakenBackAtOnce(t *testing.T) {
 		t.Error("a real call did not count as connected", out)
 	}
 	// Every operation that only a human may do is refused, and written down with the agent's name.
-	for op, x := range map[string][2]string{"removeProject": {"DELETE", "/v1/projects/x"}, "moveProject": {"PUT", "/v1/projects/x/place"}, "trustProject": {"POST", "/v1/projects/x/trust"},
-		"changeItem": {"PATCH", "/v1/world/items/x"}, "removeItem": {"DELETE", "/v1/world/items/x"}, "confirmItem": {"POST", "/v1/world/items/x/confirm"}, "askItem": {"POST", "/v1/world/items/x/ask"},
+	for op, x := range map[string][2]string{"trustProject": {"POST", "/v1/projects/x/trust"},
+		"confirmItem": {"POST", "/v1/world/items/x/confirm"}, "askItem": {"POST", "/v1/world/items/x/ask"},
 		"answerRequest": {"POST", "/v1/requests/x/answer"}, "addAgent": {"POST", "/v1/agents"}, "changeAgent": {"PATCH", "/v1/agents/" + a.ID}, "removeAgent": {"DELETE", "/v1/agents/" + a.ID},
-		"renewKey": {"POST", "/v1/agents/" + a.ID + "/key"}, "chooseAI": {"PUT", "/v1/ai"}} {
+		"renewKey": {"POST", "/v1/agents/" + a.ID + "/key"}, "chooseAI": {"PUT", "/v1/ai"}, "setView": {"PUT", "/v1/view"}} {
 		if !slices.Contains(policy.HumanOnly, op) {
 			t.Error("not reserved:", op)
 		}
@@ -142,7 +159,7 @@ func TestAnAccessIsTakenBackAtOnce(t *testing.T) {
 			t.Errorf("%+v", e)
 		}
 	}
-	if len(policy.HumanOnly) != 13 {
+	if len(policy.HumanOnly) != 10 {
 		t.Error("add the new operation above")
 	}
 	if code, out := r.do(r.human, "DELETE", "/v1/agents/"+a.ID, nil); code != 200 || out != "[]\n" {
@@ -409,18 +426,18 @@ func TestActivitySaysWhoDidWhatToWhat(t *testing.T) {
 	shop := r.importProject(copyOf(t, "back-office"), "")
 	a, token := r.connect("Helper")
 	office := r.add(token, NewItem{Sort: "place", Kind: p("site"), Name: p("Paris")})
-	if code, _ := r.do(token, "DELETE", "/v1/world/items/"+office.ID, nil); code != 403 {
-		t.Error(code)
-	}
 	if code, body := r.do(r.human, "DELETE", "/v1/world/items/"+office.ID, nil); code != 200 {
 		t.Error(code, body)
+	}
+	if code, _ := r.do(token, "DELETE", "/v1/agents/"+a.ID, nil); code != 403 {
+		t.Error(code)
 	}
 	if code, body := r.do(r.human, "DELETE", "/v1/agents/"+a.ID, nil); code != 200 {
 		t.Error(code, body)
 	}
 
 	es := list(r.agent, "?target="+office.ID)
-	if len(es) != 2 || es[0].Type != "item.removed" || es[1].Type != "item.suggested" {
+	if len(es) != 2 || es[0].Type != "item.removed" || es[1].Type != "item.added" {
 		t.Fatalf("%+v", es)
 	}
 	if e := es[1]; e.Actor != "agent" || e.AgentName == nil || *e.AgentName != "Helper" || e.TargetName == nil || *e.TargetName != "Paris" || e.PersonName == nil || *e.PersonName != "Sara" {
@@ -431,7 +448,7 @@ func TestActivitySaysWhoDidWhatToWhat(t *testing.T) {
 		t.Errorf("%+v", es)
 	}
 	all := list(r.agent, "?limit=200")
-	if !slices.ContainsFunc(all, func(e Event) bool { return e.Type == "refused.removeItem" && *e.AgentName == "Helper" }) {
+	if !slices.ContainsFunc(all, func(e Event) bool { return e.Type == "refused.removeAgent" && *e.AgentName == "Helper" }) {
 		t.Error("the refusal is missing")
 	}
 	first := list(r.agent, "?limit=2")

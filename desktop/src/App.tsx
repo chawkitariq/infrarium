@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Add, type Way } from "./Add";
-import { Connect } from "./Agents";
+import { Connect } from "./Connect";
 import { useTalks } from "./Ask";
 import { Atlas } from "./atlas";
 import { call, type Schemas } from "./client";
@@ -49,7 +49,7 @@ function useTheme(mode: Mode) {
 
 export function App() {
   const [state, setState] = useState(kept), [status, setStatus] = useState<Schemas["Status"]>(), [world, setWorld] = useState<World>();
-  const [agents, setAgents] = useState<Schemas["Agent"][]>([]), [ai, setAI] = useState<Schemas["AIChoice"]>({ families: [] }), [requests, setRequests] = useState<Schemas["Request"][]>([]), [shown, setShown] = useState<Schemas["Shown"]>(), [events, setEvents] = useState<Schemas["Event"][]>([]);
+  const [agents, setAgents] = useState<Schemas["Agent"][]>([]), [ai, setAI] = useState<Schemas["AIChoice"]>({ families: [] }), [requests, setRequests] = useState<Schemas["Request"][]>([]), [shown, setShown] = useState<Schemas["Shown"]>(), [work, setWork] = useState<Schemas["Work"][]>([]), [events, setEvents] = useState<Schemas["Event"][]>([]);
   const [problem, setProblem] = useState<string>(), { talks, ask, reset } = useTalks(), [example, setExample] = useState<World>();
   const [way, setWay] = useState<Way>(), [place, setPlace] = useState("");
   const { lang, mode, seen, start, closed } = state;
@@ -59,11 +59,12 @@ export function App() {
 
   const load = useCallback(async () => {
     try {
-      const [w, a, r, s, e, i] = await Promise.all([call<World>("GET", "/world"), call<Schemas["Agent"][]>("GET", "/agents"), call<Schemas["Request"][]>("GET", "/requests"), call<Schemas["Shown"]>("GET", "/shown"), call<Schemas["Event"][]>("GET", "/activity?limit=50"), call<Schemas["AIChoice"]>("GET", "/ai")]);
+      const [w, a, r, s, e, i, k] = await Promise.all([call<World>("GET", "/world"), call<Schemas["Agent"][]>("GET", "/agents"), call<Schemas["Request"][]>("GET", "/requests"), call<Schemas["Shown"]>("GET", "/shown"), call<Schemas["Event"][]>("GET", "/activity?limit=100"), call<Schemas["AIChoice"]>("GET", "/ai"), call<Schemas["Work"][]>("GET", "/work")]);
       // What did not change keeps its identity, so that the world is not laid out again.
       setWorld((old) => (old && JSON.stringify(old) === JSON.stringify(w) ? old : w));
       setAgents(a);
       setAI(i);
+      setWork(k);
       setRequests(r);
       setShown((old) => (old?.at === s.at ? old : s));
       setEvents(e);
@@ -92,11 +93,11 @@ export function App() {
   const step = (s?: Step) => { setWay(undefined); setState((x) => ({ ...x, seen: { ...x.seen, page: "world" }, start: s })); };
   if (example && sample) {
     const nothing = () => Promise.resolve(false);
-    return <Everything value={{ world: example, atlas: sample, tree: sample.tree, theme, status, agents: [], ai, requests: [], talks: {}, example: true, reload: () => Promise.resolve(), onAsk: nothing, onReset: () => undefined }}>
+    return <Everything value={{ world: example, atlas: sample, tree: sample.tree, theme, status, agents: [], ai, requests: [], work: [], events: [], talks: {}, example: true, reload: () => Promise.resolve(), onAsk: nothing, onReset: () => undefined }}>
       <Example onLeave={() => { setExample(undefined); step("infrastructure"); }} /></Everything>;
   }
   if (!world || !atlas) return problem ? <Problem>{problem}</Problem> : null;
-  const shared: Shared = { world, atlas, tree: atlas.tree, theme, status, agents, ai, requests, talks, example: false, reload: load, onAsk: ask, onReset: reset };
+  const shared: Shared = { world, atlas, tree: atlas.tree, theme, status, agents, ai, requests, work, events, talks, example: false, reload: load, onAsk: ask, onReset: reset };
   const empty = !world.places.length && !world.things.some((t) => t.id !== "internet") && !world.sources.length;
   // Someone who already has a world does not start again, unless they ask to.
   if (start && (start !== "welcome" || empty)) return (
@@ -109,7 +110,7 @@ export function App() {
   );
   return (
     <Everything value={shared}>
-      <Shell seen={seen} see={(change) => setState((s) => ({ ...s, seen: { ...s.seen, ...change } }))} problem={problem} events={events} empty={empty}
+      <Shell seen={seen} see={(change) => setState((s) => ({ ...s, seen: { ...s.seen, ...change } }))} problem={problem} empty={empty}
         shown={shown?.at && shown.at !== closed ? shown : undefined} onPutAway={() => setState((s) => ({ ...s, closed: shown?.at }))}
         settings={{ lang, onLang: (l) => setState((s) => ({ ...s, lang: l })), mode, onMode: (m) => setState((s) => ({ ...s, mode: m })), onAgain: () => step("infrastructure") }} />
     </Everything>

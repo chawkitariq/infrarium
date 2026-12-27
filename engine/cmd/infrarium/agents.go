@@ -146,7 +146,11 @@ func (c client) agents(cmd string, a []string, w io.Writer) (bool, error) {
 			} else if e.Target != nil {
 				to = *e.Target
 			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", e.Time.Local().Format("2006-01-02 15:04"), by, e.Actor, e.Type, to)
+			undo := ""
+			if e.Undo != nil {
+				undo = map[api.EventUndo]string{api.Possible: fmt.Sprintf("undo %d", e.Seq), api.Done: "undone"}[*e.Undo]
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", e.Time.Local().Format("2006-01-02 15:04"), by, e.Actor, e.Type, to, undo)
 		}
 		return true, nil
 	case "requests":

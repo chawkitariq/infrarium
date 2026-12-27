@@ -52,6 +52,11 @@ const choose = async (within: Locator, label: string, option: string | RegExp) =
   await within.getByRole("combobox", { name: label }).click();
   await page.getByRole("option", { name: option }).click();
 };
+/** Another way than the agent, from the menu beside it. */
+const adding = async (what: string | RegExp) => {
+  await page.getByRole("banner").getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: what }).click();
+};
 /** Every movement of the camera is over. */
 const still = () => page.waitForTimeout(1100);
 
@@ -199,9 +204,8 @@ test("trust needs the person, and comparing changes nothing", async () => {
   writeFileSync(join(project, "main.tf"), readFileSync(join(project, "main.tf"), "utf8").replace("one server", "two servers") + '\nresource "terraform_data" "new" {}\n');
   const before = contents(project);
 
-  await page.getByRole("banner").getByRole("button", { name: "Add" }).click();
+  await adding("OpenTofu or Terraform code");
   await answer(project, 0);
-  await button(/^OpenTofu or Terraform code/).click();
   await button("Choose a folder").click();
   await button("Add, read only").click();
   await expect(page.getByText("small-project / default: added.")).toBeVisible();
@@ -281,7 +285,7 @@ test("many places make one world, one level at a time", async () => {
 });
 
 test("a person adds, files and links things by hand, and a server is only asked after the system's question", async () => {
-  await page.getByRole("banner").getByRole("button", { name: "Add" }).click();
+  await adding("Draw it with a form");
   await button(/^Draw a place/).click();
   await button(/^Site /).click();
   await page.getByRole("textbox", { name: "Name" }).fill("Lyon office");
@@ -313,13 +317,13 @@ test("a person adds, files and links things by hand, and a server is only asked 
   await button("Link to something else").click();
   await panel().getByRole("textbox", { name: "Find the other end" }).fill("company website");
   await panel().getByRole("button", { name: /^Company website/ }).click();
-  await expect(panel().locator(".line", { hasText: "Company website" })).toContainText("Connected to · Added by hand");
+  await expect(panel().locator(".line", { hasText: "Company website" })).toContainText("Connected to · Described in Infrarium");
   await panel().getByRole("button", { name: "Remove from Infrarium" }).click();
   await panel().getByRole("button", { name: "Remove it" }).click();
   await expect(block("lyon-server")).toHaveCount(0);
 
   // A thing is seen in its place while it is being named.
-  await page.getByRole("banner").getByRole("button", { name: "Add" }).click();
+  await adding("Draw it with a form");
   await button(/^Storage /).click();
   await page.getByRole("textbox", { name: "Name" }).fill("Backup box");
   await expect(block("Backup box")).toHaveClass(/new/);
@@ -336,7 +340,10 @@ test("a person adds, files and links things by hand, and a server is only asked 
 
 test("an agent connects for real, asks, points at things, and loses its access", async () => {
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Agents" }).click();
-  await button("Connect an agent").click();
+  // It asks where to talk to it, and shows no address, command or key.
+  await expect(page.getByText("Where do you want to talk to your agent?")).toBeVisible();
+  await page.screenshot({ path: join(shots, "agents-none.png") });
+  await button(/^In your program/).click();
   const families = page.getByRole("radio");
   await expect(families).toHaveCount(5);
   for (const p of await families.all()) await expect(p).not.toBeChecked(); // nobody is chosen in advance
@@ -369,7 +376,7 @@ test("an agent connects for real, asks, points at things, and loses its access",
   await page.keyboard.press("Escape");
   const thing = /id (prj_[^,)]+)/.exec(found)![1]!;
   use("human_request", { text: "May I read the billing code?", about: [thing] });
-  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Changes, 1 to decide" }).click();
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: /^Changes/ }).click();
   await page.screenshot({ path: join(shots, "changes.png") });
   // It is answered in the world, beside what it is about.
   await button(/May I read the billing code/).click();
@@ -393,17 +400,56 @@ test("an agent connects for real, asks, points at things, and loses its access",
   await expect(now).not.toContainText("points at something.");
 
   // What it suggests waits for a yes.
-  use("item_suggest", { sort: "place", kind: "site", name: "Nice office" });
+  use("item_add", { suggest: true, items: [{ sort: "place", kind: "site", name: "Nice office" }] });
   await now.getByRole("button", { name: /1 suggestion to confirm/ }).click();
   await panel().getByRole("button", { name: /Nice office/ }).click();
   await button("No, remove it").click();
   await expect(now).not.toContainText("suggestion to confirm");
 
+  // It builds at once, says so where it works, and the person undoes it all.
+  use("item_add", { items: [
+    { ref: "office", sort: "place", kind: "site", name: "Nantes office" },
+    { ref: "nas", sort: "thing", kind: "storage", name: "Archive", parent: "office" },
+    { sort: "thing", kind: "policy", name: "Entry filter", parent: "office" }] });
+  await expect(spot("Nantes office")).toBeVisible();
+  const office = /id (plc_\w+)/.exec(use("world_search", { text: "Nantes office" }))![1]!;
+  use("work_say", { title: "Drawing the office", about: office });
+  await expect(now).toContainText("Drawing the office");
+  await expect(page.locator(".pin", { hasText: "Codex · Drawing the office" })).toBeVisible();
+  await expect(crumbs()).toHaveText("Everything"); // the view never moves by itself
+  await still();
+  await page.screenshot({ path: join(shots, "agent-builds.png") });
+
+  // With a program only, the main button says where to talk, and nothing looks like a chat.
+  await button("Ask Codex").click();
+  await expect(panel()).toContainText("You talk to Codex in its own window.");
+  await expect(panel().getByRole("button", { name: "Send" })).toHaveCount(0);
+  await panel().getByRole("textbox").fill("Add a printer here");
+  await panel().getByRole("button", { name: "Copy the request" }).click();
+  await expect(panel().getByRole("status").first()).toContainText("Paste it in Codex");
+  await still();
+  await page.screenshot({ path: join(shots, "ask-program.png") });
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: /^Changes/ }).click();
+  await button("Undo the 3").click();
+  await expect(page.getByText("Undone").first()).toBeVisible();
+  expect(use("world_search", { text: "Nantes office" })).not.toContain("plc_");
+
+  // The page of the agents shows work, and the settings how it is connected.
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Agents" }).click();
-  await page.getByRole("main").getByRole("button", { name: /Codex/ }).click();
+  await expect(page.getByRole("region", { name: "In your program" })).toContainText("You talk to it in Codex");
+  await expect(page.getByRole("region", { name: "In Infrarium" })).toHaveCount(0);
+  await expect(button("Talk to it")).toHaveCount(0);
+  await expect(page.getByRole("main")).not.toContainText("MCP");
+  await page.screenshot({ path: join(shots, "agents-program.png") });
+  await button("Open Settings").click();
+  await expect(page.getByRole("region", { name: "Artificial intelligence" })).toContainText("Over MCP");
+  await page.screenshot({ path: join(shots, "settings-ai.png") });
+  await button("Manage Codex").click();
   await button("Take its access back").click();
   await button("Take it back").click();
-  await expect(page.getByText("No agent yet")).toBeVisible();
+  await expect(button("Manage Codex")).toHaveCount(0);
   expect(() => execFileSync(bin, ["--data-dir", join(data, "engine"), "--agent", id, "call", "world_overview"], { stdio: "pipe" })).toThrow(/no access/);
   expect((await over("world_overview", {})).status).toBe(401);
 });
@@ -413,17 +459,18 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   const found = execFileSync(bin, ["--data-dir", join(data, "engine"), "call", "world_search", '{"text":"database"}'], { encoding: "utf8" });
   const database = /id (prj_[^,)]+)/.exec(found)![1]!;
   const ai = await standIn(KEY, () => `Your data is in the **database** [[${database}]]. This one is made up [[thg_0]].`);
-  await button("Connect an agent").first().click();
+  await button("Add a key").click();
   // The AI chosen for the program is the one of the agent inside too.
-  await button("Inside Infrarium").click();
   await expect(dialog()).toContainText("GPT and Codex (OpenAI)");
   await expect(page.getByRole("radio")).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Model" })).toHaveValue(""); // no model is chosen for the person
   await page.screenshot({ path: join(shots, "own-ai.png") });
-  await button("Change the AI").last().click();
+  await page.keyboard.press("Escape");
+  await button("Change", true).click();
   await page.getByRole("radio", { name: "Other, or on this computer" }).click();
   await button("Use this AI").click();
-  await button("Inside Infrarium").click();
+  await expect(dialog()).toHaveCount(0);
+  await button("Add a key").click();
   await page.getByRole("textbox", { name: "Address" }).fill(ai.address);
   await choose(dialog(), "Format", "Chat Completions");
   await page.getByLabel("Key", { exact: true }).fill(KEY);
@@ -446,8 +493,8 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
 
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "World" }).click();
   await crumbs().getByRole("button", { name: "Everything" }).click();
-  await button("Ask", true).click();
-  const talk = page.getByRole("region", { name: "Ask Helper" });
+  await button("Ask the agent").click();
+  const talk = page.getByRole("region", { name: "Ask the agent" });
   const ask = async (q: string) => {
     await talk.getByRole("textbox").fill(q);
     await talk.getByRole("button", { name: "Send" }).click();
@@ -479,10 +526,14 @@ test("a built-in agent answers beside the world, with an AI and a key of one's o
   expect(JSON.stringify(contents(join(data, "engine"))) + (await page.content()) + ai.seen.join()).not.toContain(KEY);
 
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Agents" }).click();
-  await page.getByRole("main").getByRole("button", { name: /Helper/ }).click();
+  await expect(page.getByRole("region", { name: "In Infrarium" })).toContainText("You talk to it here");
+  await expect(button("Talk to it")).toBeVisible();
+  await page.screenshot({ path: join(shots, "agents-inside.png") });
+  await button("Settings", true).click();
+  await button("Manage Helper").click();
   await button("Take its access back").click();
   await button("Take it back").click();
-  await expect(page.getByText("No agent yet")).toBeVisible();
+  await expect(button("Manage Helper")).toHaveCount(0);
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "World" }).click();
   await crumbs().getByRole("button", { name: "Everything" }).click();
 });
@@ -495,8 +546,7 @@ test("a folder of many projects is explained, and several are added at once", as
   }
   const before = contents(many);
   await answer(many, 0);
-  await page.getByRole("banner").getByRole("button", { name: "Add" }).click();
-  await button(/^OpenTofu or Terraform code/).click();
+  await adding("OpenTofu or Terraform code");
   await button("Choose a folder").click();
   await expect(page.getByText("This folder holds 4 separate projects or environments")).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "broken" })).toBeDisabled();
@@ -518,8 +568,7 @@ test("a broken file is explained before it is added", async () => {
   const broken = mkdtempSync(join(tmpdir(), "infrarium-broken-"));
   writeFileSync(join(broken, "main.tf"), 'resource "a" "b" {\n');
   await answer(broken, 0);
-  await page.getByRole("banner").getByRole("button", { name: "Add" }).click();
-  await button(/^OpenTofu or Terraform code/).click();
+  await adding("OpenTofu or Terraform code");
   await button("Choose a folder").click();
   await expect(panel().getByRole("alert")).toContainText("main.tf");
   await expect(button("Add, read only")).toHaveCount(0);

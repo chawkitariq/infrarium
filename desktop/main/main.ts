@@ -31,7 +31,8 @@ const ROUTES = ["GET /status", "GET /discover", "POST /detect", "GET /projects",
   // These change what Infrarium shows, and nothing real.
   "GET /world", `DELETE /projects/${ID}`, `PUT /projects/${ID}/place`, "POST /world/items", `(PATCH|DELETE) /world/items/${ITEM}`, `POST /world/items/${ITEM}/confirm`,
   // An agent only reads. What it was given can be taken back at any time.
-  "GET /activity", "GET /shown", "GET /requests", "POST /requests/req_[0-9a-f]{16}/answer", "(GET|POST) /agents", "(PATCH|DELETE) /agents/agt_[0-9a-f]{16}", "POST /agents/agt_[0-9a-f]{16}/key", "(GET|PUT) /ai"].map((r) => new RegExp(`^${r}$`));
+  "GET /activity", "GET /shown", "GET /requests", "POST /requests/req_[0-9a-f]{16}/answer", "(GET|POST) /agents", "(PATCH|DELETE) /agents/agt_[0-9a-f]{16}", "POST /agents/agt_[0-9a-f]{16}/key", "(GET|PUT) /ai",
+  "PUT /view", "GET /work", "POST /activity/[0-9]{1,15}/undo"].map((r) => new RegExp(`^${r}$`));
 
 const ask = (method: string, path: string, body?: string) => fetch(`${engine!.url}/v1${path}`, {
   method,

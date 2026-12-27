@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -153,9 +154,10 @@ func TestOneWorldFromFourPlaces(t *testing.T) {
 	}
 }
 
-func TestAgentsSuggestAndHumansDecide(t *testing.T) {
+func TestAnAgentThatIsNotSureSuggests(t *testing.T) {
 	r := start(t)
-	site := NewItem{Sort: "place", Kind: p("site"), Name: p("Lyon")}
+	yes := true
+	site := NewItem{Sort: "place", Kind: p("site"), Name: p("Lyon"), Suggest: &yes}
 	i := r.add(r.agent, site)
 	if !i.Suggested || r.add(r.agent, site).ID != i.ID {
 		t.Errorf("%+v", i)
@@ -164,16 +166,133 @@ func TestAgentsSuggestAndHumansDecide(t *testing.T) {
 		t.Errorf("%+v", w)
 	}
 	item := "/v1/world/items/" + i.ID
-	for _, c := range [][2]string{{"POST", item + "/confirm"}, {"PATCH", item}, {"DELETE", item}, {"DELETE", "/v1/projects/prj_0"}, {"PUT", "/v1/projects/prj_0/place"}} {
-		if code, _ := r.do(r.agent, c[0], c[1], map[string]string{}); code != 403 {
-			t.Errorf("an agent may %s %s: %d", c[0], c[1], code)
-		}
+	if code, _ := r.do(r.agent, "POST", item+"/confirm", nil); code != 403 {
+		t.Error("an agent may confirm:", code)
 	}
 	if code, out := r.do(r.human, "POST", item+"/confirm", nil); code != 200 || strings.Contains(out, `"suggested":true`) {
 		t.Error(code, out)
 	}
 	if w := r.world(""); w.Places[0].Suggested {
 		t.Error("still a suggestion")
+	}
+}
+
+// Agents build and change what is described. Everything is written down with
+// who did it, and can be put back as it was.
+func TestAgentsBuildAndEverythingCanBeUndone(t *testing.T) {
+	r := start(t)
+	shop := r.importProject(copyOf(t, "shop-website"), "env/production.tfvars")
+	paris := r.add(r.agent, NewItem{Sort: "place", Kind: p("site"), Name: p("Paris")})
+	room := r.add(r.agent, NewItem{Sort: "place", Kind: p("group"), Name: p("Room"), Parent: &paris.ID})
+	nas := r.add(r.agent, NewItem{Sort: "thing", Kind: p("storage"), Name: p("NAS"), Parent: &room.ID, Facts: &[]NamedValue{{Name: "Size", Value: "8 TB"}}})
+	link := r.add(r.agent, NewItem{Sort: "link", Kind: p("backs_up"), From: &nas.ID, To: p(shop.ID + ":aws_db_instance.main")})
+	if paris.Suggested || link.Suggested {
+		t.Error("what an agent adds is there at once")
+	}
+	picture := func() string {
+		w := r.world("")
+		w.Sources = nil
+		b, _ := json.Marshal(w)
+		return string(b)
+	}
+	last := func() Event {
+		t.Helper()
+		_, out := r.do(r.human, "GET", "/v1/activity?limit=1", nil)
+		var es []Event
+		if json.Unmarshal([]byte(out), &es) != nil || len(es) != 1 || es[0].Undo == nil || *es[0].Undo != Possible {
+			t.Fatal("this cannot be undone:", out)
+		}
+		return es[0]
+	}
+	undo := func(token string, e Event) (int, string) {
+		return r.do(token, "POST", fmt.Sprintf("/v1/activity/%d/undo", e.Seq), nil)
+	}
+	for name, x := range map[string][3]any{
+		"change the facts": {"PATCH", "/v1/world/items/" + nas.ID, ItemChange{Name: p("Archive"), Kind: p("database"), Facts: &[]NamedValue{{Name: "size", Value: ""}, {Name: "System", Value: "Linux"}}}},
+		"move a place":     {"PATCH", "/v1/world/items/" + room.ID, ItemChange{Parent: p("")}},
+		"remove a thing":   {"DELETE", "/v1/world/items/" + nas.ID, nil},
+		"remove a place":   {"DELETE", "/v1/world/items/" + room.ID, nil},
+		"remove a link":    {"DELETE", "/v1/world/items/" + link.ID, nil},
+		"move a project":   {"PUT", "/v1/projects/" + shop.ID + "/place", MoveRequest{Place: &room.ID}},
+		"remove a project": {"DELETE", "/v1/projects/" + shop.ID, nil},
+	} {
+		before := picture()
+		if code, out := r.do(r.agent, x[0].(string), x[1].(string), x[2]); code != 200 {
+			t.Fatal(name, code, out)
+		}
+		changed := picture()
+		e := last()
+		if e.Actor != "agent" || before == changed {
+			t.Errorf("%s: %+v", name, e)
+		}
+		if code, out := undo(r.agent, e); code != 200 {
+			t.Fatal(name, code, out)
+		}
+		if after := picture(); len(after) != len(before) { // the order of what comes back may differ
+			t.Errorf("%s left something:\n%s\n%s", name, before, after)
+		}
+		if code, out := undo(r.human, e); code != 409 || !strings.Contains(out, "already_undone") {
+			t.Error(name, code, out)
+		}
+		// What was undone can be done again, and undone once more.
+		if code, out := undo(r.human, last()); code != 200 || len(picture()) != len(changed) {
+			t.Error(name, code, out)
+		}
+		if code, out := undo(r.human, last()); code != 200 {
+			t.Error(name, code, out)
+		}
+	}
+	if strings.Contains(picture(), "unknown") && !strings.Contains(picture(), "8 TB") {
+		t.Error("a fact was lost")
+	}
+
+	// A later change is never overwritten.
+	r.do(r.agent, "PATCH", "/v1/world/items/"+nas.ID, ItemChange{Name: p("One")})
+	one := last()
+	r.do(r.human, "PATCH", "/v1/world/items/"+nas.ID, ItemChange{Name: p("Two")})
+	two := last()
+	if code, out := undo(r.human, one); code != 409 || !strings.Contains(out, "changed_since") {
+		t.Error(code, out)
+	}
+	if code, out := undo(r.agent, two); code != 403 {
+		t.Error("an agent undid what a person did:", code, out)
+	}
+	if code, _ := undo(r.human, two); code != 200 {
+		t.Error(code)
+	}
+	if code, _ := undo(r.human, one); code != 200 {
+		t.Error(code)
+	}
+	// Nothing is left inside a place that goes away.
+	lyon := r.add(r.agent, NewItem{Sort: "place", Kind: p("site"), Name: p("Lyon")})
+	added := last()
+	r.add(r.agent, NewItem{Sort: "thing", Kind: p("other"), Name: p("Printer"), Parent: &lyon.ID})
+	if code, out := undo(r.agent, added); code != 409 {
+		t.Error(code, out)
+	}
+	if code, _ := undo(r.agent, last()); code != 200 {
+		t.Error("the printer stays")
+	}
+	if code, out := undo(r.agent, added); code != 200 {
+		t.Error(code, out)
+	}
+}
+
+func TestTrustIsNotGivenBackByUndoing(t *testing.T) {
+	r := start(t)
+	shop := r.importProject(copyOf(t, "shop-website"), "env/production.tfvars")
+	if err := r.server.Store.Trust(shop.ID, "owner", "code", nil); err != nil {
+		t.Fatal(err)
+	}
+	r.do(r.agent, "DELETE", "/v1/projects/"+shop.ID, nil)
+	var es []Event
+	_, out := r.do(r.agent, "GET", "/v1/activity?limit=1", nil)
+	_ = json.Unmarshal([]byte(out), &es)
+	if code, out := r.do(r.agent, "POST", fmt.Sprintf("/v1/activity/%d/undo", es[0].Seq), nil); code != 200 {
+		t.Fatal(code, out)
+	}
+	if x, err := r.server.Store.Project(shop.ID); err != nil || x.TrustedBy != "" {
+		t.Errorf("%+v %v", x, err)
 	}
 }
 
@@ -237,11 +356,13 @@ func TestServersAreAskedOnlyByAHuman(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(bin, "ssh"), []byte("#!/bin/sh\n[ -f "+reply+" ] || { echo 'Permission denied (publickey) for secret-user' >&2; exit 255; }\ncat "+reply+"\n"), 0o700)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	server := NewItem{Sort: "thing", Kind: p("compute"), Name: p("Website"), Host: p("web")}
+	yes := true
 	for _, bad := range []NewItem{{Sort: "thing", Kind: p("compute"), Name: p("x"), Host: p("other")}, {Sort: "place", Kind: p("site"), Name: p("x"), Host: p("web")}} {
 		if code, _ := r.do(r.human, "POST", "/v1/world/items", bad); code != 400 {
 			t.Error("accepted", bad)
 		}
 	}
+	server.Suggest = &yes
 	i := r.add(r.agent, server)
 	path := "/v1/world/items/" + i.ID
 	if code, _ := r.do(r.agent, "POST", path+"/ask", nil); code != 403 {

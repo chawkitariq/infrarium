@@ -10,9 +10,13 @@ import { T } from "./text";
 import { TriangleAlert } from "lucide-react";
 
 export type Agent = Schemas["Agent"];
+/** Where one talks to an agent: here, with a key, or in its own program, over MCP. */
+export type Kind = "ai" | "program";
+/** The program of the AI in use, when there is only one. */
+export const programName = (ai: Schemas["AIChoice"]) => { const l = ai.families.find((f) => f.id === ai.family)?.programs ?? []; return l.length === 1 ? l[0]!.name : undefined; };
 export interface Shared {
   world: World; atlas: Atlas; tree: Tree; theme: string; status?: Schemas["Status"];
-  agents: Agent[]; /** The one family of AI in use, and those that can be chosen. */ ai: Schemas["AIChoice"]; requests: Schemas["Request"][]; talks: Talks;
+  agents: Agent[]; /** The one family of AI in use, and those that can be chosen. */ ai: Schemas["AIChoice"]; requests: Schemas["Request"][]; talks: Talks; /** What agents say they do now. */ work: Schemas["Work"][]; /** Who did what, the newest first. */ events: Schemas["Event"][];
   /** The made-up company: everything can be looked at, and nothing changed. */
   example: boolean;
   reload(): Promise<void>;

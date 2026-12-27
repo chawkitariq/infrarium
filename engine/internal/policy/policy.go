@@ -9,17 +9,17 @@ type Caller struct {
 	Role   string
 	Actor  string // human or agent
 	Agent  string // the agent's own identity, when it has one
-	// Places are all an agent may see and suggest in. Empty means everything.
+	// Places are all an agent may see and work in. Empty means everything.
 	Places []string
 }
 
 // HumanOnly lists the operations refused to agents. A test keeps it equal to
 // the x-human-only marks of the API contract.
-var HumanOnly = []string{"removeProject", "moveProject", "trustProject", "changeItem", "removeItem", "confirmItem", "askItem", "answerRequest", "addAgent", "changeAgent", "removeAgent", "renewKey", "chooseAI"}
+var HumanOnly = []string{"trustProject", "confirmItem", "askItem", "answerRequest", "addAgent", "changeAgent", "removeAgent", "renewKey", "chooseAI", "setView"}
 
 // limited lists all that an agent with chosen places may do. Each of these
 // operations keeps to those places. Anything new is refused until it does.
-var limited = []string{"getStatus", "getWorld", "explainAccess", "addItem", "show", "askHuman", "listRequests", "getSelf", "recordUsage"}
+var limited = []string{"getStatus", "getWorld", "explainAccess", "addItem", "changeItem", "removeItem", "getView", "sayWork", "show", "askHuman", "listRequests", "getSelf", "recordUsage"}
 
 var allOperations = []string{"*"}
 

@@ -52,10 +52,15 @@ type Server struct {
 	busy map[string]bool // projects being compared
 
 	items sync.Mutex // one change of the tree at a time
+	edits sync.Mutex // one change that can be undone at a time. Taken before items
+
+	now  sync.Mutex // guards the two below
+	view View
+	work map[string]Work // by agent
 }
 
 func NewServer(s *store.Store, workDir string) *Server {
-	return &Server{Store: s, WorkDir: workDir, callers: map[[32]byte]policy.Caller{}, seen: map[string]time.Time{}, shown: Shown{Ids: []string{}}, busy: map[string]bool{}}
+	return &Server{Store: s, WorkDir: workDir, callers: map[[32]byte]policy.Caller{}, seen: map[string]time.Time{}, shown: Shown{Ids: []string{}}, busy: map[string]bool{}, work: map[string]Work{}}
 }
 
 // Issue creates a token for a caller. Only its hash is kept.
@@ -173,12 +178,16 @@ func (s *Server) Handler(addr string) http.Handler {
 
 // record writes down what the caller did, to what, and its name at that time.
 func (s *Server) record(ctx context.Context, typ, target, name string) error {
+	return s.Store.Record(s.acted(ctx, typ, target, name))
+}
+
+func (s *Server) acted(ctx context.Context, typ, target, name string) store.Event {
 	c := who(ctx)
 	e := store.Event{Type: typ, Actor: c.Actor, Person: c.Person, Agent: c.Agent, Target: target, Name: name}
 	if strings.HasPrefix(target, "prj_") {
 		e.ProjectID, _, _ = strings.Cut(target, ":")
 	}
-	return s.Store.Record(e)
+	return e
 }
 
 func title(p store.Project) string { return p.Name + " / " + p.Environment }
@@ -192,6 +201,12 @@ func event(e store.Event) Event {
 		if f.from != "" {
 			*f.to = &f.from
 		}
+	}
+	if undo := Possible; e.Undoable {
+		if e.Undone {
+			undo = Done
+		}
+		m.Undo = &undo
 	}
 	return m
 }
@@ -356,17 +371,19 @@ func (s *Server) ImportProject(ctx context.Context, r ImportProjectRequestObject
 	if err != nil {
 		return nil, err
 	}
-	p, created, err := s.Store.AddProject(p)
+	s.edits.Lock()
+	defer s.edits.Unlock()
+	if old, err := s.Store.Project(p.ID); err == nil {
+		return ImportProject200JSONResponse(project(old)), nil
+	}
+	err = s.edited(ctx, "project.imported", p.ID, title(p), store.Edit{Imported: p.ID}, func() error {
+		if p, _, err = s.Store.AddProject(p); err != nil {
+			return err
+		}
+		return s.Store.SaveGraph(p.ID, g)
+	})
 	if err != nil {
 		return nil, err
-	}
-	if created {
-		if err := s.Store.SaveGraph(p.ID, g); err != nil {
-			return nil, err
-		}
-		if err := s.record(ctx, "project.imported", p.ID, title(p)); err != nil {
-			return nil, err
-		}
 	}
 	return ImportProject200JSONResponse(project(p)), nil
 }

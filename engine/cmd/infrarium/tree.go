@@ -45,7 +45,7 @@ func (c client) tree(cmd string, a []string, w io.Writer) (bool, error) {
 		if err := c.call("agent", "POST", "/v1/world/items", n, &i); err != nil || c.json {
 			return err
 		}
-		fmt.Fprintf(w, "Suggested\t%s\t%s\nA human confirms it in the app, or with: infrarium confirm %s\n", i.Name, i.ID, i.ID)
+		fmt.Fprintf(w, "Added\t%s\t%s\n", i.Name, i.ID)
 		return nil
 	}
 	project := len(a) > 0 && strings.HasPrefix(a[0], "prj_")
@@ -78,6 +78,16 @@ func (c client) tree(cmd string, a []string, w io.Writer) (bool, error) {
 		}
 		kind := "connects"
 		return true, declare(api.NewItem{Sort: "link", Kind: &kind, From: arg(0), To: arg(1), Name: arg(2)})
+	case "undo":
+		if err := need(1, "the number of a change, as shown by: infrarium activity"); err != nil {
+			return true, err
+		}
+		var x api.World
+		if err := c.call("agent", "POST", "/v1/activity/"+url.PathEscape(a[0])+"/undo", nil, &x); err != nil || c.json {
+			return true, err
+		}
+		fmt.Fprintln(w, "Undone")
+		return true, nil
 	case "confirm", "forget", "move", "ask":
 		if err := need(1, "an id, as shown by: infrarium world"); err != nil {
 			return true, err
@@ -86,8 +96,12 @@ func (c client) tree(cmd string, a []string, w io.Writer) (bool, error) {
 		if cmd == "ask" {
 			what = "This connects to the server with your ssh program, and only reads."
 		}
-		if err := human(what, cmd); err != nil {
-			return true, err
+		actor := "agent"
+		if cmd == "confirm" || cmd == "ask" {
+			actor = "human"
+			if err := human(what, cmd); err != nil {
+				return true, err
+			}
 		}
 		path, method, body := "/v1/world/items/"+url.PathEscape(a[0]), "DELETE", any(nil)
 		if project {
@@ -107,7 +121,7 @@ func (c client) tree(cmd string, a []string, w io.Writer) (bool, error) {
 			method, body = "PATCH", api.ItemChange{Parent: to}
 		}
 		var out any
-		if err := c.call("human", method, path, body, &out); err != nil || c.json {
+		if err := c.call(actor, method, path, body, &out); err != nil || c.json {
 			return true, err
 		}
 		fmt.Fprintln(w, "Done")

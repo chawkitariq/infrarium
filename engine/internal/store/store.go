@@ -47,10 +47,17 @@ type Item struct {
 	Provider             string
 	From, To             string // of a link
 	ConfirmedBy, AddedBy string
-	Host                 string // an alias in the SSH configuration
-	Facts                []model.Fact
+	Host                 string       // an alias in the SSH configuration
+	Facts                []model.Fact // what the server answered
+	Known                []Known      // what a person or an agent wrote about it
 	AskedAt              time.Time
 	Problem              string // why it did not answer the last time
+}
+
+// Known is something written about an item, such as its size.
+type Known struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 type Event struct {
@@ -65,6 +72,7 @@ type Event struct {
 	Target, Name string
 	// Read only, for those who show it.
 	PersonName, AgentName string
+	Undoable, Undone      bool
 }
 
 type Person struct {
@@ -118,6 +126,9 @@ CREATE INDEX event_target ON event (target, seq);
 `, `
 ALTER TABLE agent ADD COLUMN key_hash TEXT NOT NULL DEFAULT '';
 CREATE TABLE setting (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+ALTER TABLE item ADD COLUMN known TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE event ADD COLUMN edit TEXT NOT NULL DEFAULT '';
+ALTER TABLE event ADD COLUMN undone INTEGER NOT NULL DEFAULT 0;
 `}
 
 func Open(dir string) (*Store, error) {
@@ -284,18 +295,18 @@ func (s *Store) RemoveProject(id string) error {
 	return tx.Commit()
 }
 
-const itemColumns = "id, sort, parent, kind, name, provider, from_id, to_id, added_by, coalesce(confirmed_by, ''), host, facts, asked_at, problem"
+const itemColumns = "id, sort, parent, kind, name, provider, from_id, to_id, added_by, coalesce(confirmed_by, ''), host, facts, asked_at, problem, known"
 
 func scanItem(row interface{ Scan(...any) error }) (Item, error) {
 	var i Item
-	var facts string
+	var facts, known string
 	var asked int64
-	err := row.Scan(&i.ID, &i.Sort, &i.Parent, &i.Kind, &i.Name, &i.Provider, &i.From, &i.To, &i.AddedBy, &i.ConfirmedBy, &i.Host, &facts, &asked, &i.Problem)
+	err := row.Scan(&i.ID, &i.Sort, &i.Parent, &i.Kind, &i.Name, &i.Provider, &i.From, &i.To, &i.AddedBy, &i.ConfirmedBy, &i.Host, &facts, &asked, &i.Problem, &known)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}
 	if err == nil {
-		err = json.Unmarshal([]byte(facts), &i.Facts)
+		err = errors.Join(json.Unmarshal([]byte(facts), &i.Facts), json.Unmarshal([]byte(known), &i.Known))
 	}
 	if asked > 0 {
 		i.AskedAt = time.UnixMilli(asked)
@@ -339,8 +350,8 @@ func (s *Store) Item(id string) (Item, error) {
 }
 
 func (s *Store) AddItem(i Item) error {
-	_, err := s.db.Exec("INSERT INTO item (id, sort, parent, kind, name, provider, from_id, to_id, added_by, confirmed_by, added_at, host) VALUES (?,?,?,?,?,?,?,?,?,nullif(?,''),?,?)",
-		i.ID, i.Sort, i.Parent, i.Kind, i.Name, i.Provider, i.From, i.To, i.AddedBy, i.ConfirmedBy, time.Now().UnixMilli(), i.Host)
+	_, err := s.db.Exec("INSERT INTO item (id, sort, parent, kind, name, provider, from_id, to_id, added_by, confirmed_by, added_at, host, known) VALUES (?,?,?,?,?,?,?,?,?,nullif(?,''),?,?,?)",
+		i.ID, i.Sort, i.Parent, i.Kind, i.Name, i.Provider, i.From, i.To, i.AddedBy, i.ConfirmedBy, time.Now().UnixMilli(), i.Host, knownText(i.Known))
 	return err
 }
 
@@ -349,8 +360,8 @@ func (s *Store) ConfirmItem(id, person string) error {
 	return err
 }
 
-func (s *Store) ChangeItem(id, name, parent string) error {
-	_, err := s.db.Exec("UPDATE item SET name = ?, parent = ? WHERE id = ?", name, parent, id)
+func (s *Store) ChangeItem(i Item) error {
+	_, err := s.db.Exec("UPDATE item SET name = ?, parent = ?, kind = ?, provider = ?, known = ? WHERE id = ?", i.Name, i.Parent, i.Kind, i.Provider, knownText(i.Known), i.ID)
 	return err
 }
 
@@ -426,12 +437,15 @@ func (s *Store) Graph(project string) (model.Graph, error) {
 }
 
 // Record appends an event. Every event names a person.
-func (s *Store) Record(e Event) error {
+func (s *Store) Record(e Event) error { return s.RecordEdit(e, nil) }
+
+// RecordEdit also keeps what is needed to undo it.
+func (s *Store) RecordEdit(e Event, edit *Edit) error {
 	if e.Person == "" || e.Actor == "" {
 		return errors.New("an event must name who acted")
 	}
-	_, err := s.db.Exec("INSERT INTO event (time, project_id, type, actor, person_id, agent, target, name) VALUES (?, nullif(?, ''), ?, ?, ?, ?, ?, ?)",
-		time.Now().UnixMilli(), e.ProjectID, e.Type, e.Actor, e.Person, e.Agent, e.Target, e.Name)
+	_, err := s.db.Exec("INSERT INTO event (time, project_id, type, actor, person_id, agent, target, name, edit) VALUES (?, nullif(?, ''), ?, ?, ?, ?, ?, ?, ?)",
+		time.Now().UnixMilli(), e.ProjectID, e.Type, e.Actor, e.Person, e.Agent, e.Target, e.Name, edit.text())
 	if err != nil {
 		return err
 	}
@@ -454,7 +468,8 @@ func (s *Store) Events(ctx context.Context, after int64) ([]Event, error) {
 // Activity lists what happened, the newest first, before one event if it is
 // not 0, and to one of these targets if there are any.
 func (s *Store) Activity(ctx context.Context, before int64, limit int, targets ...string) ([]Event, error) {
-	where, args := "WHERE (? = 0 OR e.seq < ?)", []any{before, before}
+	// A step that an agent said is not something done.
+	where, args := "WHERE e.type <> 'work.said' AND (? = 0 OR e.seq < ?)", []any{before, before}
 	if len(targets) > 0 {
 		where += " AND e.target IN (?" + strings.Repeat(", ?", len(targets)-1) + ")"
 		for _, t := range targets {
@@ -469,7 +484,7 @@ func (s *Store) events(ctx context.Context, rest string, args ...any) ([]Event, 
 	rows, err := s.db.QueryContext(ctx, `SELECT e.seq, e.time, coalesce(e.project_id, ''), e.type, e.actor, e.person_id, e.agent, e.target, e.name,
 		coalesce((SELECT name FROM person WHERE id = e.person_id), ''),
 		CASE WHEN e.agent = '' THEN '' ELSE coalesce((SELECT name FROM agent WHERE id = e.agent),
-			(SELECT x.name FROM event x WHERE x.target = e.agent AND x.name <> '' ORDER BY x.seq DESC LIMIT 1), '') END
+			(SELECT x.name FROM event x WHERE x.target = e.agent AND x.name <> '' ORDER BY x.seq DESC LIMIT 1), '') END, e.edit <> '', e.undone
 		FROM event e `+rest, args...)
 	if err != nil {
 		return nil, err
@@ -479,7 +494,7 @@ func (s *Store) events(ctx context.Context, rest string, args ...any) ([]Event, 
 	for rows.Next() {
 		var e Event
 		var t int64
-		if err := rows.Scan(&e.Seq, &t, &e.ProjectID, &e.Type, &e.Actor, &e.Person, &e.Agent, &e.Target, &e.Name, &e.PersonName, &e.AgentName); err != nil {
+		if err := rows.Scan(&e.Seq, &t, &e.ProjectID, &e.Type, &e.Actor, &e.Person, &e.Agent, &e.Target, &e.Name, &e.PersonName, &e.AgentName, &e.Undoable, &e.Undone); err != nil {
 			return nil, err
 		}
 		e.Time = time.UnixMilli(t).UTC()

@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -39,7 +40,7 @@ func TestAnAgentOverMCP(t *testing.T) {
 	}
 	defer s.Close()
 	list, err := s.ListTools(t.Context(), nil)
-	if err != nil || len(list.Tools) != 14 {
+	if err != nil || len(list.Tools) != 21 {
 		t.Fatal(list, err)
 	}
 	use := func(name string, args map[string]any) (string, bool) {
@@ -70,7 +71,22 @@ func TestAnAgentOverMCP(t *testing.T) {
 	must("thing_get", map[string]any{"id": id}, "Settings:", "declared")
 	must("access_explain", map[string]any{"to": id}, "Nothing was measured")
 	must("world_show", map[string]any{"ids": []string{id}, "note": "This one"}, "Pointed out")
-	must("item_suggest", map[string]any{"sort": "place", "kind": "site", "name": "Paris office"}, "confirms it")
+	must("item_add", map[string]any{"suggest": true, "items": []any{map[string]any{"sort": "place", "kind": "site", "name": "Nice"}}}, "waits for the person")
+	must("work_say", map[string]any{"title": "Drawing the office"}, "Shown")
+	made := must("item_add", map[string]any{"items": []any{
+		map[string]any{"ref": "office", "sort": "place", "kind": "site", "name": "Paris office"},
+		map[string]any{"ref": "nas", "sort": "thing", "kind": "storage", "name": "Files", "parent": "office", "facts": []any{map[string]any{"name": "Size", "value": "8 TB"}}},
+		map[string]any{"sort": "link", "kind": "connects", "from": "nas", "to": id},
+	}}, "Paris office", "Files", "id lnk_")
+	files := made[strings.Index(made, "thg_"):][:20]
+	must("item_change", map[string]any{"id": files, "name": "Archive", "facts": []any{map[string]any{"name": "Owner", "value": "Sara"}}}, "Archive")
+	must("thing_get", map[string]any{"id": files}, "Archive", "8 TB", "Sara", "id lnk_")
+	must("item_remove", map[string]any{"id": files}, "Removed")
+	log := must("activity_list", map[string]any{"about": files}, "item.removed", ", change ")
+	number, _ := strconv.Atoi(strings.FieldsFunc(log[strings.Index(log, ", change ")+9:], func(r rune) bool { return r < '0' || r > '9' })[0])
+	must("change_undo", map[string]any{"change": number}, "Undone")
+	must("thing_get", map[string]any{"id": files}, "Archive", "in Paris office", "id lnk_")
+	must("person_view", nil, "whole infrastructure")
 	must("human_request", map[string]any{"text": "May I compare?"}, "Asked")
 	must("human_answers", nil, "No answer yet")
 	must("names_list", nil)
@@ -167,7 +183,7 @@ func TestAnAgentOverHTTP(t *testing.T) {
 		}
 		defer s.Close()
 		list, err := s.ListTools(t.Context(), nil)
-		if err != nil || len(list.Tools) != 14 {
+		if err != nil || len(list.Tools) != 21 {
 			t.Fatal(list, err)
 		}
 		r, err := s.CallTool(t.Context(), &mcp.CallToolParams{Name: "world_overview"})

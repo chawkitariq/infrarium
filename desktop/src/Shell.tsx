@@ -1,13 +1,14 @@
 // The frame of the app: the menu, the world in the middle, and one panel beside it.
-import { Activity, ArrowLeft, ArrowLeftRight, ArrowUp, Bot, Box as Cube, Boxes, CircleHelp, Eye as EyeIcon, FileCode2, FlaskConical, FolderSearch, Globe, Layers, List, ListFilter, Maximize, MessageCircle, Minus, MousePointerClick, Plus, RotateCcw, RotateCw, Search as SearchIcon, Settings2, SquareStack, TriangleAlert } from "lucide-react";
+import { Activity, ArrowLeft, ArrowLeftRight, ArrowUp, Bot, Box as Cube, Boxes, CircleHelp, Eye as EyeIcon, FileCode2, FlaskConical, FolderSearch, Globe, Layers, List, ListFilter, Maximize, MessageCircle, Minus, MousePointerClick, Pencil, Plus, RotateCcw, RotateCw, Search as SearchIcon, Settings2, SquareStack, Terminal, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Add, type Way } from "./Add";
-import { AgentDialog, Agents, ConnectDialog, Numbered, QuestionPanel } from "./Agents";
+import { Agents, Numbered, QuestionPanel, useDoing } from "./Agents";
 import { AskPanel, named } from "./Ask";
 import { Atlas, iconOf, picture, trouble, type Lens } from "./atlas";
 import { Changes, who } from "./Changes";
-import type { Schemas } from "./client";
-import { Problem, useAll } from "./common";
+import { call, type Schemas } from "./client";
+import { Problem, useAll, type Kind } from "./common";
+import { AgentDialog, ConnectDialog } from "./Connect";
 import { Avatar, Badge, Banner, Breadcrumb, Button, Checkbox, CommandPalette, Dialog, Empty, Facts, IconButton, Kbd, Line, Menu, NavItem, Panel, Segmented, Tree, type Command, type MenuItem, type Node } from "./ds";
 import type { WThing } from "./ds/world/layout";
 import { canDraw, World, type Eye, type Pin } from "./ds/world/World";
@@ -26,7 +27,7 @@ export const START_SEEN: Seen = { page: "world", level: "", view: "3d", lens: "s
 type Side = { is: "thing"; id: string; from?: Side } | { is: "place" } | { is: "add"; way?: Way } | { is: "ask"; about?: string } | { is: "question"; id: string } | { is: "shown" } | { is: "suggestions" };
 
 interface Props {
-  seen: Seen; see(change: Partial<Seen>): void; problem?: string; events?: Schemas["Event"][]; empty?: boolean;
+  seen: Seen; see(change: Partial<Seen>): void; problem?: string; empty?: boolean;
   /** What an agent last pointed at. The person chooses to look. */
   shown?: Schemas["Shown"]; onPutAway?(): void;
   settings?: { lang: Lang; onLang(l: Lang): void; mode: Mode; onMode(m: Mode): void; onAgain(): void };
@@ -37,13 +38,13 @@ const LENS = { simple: EyeIcon, access: Globe, state: Activity } as const;
 const CTRL = navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl";
 const NONE: string[] = [];
 
-export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway, settings, onLeave }: Props) {
-  const { world, atlas: whole, tree, theme, agents, requests, talks, example } = useAll(), { page, lens } = seen, view = seen.view !== "list" && !canDraw() ? "list" : seen.view;
+export function Shell({ seen, see, problem, empty, shown, onPutAway, settings, onLeave }: Props) {
+  const { world, atlas: whole, tree, theme, agents, requests, talks, work, example } = useAll(), { page, lens } = seen, view = seen.view !== "list" && !canDraw() ? "list" : seen.view;
   const filter = useMemo<Filter>(() => (seen.filter.source && !world.sources.some((s) => s.id === seen.filter.source) ? {} : seen.filter), [seen.filter, world]), isFiltered = !!(filter.source ?? filter.provider);
   const atlas = useMemo(() => (isFiltered ? new Atlas(filtered(world, filter)) : whole), [isFiltered, world, filter, whole]);
   // What was kept may be gone by now.
   const level = atlas.spot(seen.level)?.id ?? "";
-  const [side, setSide] = useState<Side>(), [into, setInto] = useState<string>(), [instead, setInstead] = useState<string>(), [draft, setDraft] = useState<WThing>(), [palette, setPalette] = useState(false), [connect, setConnect] = useState(false), [agent, setAgent] = useState<string>(), [source, setSource] = useState<string>();
+  const [side, setSide] = useState<Side>(), [into, setInto] = useState<string>(), [instead, setInstead] = useState<string>(), [draft, setDraft] = useState<WThing>(), [palette, setPalette] = useState(false), [connect, setConnect] = useState<Kind>(), [agent, setAgent] = useState<string>(), [source, setSource] = useState<string>();
   const eye = useRef<Eye>(null);
 
   /** Goes to a place. A filter that hides it is put away, or the person would land somewhere else. */
@@ -62,8 +63,10 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
   const close = () => { setSide((s) => (s?.is === "thing" ? s.from : undefined)); setDraft(undefined); };
   const add = (way?: Way) => { if (example) return onLeave?.(); see({ page: "world", filter: {}, ...(view === "list" && canDraw() ? { view: "3d" as const } : {}) }); setSide({ is: "add", way }); };
 
+  /** With no agent, the page asks where to talk to one. */
+  const onConnect = () => see({ page: agents.length ? "settings" : "agents" });
   const waiting = requests.filter((r) => !r.answeredAt), question = side?.is === "question" ? requests.find((r) => r.id === side.id) : undefined;
-  const helper = agents.find((a) => a.ai && a.id === seen.agent) ?? agents.find((a) => a.ai), talk = helper && talks[helper.id];
+  const helper = agents.find((a) => a.ai && a.id === seen.agent) ?? agents.find((a) => a.id === seen.agent) ?? agents.find((a) => a.ai) ?? agents[0], talk = helper && talks[helper.id];
   const pointed = useMemo(() => (shown?.ids ?? []).filter((id) => whole.has(id)), [shown, whole]);
   const suggested = useMemo(() => [...world.places, ...world.things].filter((x) => x.suggested).map((x) => x.id).concat(world.links.filter((l) => l.suggested && l.id).map((l) => l.from)), [world]);
   /** The numbered things of what is open, or was open just before. */
@@ -84,6 +87,11 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
     numbered.forEach((id, i) => { const on = atlas.drawn(id); if (on) by.set(on, [...(by.get(on) ?? []), { n: i + 1, id }]); });
     return [...by].map(([at, l]) => ({ at, key: at, className: "num", label: l.map((x) => `${x.n}: ${whole.name(x.id)}`).join(", "), body: l.length > 1 ? `${l[0]!.n}…` : l[0]!.n, onClick: () => visit(l[0]!.id) }));
   }, [numbered, atlas, whole, visit]);
+  /** The name of an agent stands on what it works on. It never moves the view. */
+  const hands = useMemo<Pin[]>(() => work.flatMap((w) => {
+    const at = w.about && atlas.drawn(w.about), by = agents.find((a) => a.id === w.agent)?.name;
+    return at && by ? [{ at, key: w.agent, label: `${by}: ${w.title}`, onClick: () => visit(w.about!), body: <><Avatar name={by} />{by} · {w.title}</> }] : [];
+  }), [work, agents, atlas, visit]);
   const placeLabel = useCallback((id: string) => { const s = atlas.spots.get(id); return s ? { icon: s.icon, text: lens === "access" ? (s.open ? T.nOpen(s.open) : undefined) : s.planned ? `${s.count} · ${T.notMade}` : String(s.count), alert: lens === "access" ? undefined : s.alert } : { icon: Boxes }; }, [atlas, lens]);
   const note = useCallback((id: string) => {
     if (id === "draft") return T.notAdded;
@@ -94,6 +102,14 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
     if (lens === "state") return (atlas.why.get(id) ?? (t.origin === "hand" ? T.byHand : T.life[t.lifecycle]!)).toLowerCase();
     return t.lifecycle === "create" ? T.notMade : undefined;
   }, [atlas, lens]);
+
+  // So that "here" and "this" mean something to an agent, also one in its own program.
+  const seenThing = side?.is === "thing" ? side.id : side?.is === "ask" ? side.about : undefined;
+  useEffect(() => {
+    if (example) return;
+    const t = setTimeout(() => void call("PUT", "/view", { place: level || undefined, selected: seenThing } satisfies Schemas["View"]).catch(() => undefined), 300);
+    return () => clearTimeout(t);
+  }, [level, seenThing, example]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -110,7 +126,7 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
       else if (e.key === "0") eye.current?.reset();
       else if (e.key === "q" || e.key === "a") eye.current?.turn(-Math.PI / 4);
       else if (e.key === "e") eye.current?.turn(Math.PI / 4);
-      else if (e.key === "n") { e.preventDefault(); add(); }
+      else if (e.key === "n") { e.preventDefault(); if (example) add(); else ask(); }
       else if (e.key === "1") see({ view: "3d" }); else if (e.key === "2") see({ view: "2d" }); else if (e.key === "3") see({ view: "list" });
     };
     addEventListener("keydown", key);
@@ -141,8 +157,9 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
   const ask = () => { setDraft(undefined); see({ page: "world" }); setSide((s) => (s?.is === "ask" ? undefined : { is: "ask", about: s?.is === "thing" && s.id !== INTERNET ? s.id : undefined })); };
   const commands = (q: string): Command[] => {
     const actions: Command[] = [
+      ...(example ? [] : [{ id: "ask", group: T.actions, label: T.askAgent, icon: MessageCircle, run: () => { see({ page: "world" }); setSide({ is: "ask" }); } }]),
       { id: "add", group: T.actions, label: T.addTitle, icon: Plus, run: () => add() },
-      ...(example ? [] : [{ id: "code", group: T.actions, label: T.code, icon: FileCode2, run: () => add("code") }, { id: "ask", group: T.actions, label: T.askIt, icon: MessageCircle, run: () => { see({ page: "world" }); setSide({ is: "ask" }); } }, { id: "agent", group: T.actions, label: T.connect, icon: Bot, run: () => { see({ page: "agents" }); setConnect(true); } }]),
+      ...(example ? [] : [{ id: "code", group: T.actions, label: T.code, icon: FileCode2, run: () => add("code") }, { id: "agent", group: T.actions, label: T.connect, icon: Bot, run: onConnect }]),
       ...(settings ? [{ id: "theme", group: T.actions, label: theme === "dark" ? T.toLight : T.toDark, icon: Settings2, run: () => settings.onMode(theme === "dark" ? "light" : "dark") }] : []),
     ];
     const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -155,6 +172,9 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
 
   // A person adds to a real place. The one they chose may be drawn joined with the one inside it.
   const home = atlas.path(level).findLast((x) => tree.places.has(x)) ?? "", place = into !== undefined && (atlas.spot(into)?.id ?? "") === level ? into : home, raw = tree.chain(level).length > 0;
+  const onQuestion = (id: string) => { setSide({ is: "question", id }); show(requests.find((r) => r.id === id)!.about.filter(whole.has)); };
+  const onAsk = (id: string) => { see({ page: "world", agent: id }); setSide({ is: "ask" }); };
+  const askLabel = helper && !helper.ai ? T.askTitle(helper.name) : T.askAgent;
   const current = side?.is === "thing" ? side.id : side?.is === "ask" ? side.about : undefined;
   const where = [level ? `the place ${atlas.name(level)}${raw ? ` [[${level}]]` : ""}` : "everything", current && current !== INTERNET && `and has selected ${atlas.name(current)} [[${current}]]`].filter(Boolean).join(" ");
   const panel = side && page === "world" && (
@@ -166,13 +186,12 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
     : side.is === "question" ? question && <QuestionPanel key={question.id} request={question} onSee={visit} onClose={close} />
     : side.is === "shown" ? shown && <Panel title={T.pointsAt(shown.agent ?? T.commandLine, pointed.length)} start={<Avatar large name={shown.agent ?? T.commandLine} />} onClose={close} footer={<Button full onClick={() => { onPutAway?.(); close(); }}>{T.putAway}</Button>}>{shown.note && <p>{shown.note}</p>}<Numbered ids={pointed} onSee={visit} /></Panel>
     : side.is === "suggestions" ? <Panel title={T.suggested(suggested.length)} sub={T.suggestionsText} onClose={close}>{suggested.length ? <div>{[...new Set(suggested)].map((id) => <Line key={id} title={whole.name(id)} text={whole.where(id) || T.all} onClick={() => visit(id)} />)}</div> : <p className="muted">{T.noneLeft}</p>}</Panel>
-    : <AskPanel agent={helper} onAgent={(a) => see({ agent: a })} where={where} about={side.about} onSee={visit} onClose={close} onConnect={() => { see({ page: "agents" }); setConnect(true); }} />
+    : <AskPanel agent={helper} onAgent={(a) => see({ agent: a })} where={where} level={level} about={side.about} onForget={() => setSide({ is: "ask" })} onSee={visit} onClose={close} onConnect={onConnect} onVisit={visit} onQuestion={onQuestion} />
   );
   const nothing = view !== "list" && !scene.things.some((t) => t.place === level || (t.id !== INTERNET && atlas.within(t.id, level))) && !scene.places.some((p) => p.parent === level) && !draft;
   const only = isFiltered && <Banner icon={ListFilter} action={<Button size="sm" variant="ghost" onClick={() => see({ filter: {} })}>{T.showAll}</Button>}><b>{T.only(filterName ?? "")}</b></Banner>;
-  const onQuestion = (id: string) => { setSide({ is: "question", id }); show(requests.find((r) => r.id === id)!.about.filter(whole.has)); };
-  const lines = <Now events={events} onShown={shown && pointed.length ? () => { setSide({ is: "shown" }); show(pointed); } : undefined} shown={shown} pointed={pointed.length} suggested={suggested.length} onSuggestions={() => setSide({ is: "suggestions" })}
-    onQuestion={onQuestion} onConnect={() => { see({ page: "agents" }); setConnect(true); }} onAgent={setAgent} onChanges={() => see({ page: "changes" })} onAsk={() => setSide({ is: "ask" })} onHide={() => see({ tray: false })} />;
+  const lines = <Now onShown={shown && pointed.length ? () => { setSide({ is: "shown" }); show(pointed); } : undefined} shown={shown} pointed={pointed.length} suggested={suggested.length} onSuggestions={() => setSide({ is: "suggestions" })}
+    onQuestion={onQuestion} onConnect={onConnect} onAgent={() => see({ page: "agents" })} onChanges={() => see({ page: "changes" })} onAsk={onAsk} onHide={() => see({ tray: false })} />;
   const calls = waiting.length + (pointed.length && shown ? 1 : 0) + (suggested.length ? 1 : 0), tray = !example && seen.tray, decide = waiting.length + new Set(suggested).size;
 
   return (
@@ -199,14 +218,15 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
             {example && (view === "list" || isFiltered || lens !== "simple") && <Badge icon={FlaskConical}>{T.example} {T.exampleText}</Badge>}
             {unread && <Button size="sm" variant="ghost" icon={TriangleAlert} style={{ color: "var(--warn)" }} onClick={() => setSource(unread.id)}>{T.unreadable(world.sources.filter((s) => s.problem).length)}</Button>}
             <span className="grow" />
-            {!example && !empty && <Button variant="ghost" icon={MessageCircle} aria-pressed={side?.is === "ask"} onClick={ask}>{T.askIt}</Button>}
-            <Button variant="primary" icon={Plus} onClick={() => add()}>{example ? T.exampleLeave : T.add}</Button>
+            {example ? <Button variant="primary" icon={Plus} onClick={() => add()}>{T.exampleLeave}</Button> : <>
+              <Menu label={T.addOther} trigger={<Button variant="ghost" icon={Plus}>{T.add}</Button>} items={[{ label: askLabel, icon: MessageCircle, onSelect: ask }, { group: T.showExisting }, { label: T.code, icon: FileCode2, onSelect: () => add("code") }, { label: T.servers, icon: Terminal, onSelect: () => add("servers") }, "line", { label: T.withForm, icon: Pencil, onSelect: () => add() }]} />
+              <Button variant="primary" icon={MessageCircle} aria-pressed={side?.is === "ask"} onClick={ask}>{askLabel}</Button></>}
           </header>
           <div className="stage">
             <div className="canvas">
               {view === "list" ? <Listing level={level} atlas={atlas} only={only} selected={current} onSelect={open} />
-                : <World {...scene} level={level} onLevel={enter} selected={drawn} onSelect={select} flat={view === "2d"} theme={theme} eye={eye} pins={pins} lit={lit} inset={{ left: tray && (view === "2d" || pins.length) ? 300 : 0, bottom: 44, top: lens !== "simple" || isFiltered || example ? 40 : 0 }} placeLabel={placeLabel} note={note} />}
-              {nothing && !side && <div className="nothing"><Empty icon={FolderSearch} title={isFiltered ? T.hidden : empty ? T.noWorld : T.emptyLevel} text={isFiltered ? "" : T.emptyText} action={isFiltered ? <Button onClick={() => see({ filter: {} })}>{T.showAll}</Button> : <Button variant="primary" icon={Plus} onClick={() => add()}>{T.add}</Button>} /></div>}
+                : <World {...scene} level={level} onLevel={enter} selected={drawn} onSelect={select} flat={view === "2d"} theme={theme} eye={eye} pins={[...pins, ...hands]} lit={lit} inset={{ left: tray && (view === "2d" || pins.length) ? 300 : 0, bottom: 44, top: lens !== "simple" || isFiltered || example ? 40 : 0 }} placeLabel={placeLabel} note={note} />}
+              {nothing && !side && <div className="nothing"><Empty icon={FolderSearch} title={isFiltered ? T.hidden : empty ? T.noWorld : T.emptyLevel} text={isFiltered ? "" : T.emptyText} action={isFiltered ? <Button onClick={() => see({ filter: {} })}>{T.showAll}</Button> : <div className="row"><Button variant="primary" icon={MessageCircle} onClick={ask}>{askLabel}</Button><Button icon={FileCode2} onClick={() => add("code")}>{T.code}</Button></div>} /></div>}
 
               {view !== "list" && (example || isFiltered || lens !== "simple") && <div className="over" data-tray={tray || undefined}>
                 {lens !== "simple" ? <Banner icon={LENS[lens]} action={<Button size="sm" variant="ghost" onClick={() => see({ lens: "simple" })}>{T.leave}</Button>}><b>{T.lens[lens]}.</b> {T.lensText[lens]}</Banner>
@@ -230,21 +250,21 @@ export function Shell({ seen, see, problem, events = [], empty, shown, onPutAway
             </div>
             {panel && <div className="dock">{panel}</div>}
           </div>
-        </> : page === "agents" ? <><div className="bar" /><Agents onConnect={() => setConnect(true)} onAgent={setAgent} /></>
-          : page === "changes" ? <><div className="bar" /><Changes events={events} suggested={suggested} onQuestion={onQuestion} onVisit={visit} onSource={setSource} onAgent={setAgent} /></>
-          : <><div className="bar" /><Settings {...settings} onSource={setSource} /></>}
+        </> : page === "agents" ? <><div className="bar" /><Agents onConnect={setConnect} onAsk={onAsk} onSettings={() => see({ page: "settings" })} onVisit={visit} onQuestion={onQuestion} /></>
+          : page === "changes" ? <><div className="bar" /><Changes suggested={suggested} onQuestion={onQuestion} onVisit={visit} onSource={setSource} onAgent={() => see({ page: "agents" })} /></>
+          : <><div className="bar" /><Settings {...settings} onSource={setSource} onConnect={setConnect} onAgent={setAgent} /></>}
       </div>
       <CommandPalette open={palette} onClose={() => setPalette(false)} commands={commands} />
-      {!example && <><ConnectDialog open={connect} onClose={() => setConnect(false)} /><AgentDialog id={agent} onClose={() => setAgent(undefined)} /><SourceDialog id={source} onClose={() => setSource(undefined)} /></>}
+      {!example && <><ConnectDialog kind={connect} onClose={() => setConnect(undefined)} /><AgentDialog id={agent} onClose={() => setAgent(undefined)} /><SourceDialog id={source} onClose={() => setSource(undefined)} /></>}
     </div>
   );
 }
 
 /** What waits for the person, then the last call of each agent, with its time. Only an agent that really works now moves. */
-function Now({ events, shown, pointed, suggested, onShown, onSuggestions, onQuestion, onConnect, onChanges, onAgent, onAsk, onHide }: { events: Schemas["Event"][]; shown?: Schemas["Shown"]; pointed: number; suggested: number; onShown?(): void; onSuggestions(): void; onQuestion(id: string): void; onConnect(): void; onChanges(): void; onAgent(id: string): void; onAsk(): void; onHide(): void }) {
-  const { agents, requests, talks } = useAll(), [, tick] = useState(0);
+function Now({ shown, pointed, suggested, onShown, onSuggestions, onQuestion, onConnect, onChanges, onAgent, onAsk, onHide }: { shown?: Schemas["Shown"]; pointed: number; suggested: number; onShown?(): void; onSuggestions(): void; onQuestion(id: string): void; onConnect(): void; onChanges(): void; onAgent(id: string): void; onAsk(id: string): void; onHide(): void }) {
+  const { agents, requests, events } = useAll(), doing = useDoing(), [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30_000); return () => clearInterval(t); }, []);
-  const waiting = requests.filter((r) => !r.answeredAt), working = agents.filter((a) => talks[a.id]?.busy);
+  const waiting = requests.filter((r) => !r.answeredAt), working = agents.filter(doing);
   const told = waiting.slice(0, 3).map((r) => r.agent); // their question says it already
   const last = agents.filter((a) => a.seenAt && !working.includes(a) && !told.includes(a.name)).sort((a, b) => b.seenAt!.localeCompare(a.seenAt!)).slice(0, 3);
   const latest = last.length ? undefined : events.find(did), quiet = !waiting.length && !working.length && !suggested && !onShown;
@@ -255,7 +275,7 @@ function Now({ events, shown, pointed, suggested, onShown, onSuggestions, onQues
       {waiting.slice(0, 3).map((r) => <Line key={r.id} start={<span className="mark"><TriangleAlert aria-hidden /></span>} title={r.text.length > 70 ? `${r.text.slice(0, 68)}…` : r.text} text={`${T.waitsForYou(r.agent ?? T.commandLine)} · ${ago(r.askedAt)}`} onClick={() => onQuestion(r.id)} />)}
       {suggested > 0 && <Line start={<span className="mark"><TriangleAlert aria-hidden /></span>} title={T.suggested(suggested)} text={T.suggestionsText} onClick={onSuggestions} />}
       {onShown && shown && <Line start={<Avatar name={shown.agent ?? T.commandLine} />} title={T.pointsAt(shown.agent ?? T.commandLine, pointed)} text={shown.note} end={<MousePointerClick aria-hidden />} onClick={onShown} />}
-      {working.map((a) => <Line key={a.id} start={<Avatar name={a.name} busy />} title={T.doing[talks[a.id]!.doing ?? ""] ?? T.thinking} text={a.name} onClick={onAsk} />)}
+      {working.map((a) => <Line key={a.id} start={<Avatar name={a.name} busy />} title={doing(a)} text={a.name} onClick={() => onAsk(a.id)} />)}
       {last.map((a) => { const e = events.find((x) => x.agent === a.id && did(x)); return <Line key={a.id} start={<Avatar name={a.name} />} title={e ? did(e) : T.readWorld} text={`${a.name} · ${ago(e ? e.time : a.seenAt!)}`} onClick={() => onAgent(a.id)} />; })}
       {latest && <Line start={<Avatar name={who(latest)} person={latest.actor === "human"} />} title={did(latest)} text={`${who(latest)} · ${ago(latest.time)}`} onClick={onChanges} />}
       {!agents.length && <Line start={<span className="mark agent small"><Plus aria-hidden /></span>} title={T.connect} text={T.noAgent} onClick={onConnect} />}

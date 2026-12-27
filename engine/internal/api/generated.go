@@ -125,6 +125,24 @@ func (e EventActor) Valid() bool {
 	}
 }
 
+// Defines values for EventUndo.
+const (
+	Done     EventUndo = "done"
+	Possible EventUndo = "possible"
+)
+
+// Valid indicates whether the value is a known member of the EventUndo enum.
+func (e EventUndo) Valid() bool {
+	switch e {
+	case Done:
+		return true
+	case Possible:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ItemSort.
 const (
 	ItemSortLink  ItemSort = "link"
@@ -881,10 +899,16 @@ type Event struct {
 	TargetName *string   `json:"targetName,omitempty"`
 	Time       time.Time `json:"time"`
 	Type       string    `json:"type"`
+
+	// Undo Whether it can be undone. Missing when it cannot
+	Undo *EventUndo `json:"undo,omitempty"`
 }
 
 // EventActor defines model for Event.Actor.
 type EventActor string
+
+// EventUndo Whether it can be undone. Missing when it cannot
+type EventUndo string
 
 // Fact defines model for Fact.
 type Fact struct {
@@ -918,12 +942,16 @@ type Item struct {
 // ItemSort defines model for Item.Sort.
 type ItemSort string
 
-// ItemChange defines model for ItemChange.
+// ItemChange What is missing stays as it is
 type ItemChange struct {
-	Name *string `json:"name,omitempty"`
+	// Facts Added to what is known about it. An empty value removes one
+	Facts *[]NamedValue `json:"facts,omitempty"`
+	Kind  *string       `json:"kind,omitempty"`
+	Name  *string       `json:"name,omitempty"`
 
 	// Parent Empty for the top
-	Parent *string `json:"parent,omitempty"`
+	Parent   *string `json:"parent,omitempty"`
+	Provider *string `json:"provider,omitempty"`
 }
 
 // Link defines model for Link.
@@ -942,6 +970,12 @@ type LinkKind string
 type MoveRequest struct {
 	// Place Without it, the project goes to the top
 	Place *string `json:"place,omitempty"`
+}
+
+// NamedValue defines model for NamedValue.
+type NamedValue struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 // NewAIChoice defines model for NewAIChoice.
@@ -964,7 +998,9 @@ type NewAgent struct {
 
 // NewItem defines model for NewItem.
 type NewItem struct {
-	From *string `json:"from,omitempty"`
+	// Facts Of a thing: what is known about it, such as its size or its system. Never a secret
+	Facts *[]NamedValue `json:"facts,omitempty"`
+	From  *string       `json:"from,omitempty"`
 
 	// Host For a server: its name in the SSH configuration. Nothing connects to it until a human asks
 	Host *string `json:"host,omitempty"`
@@ -979,11 +1015,23 @@ type NewItem struct {
 	Parent   *string     `json:"parent,omitempty"`
 	Provider *string     `json:"provider,omitempty"`
 	Sort     NewItemSort `json:"sort"`
-	To       *string     `json:"to,omitempty"`
+
+	// Suggest From an agent that is not sure: a human confirms it first
+	Suggest *bool   `json:"suggest,omitempty"`
+	To      *string `json:"to,omitempty"`
 }
 
 // NewItemSort defines model for NewItem.Sort.
 type NewItemSort string
+
+// NewWork defines model for NewWork.
+type NewWork struct {
+	// About Id of the place or thing it is about
+	About *string `json:"about,omitempty"`
+
+	// Title The step, in a few words. Empty when the work is over
+	Title string `json:"title"`
+}
 
 // Place defines model for Place.
 type Place struct {
@@ -1196,6 +1244,25 @@ type Used struct {
 	Tokens int64 `json:"tokens"`
 }
 
+// View defines model for View.
+type View struct {
+	// Place Id of the place that is open. Missing at the top
+	Place *string `json:"place,omitempty"`
+
+	// Selected Id of the element that is chosen
+	Selected *string `json:"selected,omitempty"`
+}
+
+// Work defines model for Work.
+type Work struct {
+	About *string `json:"about,omitempty"`
+
+	// Agent Its id
+	Agent string    `json:"agent"`
+	At    time.Time `json:"at"`
+	Title string    `json:"title"`
+}
+
 // World defines model for World.
 type World struct {
 	// Crossing Links between this part and the rest of the world
@@ -1359,6 +1426,12 @@ type RecordUsageJSONRequestBody = Used
 // ShowJSONRequestBody defines body for Show for application/json ContentType.
 type ShowJSONRequestBody = Showing
 
+// SetViewJSONRequestBody defines body for SetView for application/json ContentType.
+type SetViewJSONRequestBody = View
+
+// SayWorkJSONRequestBody defines body for SayWork for application/json ContentType.
+type SayWorkJSONRequestBody = NewWork
+
 // AddItemJSONRequestBody defines body for AddItem for application/json ContentType.
 type AddItemJSONRequestBody = NewItem
 
@@ -1373,6 +1446,9 @@ type ServerInterface interface {
 	// ListActivity Who did what, to what and when. What was refused is there too
 	// (GET /v1/activity)
 	ListActivity(w http.ResponseWriter, r *http.Request, params ListActivityParams)
+	// UndoChange Undo one change of what is described in Infrarium. An agent cannot undo what a person did
+	// (POST /v1/activity/{seq}/undo)
+	UndoChange(w http.ResponseWriter, r *http.Request, seq int64)
 	// ListAgents The agents that were given an access
 	// (GET /v1/agents)
 	ListAgents(w http.ResponseWriter, r *http.Request)
@@ -1451,16 +1527,28 @@ type ServerInterface interface {
 	// GetStatus Engine version and tools found on this computer
 	// (GET /v1/status)
 	GetStatus(w http.ResponseWriter, r *http.Request)
+	// GetView What the person is looking at in the window
+	// (GET /v1/view)
+	GetView(w http.ResponseWriter, r *http.Request)
+	// SetView Say what the person is looking at, so that "here" and "this" mean something to an agent. It is not kept
+	// (PUT /v1/view)
+	SetView(w http.ResponseWriter, r *http.Request)
+	// ListWork What agents say they are doing now
+	// (GET /v1/work)
+	ListWork(w http.ResponseWriter, r *http.Request)
+	// SayWork Say what is being done now, for the person to see. It fades after some minutes
+	// (POST /v1/work)
+	SayWork(w http.ResponseWriter, r *http.Request)
 	// GetWorld The whole infrastructure, from every source, as places inside places
 	// (GET /v1/world)
 	GetWorld(w http.ResponseWriter, r *http.Request, params GetWorldParams)
-	// AddItem Declare a place, a thing or a link by hand. From an agent, it is a suggestion until a human confirms it. Creates nothing real
+	// AddItem Describe a place, a thing or a link in Infrarium. Creates nothing real. It can be undone
 	// (POST /v1/world/items)
 	AddItem(w http.ResponseWriter, r *http.Request)
-	// RemoveItem Forget something declared by hand. What it held moves up one level
+	// RemoveItem Forget something that was described in Infrarium. What it held moves up one level. It can be undone
 	// (DELETE /v1/world/items/{itemId})
 	RemoveItem(w http.ResponseWriter, r *http.Request, itemID ItemID)
-	// ChangeItem Rename or move something declared by hand
+	// ChangeItem Change, rename or move something that was described in Infrarium. It can be undone
 	// (PATCH /v1/world/items/{itemId})
 	ChangeItem(w http.ResponseWriter, r *http.Request, itemID ItemID)
 	// AskItem Connect to a declared server by SSH and read what it is
@@ -1576,6 +1664,32 @@ func (siw *ServerInterfaceWrapper) ListActivity(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListActivity(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoChange operation middleware
+func (siw *ServerInterfaceWrapper) UndoChange(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "seq" -------------
+	var seq int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "seq", r.PathValue("seq"), &seq, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "seq", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoChange(w, r, seq)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2088,6 +2202,62 @@ func (siw *ServerInterfaceWrapper) GetStatus(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetView operation middleware
+func (siw *ServerInterfaceWrapper) GetView(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetView(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetView operation middleware
+func (siw *ServerInterfaceWrapper) SetView(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetView(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWork operation middleware
+func (siw *ServerInterfaceWrapper) ListWork(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWork(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SayWork operation middleware
+func (siw *ServerInterfaceWrapper) SayWork(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SayWork(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetWorld operation middleware
 func (siw *ServerInterfaceWrapper) GetWorld(w http.ResponseWriter, r *http.Request) {
 
@@ -2392,6 +2562,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/self", wrapper.GetSelf)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/self/usage", wrapper.RecordUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/activity", wrapper.ListActivity)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/activity/{seq}/undo", wrapper.UndoChange)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/view", wrapper.GetView)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/view", wrapper.SetView)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/work", wrapper.ListWork)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/work", wrapper.SayWork)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/events", wrapper.StreamEvents)
 
 	return m
@@ -2466,6 +2641,45 @@ type ListActivitydefaultJSONResponse struct {
 }
 
 func (response ListActivitydefaultJSONResponse) VisitListActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoChangeRequestObject struct {
+	Seq int64 `json:"seq"`
+}
+
+type UndoChangeResponseObject interface {
+	VisitUndoChangeResponse(w http.ResponseWriter) error
+}
+
+type UndoChange200JSONResponse World
+
+func (response UndoChange200JSONResponse) VisitUndoChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoChangedefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UndoChangedefaultJSONResponse) VisitUndoChangeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -3481,6 +3695,160 @@ func (response GetStatusdefaultJSONResponse) VisitGetStatusResponse(w http.Respo
 	return err
 }
 
+type GetViewRequestObject struct {
+}
+
+type GetViewResponseObject interface {
+	VisitGetViewResponse(w http.ResponseWriter) error
+}
+
+type GetView200JSONResponse View
+
+func (response GetView200JSONResponse) VisitGetViewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetViewdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetViewdefaultJSONResponse) VisitGetViewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetViewRequestObject struct {
+	Body *SetViewJSONRequestBody
+}
+
+type SetViewResponseObject interface {
+	VisitSetViewResponse(w http.ResponseWriter) error
+}
+
+type SetView200JSONResponse View
+
+func (response SetView200JSONResponse) VisitSetViewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetViewdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetViewdefaultJSONResponse) VisitSetViewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkRequestObject struct {
+}
+
+type ListWorkResponseObject interface {
+	VisitListWorkResponse(w http.ResponseWriter) error
+}
+
+type ListWork200JSONResponse []Work
+
+func (response ListWork200JSONResponse) VisitListWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListWorkdefaultJSONResponse) VisitListWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SayWorkRequestObject struct {
+	Body *SayWorkJSONRequestBody
+}
+
+type SayWorkResponseObject interface {
+	VisitSayWorkResponse(w http.ResponseWriter) error
+}
+
+type SayWork200JSONResponse []Work
+
+func (response SayWork200JSONResponse) VisitSayWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SayWorkdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SayWorkdefaultJSONResponse) VisitSayWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetWorldRequestObject struct {
 	Params GetWorldParams
 }
@@ -3724,6 +4092,9 @@ type StrictServerInterface interface {
 	// ListActivity Who did what, to what and when. What was refused is there too
 	// (GET /v1/activity)
 	ListActivity(ctx context.Context, request ListActivityRequestObject) (ListActivityResponseObject, error)
+	// UndoChange Undo one change of what is described in Infrarium. An agent cannot undo what a person did
+	// (POST /v1/activity/{seq}/undo)
+	UndoChange(ctx context.Context, request UndoChangeRequestObject) (UndoChangeResponseObject, error)
 	// ListAgents The agents that were given an access
 	// (GET /v1/agents)
 	ListAgents(ctx context.Context, request ListAgentsRequestObject) (ListAgentsResponseObject, error)
@@ -3802,16 +4173,28 @@ type StrictServerInterface interface {
 	// GetStatus Engine version and tools found on this computer
 	// (GET /v1/status)
 	GetStatus(ctx context.Context, request GetStatusRequestObject) (GetStatusResponseObject, error)
+	// GetView What the person is looking at in the window
+	// (GET /v1/view)
+	GetView(ctx context.Context, request GetViewRequestObject) (GetViewResponseObject, error)
+	// SetView Say what the person is looking at, so that "here" and "this" mean something to an agent. It is not kept
+	// (PUT /v1/view)
+	SetView(ctx context.Context, request SetViewRequestObject) (SetViewResponseObject, error)
+	// ListWork What agents say they are doing now
+	// (GET /v1/work)
+	ListWork(ctx context.Context, request ListWorkRequestObject) (ListWorkResponseObject, error)
+	// SayWork Say what is being done now, for the person to see. It fades after some minutes
+	// (POST /v1/work)
+	SayWork(ctx context.Context, request SayWorkRequestObject) (SayWorkResponseObject, error)
 	// GetWorld The whole infrastructure, from every source, as places inside places
 	// (GET /v1/world)
 	GetWorld(ctx context.Context, request GetWorldRequestObject) (GetWorldResponseObject, error)
-	// AddItem Declare a place, a thing or a link by hand. From an agent, it is a suggestion until a human confirms it. Creates nothing real
+	// AddItem Describe a place, a thing or a link in Infrarium. Creates nothing real. It can be undone
 	// (POST /v1/world/items)
 	AddItem(ctx context.Context, request AddItemRequestObject) (AddItemResponseObject, error)
-	// RemoveItem Forget something declared by hand. What it held moves up one level
+	// RemoveItem Forget something that was described in Infrarium. What it held moves up one level. It can be undone
 	// (DELETE /v1/world/items/{itemId})
 	RemoveItem(ctx context.Context, request RemoveItemRequestObject) (RemoveItemResponseObject, error)
-	// ChangeItem Rename or move something declared by hand
+	// ChangeItem Change, rename or move something that was described in Infrarium. It can be undone
 	// (PATCH /v1/world/items/{itemId})
 	ChangeItem(ctx context.Context, request ChangeItemRequestObject) (ChangeItemResponseObject, error)
 	// AskItem Connect to a declared server by SSH and read what it is
@@ -3909,6 +4292,32 @@ func (sh *strictHandler) ListActivity(w http.ResponseWriter, r *http.Request, pa
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListActivityResponseObject); ok {
 		if err := validResponse.VisitListActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UndoChange operation middleware
+func (sh *strictHandler) UndoChange(w http.ResponseWriter, r *http.Request, seq int64) {
+	var request UndoChangeRequestObject
+
+	request.Seq = seq
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UndoChange(ctx, request.(UndoChangeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UndoChange")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UndoChangeResponseObject); ok {
+		if err := validResponse.VisitUndoChangeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -4635,6 +5044,116 @@ func (sh *strictHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetStatusResponseObject); ok {
 		if err := validResponse.VisitGetStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetView operation middleware
+func (sh *strictHandler) GetView(w http.ResponseWriter, r *http.Request) {
+	var request GetViewRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetView(ctx, request.(GetViewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetView")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetViewResponseObject); ok {
+		if err := validResponse.VisitGetViewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetView operation middleware
+func (sh *strictHandler) SetView(w http.ResponseWriter, r *http.Request) {
+	var request SetViewRequestObject
+
+	var body SetViewJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetView(ctx, request.(SetViewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetView")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetViewResponseObject); ok {
+		if err := validResponse.VisitSetViewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListWork operation middleware
+func (sh *strictHandler) ListWork(w http.ResponseWriter, r *http.Request) {
+	var request ListWorkRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListWork(ctx, request.(ListWorkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWork")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWorkResponseObject); ok {
+		if err := validResponse.VisitListWorkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SayWork operation middleware
+func (sh *strictHandler) SayWork(w http.ResponseWriter, r *http.Request) {
+	var request SayWorkRequestObject
+
+	var body SayWorkJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SayWork(ctx, request.(SayWorkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SayWork")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SayWorkResponseObject); ok {
+		if err := validResponse.VisitSayWorkResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

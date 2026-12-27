@@ -211,7 +211,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Declare a place, a thing or a link by hand. From an agent, it is a suggestion until a human confirms it. Creates nothing real */
+        /** Describe a place, a thing or a link in Infrarium. Creates nothing real. It can be undone */
         post: operations["addItem"];
         delete?: never;
         options?: never;
@@ -231,11 +231,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Forget something declared by hand. What it held moves up one level */
+        /** Forget something that was described in Infrarium. What it held moves up one level. It can be undone */
         delete: operations["removeItem"];
         options?: never;
         head?: never;
-        /** Rename or move something declared by hand */
+        /** Change, rename or move something that was described in Infrarium. It can be undone */
         patch: operations["changeItem"];
         trace?: never;
     };
@@ -478,6 +478,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/activity/{seq}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo one change of what is described in Infrarium. An agent cannot undo what a person did */
+        post: operations["undoChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the person is looking at in the window */
+        get: operations["getView"];
+        /** Say what the person is looking at, so that "here" and "this" mean something to an agent. It is not kept */
+        put: operations["setView"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What agents say they are doing now */
+        get: operations["listWork"];
+        put?: never;
+        /** Say what is being done now, for the person to see. It fades after some minutes */
+        post: operations["sayWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events": {
         parameters: {
             query?: never;
@@ -655,11 +708,24 @@ export interface components {
             to?: string;
             /** @description For a server: its name in the SSH configuration. Nothing connects to it until a human asks */
             host?: string;
+            /** @description Of a thing: what is known about it, such as its size or its system. Never a secret */
+            facts?: components["schemas"]["NamedValue"][];
+            /** @description From an agent that is not sure: a human confirms it first */
+            suggest?: boolean;
         };
+        NamedValue: {
+            name: string;
+            value: string;
+        };
+        /** @description What is missing stays as it is */
         ItemChange: {
             name?: string;
             /** @description Empty for the top */
             parent?: string;
+            kind?: string;
+            provider?: string;
+            /** @description Added to what is known about it. An empty value removes one */
+            facts?: components["schemas"]["NamedValue"][];
         };
         Item: {
             id: string;
@@ -752,6 +818,11 @@ export interface components {
             target?: string;
             /** @description Its name at that time */
             targetName?: string;
+            /**
+             * @description Whether it can be undone. Missing when it cannot
+             * @enum {string}
+             */
+            undo?: "possible" | "done";
         };
         Access: {
             /**
@@ -767,6 +838,26 @@ export interface components {
             direct: components["schemas"]["WorldLink"][];
             /** @description What the reading could not work out */
             notes: string[];
+        };
+        View: {
+            /** @description Id of the place that is open. Missing at the top */
+            place?: string;
+            /** @description Id of the element that is chosen */
+            selected?: string;
+        };
+        NewWork: {
+            /** @description The step, in a few words. Empty when the work is over */
+            title: string;
+            /** @description Id of the place or thing it is about */
+            about?: string;
+        };
+        Work: {
+            /** @description Its id */
+            agent: string;
+            title: string;
+            about?: string;
+            /** Format: date-time */
+            at: string;
         };
         Showing: {
             ids: string[];
@@ -1704,6 +1795,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Event"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    undoChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The world after it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["World"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The place and the element */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["View"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["View"];
+            };
+        };
+        responses: {
+            /** @description Noted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["View"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One for each agent that works */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Work"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    sayWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewWork"];
+            };
+        };
+        responses: {
+            /** @description Shown */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Work"][];
                 };
             };
             default: components["responses"]["Problem"];

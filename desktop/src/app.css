@@ -49,3 +49,5 @@
 .first .view { position: relative; height: min(560px, 66vh); border-radius: 16px; overflow: hidden; pointer-events: none; border: 1px solid var(--line); }
 .welcome:has(.first) { place-items: center; padding-block: 48px 40px; } .welcome > main.first > .words { display: flex; flex-direction: column; gap: 24px; }
 @media (max-width: 1000px) { .first { grid-template-columns: minmax(0, 560px); justify-content: center; } .first .view { display: none; } }
+.did { display: flex; align-items: center; gap: 6px; padding-right: 8px; } .did > .line { flex: 1; min-width: 0; } .inner { margin: 0 0 8px 22px; padding-left: 8px; border-left: 2px solid var(--line); }
+.still { cursor: default; } .still:hover { background: none; } .nested { padding-left: 24px; } .under { text-decoration: underline; }

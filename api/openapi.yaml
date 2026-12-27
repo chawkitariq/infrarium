@@ -50,7 +50,6 @@ paths:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     delete:
       operationId: removeProject
-      x-human-only: true
       summary: Forget a project. Its files, and what it manages, stay as they are
       responses:
         "200": { description: Forgotten, content: { application/json: { schema: { $ref: "#/components/schemas/World" } } } }
@@ -59,7 +58,6 @@ paths:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     put:
       operationId: moveProject
-      x-human-only: true
       summary: Put a project inside a place, or at the top. Only the view changes
       requestBody:
         required: true
@@ -116,7 +114,7 @@ paths:
   /v1/world/items:
     post:
       operationId: addItem
-      summary: Declare a place, a thing or a link by hand. From an agent, it is a suggestion until a human confirms it. Creates nothing real
+      summary: Describe a place, a thing or a link in Infrarium. Creates nothing real. It can be undone
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: "#/components/schemas/NewItem" } } }
@@ -127,8 +125,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/itemId" }]
     patch:
       operationId: changeItem
-      x-human-only: true
-      summary: Rename or move something declared by hand
+      summary: Change, rename or move something that was described in Infrarium. It can be undone
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: "#/components/schemas/ItemChange" } } }
@@ -137,8 +134,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     delete:
       operationId: removeItem
-      x-human-only: true
-      summary: Forget something declared by hand. What it held moves up one level
+      summary: Forget something that was described in Infrarium. What it held moves up one level. It can be undone
       responses:
         "200": { description: Forgotten, content: { application/json: { schema: { $ref: "#/components/schemas/World" } } } }
         default: { $ref: "#/components/responses/Problem" }
@@ -304,6 +300,48 @@ paths:
         - { name: target, in: query, required: false, description: "Only what was done to this place, thing, source, agent or request. For a thing read from code, also to its source", schema: { type: string } }
       responses:
         "200": { description: The newest first, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Event" } } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/activity/{seq}/undo:
+    post:
+      operationId: undoChange
+      summary: Undo one change of what is described in Infrarium. An agent cannot undo what a person did
+      parameters:
+        - { name: seq, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200": { description: The world after it, content: { application/json: { schema: { $ref: "#/components/schemas/World" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/view:
+    get:
+      operationId: getView
+      summary: What the person is looking at in the window
+      responses:
+        "200": { description: The place and the element, content: { application/json: { schema: { $ref: "#/components/schemas/View" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setView
+      x-human-only: true
+      summary: Say what the person is looking at, so that "here" and "this" mean something to an agent. It is not kept
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/View" } } }
+      responses:
+        "200": { description: Noted, content: { application/json: { schema: { $ref: "#/components/schemas/View" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/work:
+    get:
+      operationId: listWork
+      summary: What agents say they are doing now
+      responses:
+        "200": { description: One for each agent that works, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Work" } } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: sayWork
+      summary: Say what is being done now, for the person to see. It fades after some minutes
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NewWork" } } }
+      responses:
+        "200": { description: Shown, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Work" } } } } }
         default: { $ref: "#/components/responses/Problem" }
   /v1/events:
     get:
@@ -479,11 +517,23 @@ components:
         from: { type: string }
         to: { type: string }
         host: { type: string, description: "For a server: its name in the SSH configuration. Nothing connects to it until a human asks" }
+        facts: { type: array, maxItems: 30, items: { $ref: "#/components/schemas/NamedValue" }, description: "Of a thing: what is known about it, such as its size or its system. Never a secret" }
+        suggest: { type: boolean, description: "From an agent that is not sure: a human confirms it first" }
+    NamedValue:
+      type: object
+      required: [name, value]
+      properties:
+        name: { type: string }
+        value: { type: string }
     ItemChange:
       type: object
+      description: What is missing stays as it is
       properties:
         name: { type: string }
         parent: { type: string, description: Empty for the top }
+        kind: { type: string }
+        provider: { type: string }
+        facts: { type: array, maxItems: 30, items: { $ref: "#/components/schemas/NamedValue" }, description: "Added to what is known about it. An empty value removes one" }
     Item:
       type: object
       required: [id, sort, name, kind, suggested]
@@ -567,6 +617,7 @@ components:
         agentName: { type: string, description: "Its name, also after it was removed" }
         target: { type: string, description: "Id of what it was done to: a place, a thing, a source, an agent or a request" }
         targetName: { type: string, description: Its name at that time }
+        undo: { type: string, enum: [possible, done], description: "Whether it can be undone. Missing when it cannot" }
     Access:
       type: object
       required: [result, from, to, steps, direct, notes]
@@ -580,6 +631,25 @@ components:
         steps: { type: array, items: { $ref: "#/components/schemas/WorldLink" }, description: "The shortest way, in order" }
         direct: { type: array, items: { $ref: "#/components/schemas/WorldLink" }, description: "Everything that can reach the target directly" }
         notes: { type: array, items: { type: string }, description: What the reading could not work out }
+    View:
+      type: object
+      properties:
+        place: { type: string, description: "Id of the place that is open. Missing at the top" }
+        selected: { type: string, description: Id of the element that is chosen }
+    NewWork:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, maxLength: 120, description: "The step, in a few words. Empty when the work is over" }
+        about: { type: string, description: Id of the place or thing it is about }
+    Work:
+      type: object
+      required: [agent, title, at]
+      properties:
+        agent: { type: string, description: Its id }
+        title: { type: string }
+        about: { type: string }
+        at: { type: string, format: date-time }
     Showing:
       type: object
       required: [ids]

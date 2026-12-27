@@ -1,19 +1,21 @@
 import { ArrowRight, FileCode2, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { call, type Schemas } from "./client";
-import { useAll } from "./common";
+import { useAll, type Kind } from "./common";
+import { AISettings } from "./Connect";
 import { Badge, Button, Facts, Line, Segmented } from "./ds";
 import { sourceName } from "./Source";
 import { T, type Lang } from "./text";
 
 export type Mode = "auto" | "light" | "dark";
 
-export function Settings({ lang, onLang, mode, onMode, onAgain, onSource }: { lang: Lang; onLang(l: Lang): void; mode: Mode; onMode(m: Mode): void; onAgain(): void; onSource(id: string): void }) {
+export function Settings({ lang, onLang, mode, onMode, onAgain, onSource, onConnect, onAgent }: { lang: Lang; onLang(l: Lang): void; mode: Mode; onMode(m: Mode): void; onAgain(): void; onSource(id: string): void; onConnect(k: Kind): void; onAgent(id: string): void }) {
   const { world, status } = useAll(), [names, setNames] = useState<Schemas["Discovery"]>();
   useEffect(() => void call<Schemas["Discovery"]>("GET", "/discover").then(setNames, () => undefined), []);
   return (
     <main className="page">
       <h1 className="h-page">{T.settings}</h1>
+      <AISettings onConnect={onConnect} onAgent={onAgent} />
       <section className="stack"><h2 className="h-section">{T.looks}</h2><div className="card stack loose">
         <div className="row wrap"><span className="grow">{T.language}</span><Segmented label={T.language} value={lang} onChange={onLang} options={[{ value: "en", label: "English" }, { value: "fr", label: "Français" }]} /></div>
         <div className="row wrap"><span className="grow">{T.theme}</span><Segmented label={T.theme} value={mode} onChange={onMode} options={[{ value: "auto", label: T.themes.auto! }, { value: "light", label: T.themes.light! }, { value: "dark", label: T.themes.dark! }]} /></div>

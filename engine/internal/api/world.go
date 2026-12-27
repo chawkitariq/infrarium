@@ -50,9 +50,12 @@ func (s *Server) everything() (world.World, []world.Source, []store.Project, err
 		case "thing":
 			label := thingWords[i.Kind]
 			facts := []model.Fact{}
+			for _, k := range i.Known {
+				facts = append(facts, model.Fact{Name: k.Name, Value: k.Value, Provenance: model.Declared})
+			}
 			reach := world.Reach{Host: i.Host, Problem: i.Problem}
 			if !i.AskedAt.IsZero() {
-				facts, reach.AskedAt = i.Facts, &i.AskedAt
+				facts, reach.AskedAt = append(facts, i.Facts...), &i.AskedAt
 			}
 			rest = append(rest, world.Item{Suggested: suggested, Reach: reach, Thing: &model.Thing{ID: i.ID, Parent: i.Parent, Kind: i.Kind, Provider: i.Provider,
 				Label: label, Name: i.Name, DataClass: "unknown", Lifecycle: "declared", Prominence: "block", Provenance: model.Declared, Facts: facts}})
@@ -172,6 +175,8 @@ func item(i store.Item) Item {
 }
 
 func (s *Server) AddItem(ctx context.Context, r AddItemRequestObject) (AddItemResponseObject, error) {
+	s.edits.Lock()
+	defer s.edits.Unlock()
 	s.items.Lock()
 	defer s.items.Unlock()
 	w, _, _, err := s.visible(ctx)
@@ -183,16 +188,9 @@ func (s *Server) AddItem(ctx context.Context, r AddItemRequestObject) (AddItemRe
 		return nil, problem{403, "refused", "This agent is limited to some places. Give the place that holds it, and no SSH name."}
 	}
 	i := store.Item{Sort: string(b.Sort), Name: text(b.Name), Kind: text(b.Kind), Provider: text(b.Provider), Parent: text(b.Parent)}
-	kinds := placeKinds
 	switch i.Sort {
-	case "place":
-	case "thing":
-		kinds = nil
-		for k := range thingWords {
-			kinds = append(kinds, k)
-		}
+	case "place", "thing":
 	case "link":
-		kinds = linkKinds
 		i.From, i.To, i.Parent, i.Provider = text(b.From), text(b.To), "", ""
 		if i.From == i.To || !exists(w, i.From) || !exists(w, i.To) {
 			return nil, problem{400, "unknown_end", "A link needs two different ends that exist."}
@@ -205,11 +203,11 @@ func (s *Server) AddItem(ctx context.Context, r AddItemRequestObject) (AddItemRe
 			return nil, err
 		}
 	}
-	if !slices.Contains(kinds, i.Kind) {
-		return nil, problem{400, "unknown_kind", "That kind is not known."}
+	if err := checkKind(i); err != nil {
+		return nil, err
 	}
-	if len(i.Provider) > 60 || strings.ContainsFunc(i.Provider, unicode.IsControl) {
-		return nil, problem{400, "invalid", "That provider name is not valid."}
+	if i.Known, err = know(i, b.Facts); err != nil {
+		return nil, err
 	}
 	if i.Parent != "" && !holds(w, i.Parent) {
 		return nil, problem{400, "unknown_place", "The place that should hold it was not found."}
@@ -241,25 +239,22 @@ func (s *Server) AddItem(ctx context.Context, r AddItemRequestObject) (AddItemRe
 	id := make([]byte, 8)
 	_, _ = rand.Read(id)
 	i.ID, i.AddedBy = map[string]string{"place": "plc_", "thing": "thg_", "link": "lnk_"}[i.Sort]+hex.EncodeToString(id), c.Person
-	event := "item.suggested"
-	if c.Actor == "human" {
-		i.ConfirmedBy, event = c.Person, "item.added"
+	i.ConfirmedBy = c.Person
+	event := "item.added"
+	if c.Actor != "human" && b.Suggest != nil && *b.Suggest {
+		i.ConfirmedBy, event = "", "item.suggested"
 	}
-	if err := s.Store.AddItem(i); err != nil {
-		return nil, err
-	}
-	return AddItem200JSONResponse(item(i)), s.record(ctx, event, i.ID, i.Name)
+	return AddItem200JSONResponse(item(i)), s.edited(ctx, event, i.ID, called(w, i), store.Edit{}, func() error { return s.Store.AddItem(i) })
 }
 
 func (s *Server) confirm(ctx context.Context, i store.Item) (AddItem200JSONResponse, error) {
 	i.ConfirmedBy = who(ctx).Person
-	if err := s.Store.ConfirmItem(i.ID, i.ConfirmedBy); err != nil {
-		return AddItem200JSONResponse{}, err
-	}
-	return AddItem200JSONResponse(item(i)), s.record(ctx, "item.confirmed", i.ID, i.Name)
+	return AddItem200JSONResponse(item(i)), s.edited(ctx, "item.confirmed", i.ID, i.Name, store.Edit{}, func() error { return s.Store.ConfirmItem(i.ID, i.ConfirmedBy) })
 }
 
 func (s *Server) ConfirmItem(ctx context.Context, r ConfirmItemRequestObject) (ConfirmItemResponseObject, error) {
+	s.edits.Lock()
+	defer s.edits.Unlock()
 	i, err := s.Store.Item(r.ItemID)
 	if err != nil {
 		return nil, err
@@ -273,30 +268,214 @@ func (s *Server) ConfirmItem(ctx context.Context, r ConfirmItemRequestObject) (C
 	return ConfirmItem200JSONResponse(item(i)), nil
 }
 
+// within says whether the caller may change i, and put something in to. An agent
+// limited to some places changes what is inside them, never the places themselves.
+func within(ctx context.Context, w world.World, i store.Item, to string) error {
+	if len(who(ctx).Places) == 0 {
+		return nil
+	}
+	if i.Sort == "link" {
+		if exists(w, i.From) && exists(w, i.To) {
+			return nil
+		}
+	} else if holds(w, i.Parent) && holds(w, to) {
+		return nil
+	}
+	return problem{403, "refused", "This agent is limited to some places, and this reaches further. Ask the person you work for."}
+}
+
 func (s *Server) ChangeItem(ctx context.Context, r ChangeItemRequestObject) (ChangeItemResponseObject, error) {
+	s.edits.Lock()
+	defer s.edits.Unlock()
 	i, err := s.Store.Item(r.ItemID)
 	if err != nil {
 		return nil, err
 	}
-	if r.Body.Name != nil {
-		i.Name = text(r.Body.Name)
+	seen, _, _, err := s.visible(ctx)
+	if err != nil {
+		return nil, err
+	}
+	b, to := r.Body, i.Parent
+	if b.Parent != nil {
+		to = text(b.Parent)
+	}
+	if err := within(ctx, seen, i, to); err != nil {
+		return nil, err
+	}
+	if b.Name != nil {
+		i.Name = text(b.Name)
 		if err := checkName(i.Name); err != nil && (i.Sort != "link" || i.Name != "") {
 			return nil, err
 		}
 	}
-	err = s.moving(func(w world.World) error {
-		if r.Body.Parent != nil && i.Sort != "link" {
-			i.Parent = text(r.Body.Parent)
-			if err := mayMove(w, i.ID, i.Parent); err != nil {
-				return err
+	if b.Kind != nil {
+		i.Kind = text(b.Kind)
+		if i.Host != "" && i.Kind != "compute" {
+			return nil, problem{400, "invalid", "Only a server can have a name in the SSH configuration."}
+		}
+	}
+	if b.Provider != nil && i.Sort != "link" {
+		i.Provider = text(b.Provider)
+	}
+	if err := checkKind(i); err != nil {
+		return nil, err
+	}
+	if i.Known, err = know(i, b.Facts); err != nil {
+		return nil, err
+	}
+	err = s.edited(ctx, "item.changed", i.ID, called(seen, i), store.Edit{}, func() error {
+		return s.moving(func(w world.World) error {
+			if i.Sort != "link" && to != i.Parent {
+				i.Parent = to
+				if err := mayMove(w, i.ID, to); err != nil {
+					return err
+				}
+			}
+			return s.Store.ChangeItem(i)
+		})
+	})
+	return ChangeItem200JSONResponse(item(i)), err
+}
+
+// checkKind says whether the kind and the provider of an item make sense.
+func checkKind(i store.Item) error {
+	ok := i.Sort == "place" && slices.Contains(placeKinds, i.Kind) || i.Sort == "link" && slices.Contains(linkKinds, i.Kind) || i.Sort == "thing" && thingWords[i.Kind] != ""
+	if !ok {
+		return problem{400, "unknown_kind", "That kind is not known."}
+	}
+	if len(i.Provider) > 60 || strings.ContainsFunc(i.Provider, unicode.IsControl) {
+		return problem{400, "invalid", "That provider name is not valid."}
+	}
+	return nil
+}
+
+// know adds to what is written about a thing. An empty value removes one.
+func know(i store.Item, more *[]NamedValue) ([]store.Known, error) {
+	out := slices.Clone(i.Known)
+	if more == nil {
+		return out, nil
+	}
+	if i.Sort != "thing" && len(*more) > 0 {
+		return nil, problem{400, "invalid", "Only a thing has facts."}
+	}
+	for _, f := range *more {
+		name, value := strings.TrimSpace(f.Name), strings.TrimSpace(f.Value)
+		if name == "" || len(name) > 60 || len(value) > 300 || strings.ContainsFunc(name+value, unicode.IsControl) {
+			return nil, problem{400, "invalid", "A fact has a name of at most 60 characters and a value of at most 300."}
+		}
+		at := slices.IndexFunc(out, func(k store.Known) bool { return strings.EqualFold(k.Name, name) })
+		switch {
+		case at < 0 && value != "":
+			out = append(out, store.Known{Name: name, Value: value})
+		case at >= 0 && value == "":
+			out = slices.Delete(out, at, at+1)
+		case at >= 0:
+			out[at].Value = value
+		}
+	}
+	if len(out) > 30 {
+		return nil, problem{400, "invalid", "That is too many facts for one thing. Keep 30 at most."}
+	}
+	return out, nil
+}
+
+// called is the name an event keeps. A link has the names of its ends.
+func called(w world.World, i store.Item) string {
+	if i.Sort != "link" {
+		return i.Name
+	}
+	name := func(x string) string {
+		for _, p := range w.Places {
+			if p.ID == x {
+				return p.Name
 			}
 		}
-		return s.Store.ChangeItem(i.ID, i.Name, i.Parent)
-	})
+		for _, t := range w.Things {
+			if t.ID == x {
+				return t.Name
+			}
+		}
+		return "?"
+	}
+	return name(i.From) + " – " + name(i.To)
+}
+
+// edited runs one change of what is described, and writes down who did it with
+// what is needed to undo it. The caller holds s.edits.
+func (s *Server) edited(ctx context.Context, typ, target, name string, edit store.Edit, change func() error) error {
+	before, err := s.Store.Snapshot()
+	if err != nil {
+		return err
+	}
+	if err := change(); err != nil {
+		return err
+	}
+	after, err := s.Store.Snapshot()
+	if err != nil {
+		return err
+	}
+	since := after.Since(before)
+	since.Imported, since.Removed, since.Graph = edit.Imported, edit.Removed, edit.Graph
+	return s.Store.RecordEdit(s.acted(ctx, typ, target, name), &since)
+}
+
+// UndoChange puts back what one change did. What a person did is theirs: an
+// agent cannot undo it.
+func (s *Server) UndoChange(ctx context.Context, r UndoChangeRequestObject) (UndoChangeResponseObject, error) {
+	s.edits.Lock()
+	defer s.edits.Unlock()
+	e, edit, err := s.Store.EditOf(ctx, r.Seq)
+	if errors.Is(err, store.ErrCannotUndo) {
+		return nil, problem{409, "cannot_undo", "This cannot be undone."}
+	}
 	if err != nil {
 		return nil, err
 	}
-	return ChangeItem200JSONResponse(item(i)), s.record(ctx, "item.changed", i.ID, i.Name)
+	if who(ctx).Actor != "human" && e.Actor == "human" {
+		return nil, problem{403, "refused", "A person did this. Only a person can undo it."}
+	}
+	if e.Undone {
+		return nil, problem{409, "already_undone", "This was already undone."}
+	}
+	again := store.Edit{}
+	if edit.Imported != "" {
+		if again, err = s.forgetting(edit.Imported); err != nil {
+			return nil, err
+		}
+	}
+	if edit.Removed != nil {
+		again.Imported = edit.Removed.ID
+	}
+	err = s.edited(ctx, "change.undone", e.Target, e.Name, again, func() error {
+		return s.moving(func(world.World) error { return s.Store.Undo(r.Seq, edit) })
+	})
+	if errors.Is(err, store.ErrChangedSince) {
+		return nil, problem{409, "changed_since", "Something changed since. Undo the later changes first."}
+	}
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.world(ctx, "")
+	return UndoChange200JSONResponse(out), err
+}
+
+// forgetting keeps what is needed to bring a project back.
+func (s *Server) forgetting(id string) (store.Edit, error) {
+	p, err := s.Store.Project(id)
+	if err != nil {
+		return store.Edit{}, err
+	}
+	s.mu.Lock()
+	busy := s.busy[id]
+	s.mu.Unlock()
+	if busy {
+		return store.Edit{}, problem{409, "busy", "This project is being compared. Try again when it is done."}
+	}
+	e := store.Edit{Removed: &p}
+	if g, err := s.Store.Graph(id); err == nil {
+		e.Graph = &g
+	}
+	return e, nil
 }
 
 // mayMove refuses a place that does not exist, or that is inside what moves.
@@ -314,14 +493,23 @@ func mayMove(w world.World, x, to string) error {
 }
 
 func (s *Server) RemoveItem(ctx context.Context, r RemoveItemRequestObject) (RemoveItemResponseObject, error) {
+	s.edits.Lock()
+	defer s.edits.Unlock()
 	i, err := s.Store.Item(r.ItemID)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.moving(func(world.World) error { return s.Store.RemoveItem(r.ItemID) }); err != nil {
+	w, _, _, err := s.visible(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if err := s.record(ctx, "item.removed", i.ID, i.Name); err != nil {
+	if err := within(ctx, w, i, i.Parent); err != nil {
+		return nil, err
+	}
+	err = s.edited(ctx, "item.removed", i.ID, called(w, i), store.Edit{}, func() error {
+		return s.moving(func(world.World) error { return s.Store.RemoveItem(i.ID) })
+	})
+	if err != nil {
 		return nil, err
 	}
 	out, err := s.world(ctx, "")
@@ -329,35 +517,36 @@ func (s *Server) RemoveItem(ctx context.Context, r RemoveItemRequestObject) (Rem
 }
 
 func (s *Server) MoveProject(ctx context.Context, r MoveProjectRequestObject) (MoveProjectResponseObject, error) {
+	s.edits.Lock()
+	defer s.edits.Unlock()
 	p, err := s.Store.Project(r.ProjectID)
 	if err != nil {
 		return nil, err
 	}
-	err = s.moving(func(w world.World) error {
-		to := text(r.Body.Place)
-		if to != "" {
-			// A place read from this project moves with it, so it cannot hold it.
-			i := slices.IndexFunc(w.Places, func(x world.Place) bool { return x.ID == to && x.Origin == "hand" })
-			if i < 0 {
-				return problem{400, "unknown_place", "Choose a place that you added yourself."}
-			}
-			for _, above := range append([]string{to}, w.Above(to)...) {
-				for _, x := range w.Places {
-					if x.ID == above && x.Origin == "code" {
-						return problem{400, "inside_itself", "That place is inside one that was read from code. Move it to the top first."}
+	err = s.edited(ctx, "project.moved", p.ID, title(p), store.Edit{}, func() error {
+		return s.moving(func(w world.World) error {
+			to := text(r.Body.Place)
+			if to != "" {
+				// A place read from this project moves with it, so it cannot hold it.
+				i := slices.IndexFunc(w.Places, func(x world.Place) bool { return x.ID == to && x.Origin == "hand" })
+				if i < 0 {
+					return problem{400, "unknown_place", "Choose a place that you added yourself."}
+				}
+				for _, above := range append([]string{to}, w.Above(to)...) {
+					for _, x := range w.Places {
+						if x.ID == above && x.Origin == "code" {
+							return problem{400, "inside_itself", "That place is inside one that was read from code. Move it to the top first."}
+						}
+					}
+					if strings.HasPrefix(above, "prj_") {
+						return problem{400, "inside_itself", "That place is inside a network that was read from code. Move it to the top first."}
 					}
 				}
-				if strings.HasPrefix(above, "prj_") {
-					return problem{400, "inside_itself", "That place is inside a network that was read from code. Move it to the top first."}
-				}
 			}
-		}
-		return s.Store.MoveProject(p.ID, to)
+			return s.Store.MoveProject(p.ID, to)
+		})
 	})
 	if err != nil {
-		return nil, err
-	}
-	if err := s.record(ctx, "project.moved", p.ID, title(p)); err != nil {
 		return nil, err
 	}
 	out, err := s.world(ctx, "")
@@ -365,20 +554,14 @@ func (s *Server) MoveProject(ctx context.Context, r MoveProjectRequestObject) (M
 }
 
 func (s *Server) RemoveProject(ctx context.Context, r RemoveProjectRequestObject) (RemoveProjectResponseObject, error) {
-	p, err := s.Store.Project(r.ProjectID)
+	s.edits.Lock()
+	defer s.edits.Unlock()
+	edit, err := s.forgetting(r.ProjectID)
 	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	busy := s.busy[p.ID]
-	s.mu.Unlock()
-	if busy {
-		return nil, problem{409, "busy", "This project is being compared. Try again when it is done."}
-	}
-	if err := s.Store.RemoveProject(p.ID); err != nil {
-		return nil, err
-	}
-	if err := s.record(ctx, "project.removed", p.ID, title(p)); err != nil {
+	p := *edit.Removed
+	if err := s.edited(ctx, "project.removed", p.ID, title(p), edit, func() error { return s.Store.RemoveProject(p.ID) }); err != nil {
 		return nil, err
 	}
 	out, err := s.world(ctx, "")
