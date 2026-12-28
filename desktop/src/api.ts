@@ -786,8 +786,11 @@ export interface components {
             tier?: "public" | "private" | "isolated" | "unknown";
             /** @enum {string} */
             dataClass: "stateless" | "stateful" | "unknown";
-            /** @enum {string} */
-            lifecycle: "declared" | "present" | "create" | "update" | "replace" | "delete";
+            /**
+             * @description found: it exists, read from an account, and no code is known for it
+             * @enum {string}
+             */
+            lifecycle: "declared" | "present" | "found" | "create" | "update" | "replace" | "delete";
             /** @enum {string} */
             prominence: "zone" | "block" | "detail";
             provenance: components["schemas"]["Provenance"];

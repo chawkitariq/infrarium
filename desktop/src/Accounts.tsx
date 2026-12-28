@@ -44,15 +44,16 @@ export function Accounts({ back, onClose, onAdded, onCode }: { back: ReactNode; 
     setFailed([]);
     const groups = new Map(world.places.filter((p) => p.origin === "hand" && p.kind === "group" && !p.parent).map((p) => [p.name.toLowerCase(), p.id]));
     const trouble: typeof failed = [];
-    let last: string | undefined, done = 0;
+    let last: string | undefined;
+    const done = new Set<string>();
     for (const o of wanted) {
       setReading(T.readingAccount(`${title(o.provider)} · ${o.name}`));
       try {
         const list = await call<Schemas["Project"][]>("POST", "/accounts", { provider: o.provider, name: o.name } satisfies Schemas["ConnectRequest"]);
-        const space = (spaces[key(o)] ?? "").trim(); // made only for an account that could be read
+        const space = list.every((p) => p.place) ? "" : (spaces[key(o)] ?? "").trim(); // made only for an account that could be read
         if (space && !groups.has(space.toLowerCase())) groups.set(space.toLowerCase(), (await call<{ id: string }>("POST", "/world/items", { sort: "place", kind: "group", name: space } satisfies Schemas["NewItem"])).id);
-        if (space) for (const p of list) await call("PUT", `/projects/${p.id}/place`, { place: groups.get(space.toLowerCase()) } satisfies Schemas["MoveRequest"]);
-        done += list.length;
+        if (space) for (const p of list) if (!p.place) await call("PUT", `/projects/${p.id}/place`, { place: groups.get(space.toLowerCase()) } satisfies Schemas["MoveRequest"]);
+        list.forEach((p) => done.add(p.id));
         last = list[0]?.id;
         setChosen((c) => c.filter((x) => x !== key(o)));
       } catch (e) {
@@ -62,8 +63,8 @@ export function Accounts({ back, onClose, onAdded, onCode }: { back: ReactNode; 
     }
     setReading("");
     setFailed(trouble);
-    if (done) toasts.add({ title: T.connected(done) });
-    if (done && !trouble.length) onAdded?.(last);
+    if (done.size) toasts.add({ title: T.connected(done.size) });
+    if (done.size && !trouble.length) onAdded?.(last);
   };
 
   return (

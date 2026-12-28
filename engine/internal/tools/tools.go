@@ -214,8 +214,8 @@ var All = []Tool{
 		Description: "Look for OpenTofu or Terraform projects and their environments in a folder. Runs nothing."}, detect),
 	tool(Tool{Name: "project_import", Title: "Add code to the world", Files: true, Covers: []string{"importProject"},
 		Description: "Add one environment of a project to Infrarium, by reading its files. The person can undo it. Runs and changes nothing in the folder."}, importProject),
-	tool(Tool{Name: "project_refresh", Title: "Read the code again", Covers: []string{"refreshProject"},
-		Description: "Read a project's files again, after they changed."}, refresh),
+	tool(Tool{Name: "project_refresh", Title: "Read a source again", Covers: []string{"refreshProject"},
+		Description: "Read a source again: the files of a project after they changed, or an account that the person connected. Changes nothing there. An account can take minutes."}, refresh),
 	tool(Tool{Name: "project_move", Title: "Move a source", Covers: []string{"moveProject"},
 		Description: "Put a source of code in a place described in Infrarium, or at the top. The person can undo it. The files stay where they are."}, moveProject),
 	tool(Tool{Name: "project_remove", Title: "Forget a source", Covers: []string{"removeProject"},
@@ -287,6 +287,8 @@ func thingLine(t api.WorldThing) string {
 		s += ", suggested, not confirmed"
 	} else if t.Origin == "hand" {
 		s += ", declared by hand"
+	} else if t.Lifecycle == "found" {
+		s += ", exists, no code known"
 	} else if t.Lifecycle != "declared" && t.Lifecycle != "present" {
 		s += ", code would " + string(t.Lifecycle) + " it"
 	}
@@ -863,7 +865,7 @@ func scene(ctx context.Context, call Call, project, what string) (string, error)
 			out = append(out, fmt.Sprintf("- %s: the code would %s it", line(t.Address), t.Lifecycle))
 		}
 	}
-	head := fmt.Sprintf("%s in code were read.", plural(s.Resources, "resource"))
+	head := fmt.Sprintf("%s were read.", plural(s.Resources, "resource"))
 	if what == "compare" {
 		head = fmt.Sprintf("Compared, nothing was applied. %s in code: %d as described, %d to create, %d to change, %d to replace, %d to remove.",
 			plural(s.Resources, "resource"), count["present"], count["create"], count["update"], count["replace"], count["delete"])

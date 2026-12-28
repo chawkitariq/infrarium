@@ -62,6 +62,10 @@
 | D-57 | The 24 rules in `CLAUDE.md` win over the brief and older documents. Two rules of the brief change: all management goes through Infrarium, which keeps the history; and work stops for approval only before a new milestone of the app | Approved by the owner, 2026-12-28 |
 | D-58 | Cloudflare is a cloud like the others, read through its own command `cf` when real accounts are read. Its resources are recognized in code from Milestone 2 | Asked by the owner, 2026-12-28 |
 | D-59 | A proposed change is kept apart from the described world, worked out again each time it is opened, and marked outdated when what it needs is gone. New tables are added beside the old ones, so that the owner's data stays (D-55) | Chosen by Claude, 2026-12-28 |
+| D-60 | Order of work: read real accounts (3b, part 1), then write their code with its proof (part 2), then create and change for real from an approved preview (part 3), then the complete agent with drag and drop. AWS and Cloudflare first | Owner, 2026-12-28 19:21 |
+| D-61 | An account is a place, a sign-in is a key to it. Two keys to one account give one place, recognized by its number, which is checked again before each reading. The key that may do less is used first; a root key is accepted to read, and flagged. An account is stored as a source, like code | Claude, 2026-12-28. The owner did not object |
+| D-62 | One world with spaces at the top, such as Personal and Company. A change that touches two spaces that hold accounts is refused | Claude, 2026-12-28, for the owner's two AWS accounts |
+| D-63 | An account is read through the provider's own command line, from a fixed list of questions. `--query` keeps the rest, such as the variables of a function, out of Infrarium. Keys in environment variables are not passed on, so they cannot win over the chosen sign-in | Claude, 2026-12-28 |
 
 D-46 to D-54 and D-58 are explained in [Always as code](AS-CODE.md).
 

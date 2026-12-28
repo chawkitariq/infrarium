@@ -1,7 +1,7 @@
 # Always as code
 
 Status: **decided by the owner** 2026-12-28 17:46. How to do it is proposed. Built so far: reading OpenTofu and Terraform code, comparing it, and the preview.
-Decisions: [D-46 to D-59](DECISIONS.md).
+Decisions: [D-46 to D-63](DECISIONS.md).
 
 An earlier version of this page let a person choose between code and changes made directly. The owner withdrew that choice: **infrastructure is always managed as code.**
 
@@ -99,10 +99,12 @@ Asked by the owner on 2026-12-28. Same rules and same place as every other cloud
 | | |
 |---|---|
 | **Built** | Domains, names, Workers, Pages, R2, D1, KV, queues, tunnels and load balancers are recognized in OpenTofu code. A proxied name is drawn as a way from the internet, through the domain, to what answers, even in another cloud |
-| **Not built** | Reading a real account through [`cf`](https://developers.cloudflare.com/cf/), and prices |
+| **Built, tested with a stand-in** | Reading an account with [`cf`](https://developers.cloudflare.com/cf/) 1.4.0: zones, A, AAAA and CNAME names, Workers and their domains, Pages, R2, D1, KV, queues, tunnels. Other names are left out, because a TXT may hold a token |
+| **Not built** | Prices, load balancers, routes from a zone to a Worker (`cf` has no command that lists them) |
 | **What `cf` offers** | Open beta since 2026-09-28. The whole API, JSON output, `--dry-run` that prints the request without sending it and so says nothing of the effect. Apache 2.0 or MIT. Needs Node.js 22 |
 | **To respect** | Without `--force` and without a person at the keyboard, a refused deletion ends with "Aborted." and **success** as its exit code. So success is only what a new reading confirms |
-| **To check before use** | Windows, where its profiles are kept, and read-only access. The documentation read on 2026-12-28 does not say |
+| **Sign-ins** | `cf auth login`, or `cf auth create NAME` for more. `cf auth list` gives their names without the network, and `--profile NAME` chooses one |
+| **To check** | Windows, a real account, and a sign-in that may only read |
 
 ## 8. What each milestone carries
 
@@ -110,7 +112,7 @@ Asked by the owner on 2026-12-28. Same rules and same place as every other cloud
 |---|---|---|
 | 2 Preview with cost | Estimated proposals, and the calculated effect of code | No |
 | 3 A solid agent | The agent writes and edits the code, on a branch, and has it planned | No |
-| 3b Bring in what exists | Read a cloud, AWS first, then write its code and prove it | Reads, then attaches |
+| 3b Bring in what exists | Part 1, built: read AWS and Cloudflare. Part 2: write the code and prove it | Reads, then attaches |
 | 4 Act with approval | Apply, verify, undo. Ansible for the inside of servers | Yes, each time |
 | 5 and after | The rules may allow known changes alone | Within the rules |
 

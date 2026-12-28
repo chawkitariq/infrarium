@@ -580,7 +580,7 @@ components:
         zone: { type: string, description: Availability zone }
         tier: { type: string, enum: [public, private, isolated, unknown] }
         dataClass: { type: string, enum: [stateless, stateful, unknown] }
-        lifecycle: { type: string, enum: [declared, present, create, update, replace, delete] }
+        lifecycle: { type: string, description: "found: it exists, read from an account, and no code is known for it", enum: [declared, present, found, create, update, replace, delete] }
         prominence: { type: string, enum: [zone, block, detail] }
         provenance: { $ref: "#/components/schemas/Provenance" }
         file: { type: string }

@@ -465,3 +465,15 @@ func TestALargeWorldStaysQuick(t *testing.T) {
 		t.Log(d)
 	}
 }
+
+func TestDatabaseWithoutPublicAddressIsNotReachable(t *testing.T) {
+	db := world.Thing{Thing: model.Thing{ID: "db", Kind: "database", Prominence: "block", Lifecycle: "found", Facts: []model.Fact{{Name: model.OpenToInternet, Value: "No"}}}}
+	w := world.World{Things: []world.Thing{db}, Links: []world.Link{{Link: model.Link{From: world.Internet, To: "db", Kind: "allows"}}}}
+	if f := change.Check(w); len(f) != 0 {
+		t.Error(f)
+	}
+	w.Things[0].Facts[0].Value = "Yes"
+	if f := change.Check(w); len(f) != 1 {
+		t.Error(f)
+	}
+}

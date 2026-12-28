@@ -631,6 +631,7 @@ const (
 	ThingLifecycleCreate   ThingLifecycle = "create"
 	ThingLifecycleDeclared ThingLifecycle = "declared"
 	ThingLifecycleDelete   ThingLifecycle = "delete"
+	ThingLifecycleFound    ThingLifecycle = "found"
 	ThingLifecyclePresent  ThingLifecycle = "present"
 	ThingLifecycleReplace  ThingLifecycle = "replace"
 	ThingLifecycleUpdate   ThingLifecycle = "update"
@@ -644,6 +645,8 @@ func (e ThingLifecycle) Valid() bool {
 	case ThingLifecycleDeclared:
 		return true
 	case ThingLifecycleDelete:
+		return true
+	case ThingLifecycleFound:
 		return true
 	case ThingLifecyclePresent:
 		return true
@@ -940,6 +943,7 @@ const (
 	WorldThingLifecycleCreate   WorldThingLifecycle = "create"
 	WorldThingLifecycleDeclared WorldThingLifecycle = "declared"
 	WorldThingLifecycleDelete   WorldThingLifecycle = "delete"
+	WorldThingLifecycleFound    WorldThingLifecycle = "found"
 	WorldThingLifecyclePresent  WorldThingLifecycle = "present"
 	WorldThingLifecycleReplace  WorldThingLifecycle = "replace"
 	WorldThingLifecycleUpdate   WorldThingLifecycle = "update"
@@ -953,6 +957,8 @@ func (e WorldThingLifecycle) Valid() bool {
 	case WorldThingLifecycleDeclared:
 		return true
 	case WorldThingLifecycleDelete:
+		return true
+	case WorldThingLifecycleFound:
 		return true
 	case WorldThingLifecyclePresent:
 		return true
@@ -1693,7 +1699,9 @@ type Thing struct {
 	Kind      ThingKind      `json:"kind"`
 
 	// Label What it is, in plain words
-	Label     string         `json:"label"`
+	Label string `json:"label"`
+
+	// Lifecycle found: it exists, read from an account, and no code is known for it
 	Lifecycle ThingLifecycle `json:"lifecycle"`
 	Line      *int           `json:"line,omitempty"`
 	Name      string         `json:"name"`
@@ -1720,7 +1728,7 @@ type ThingDataClass string
 // ThingKind defines model for Thing.Kind.
 type ThingKind string
 
-// ThingLifecycle defines model for Thing.Lifecycle.
+// ThingLifecycle found: it exists, read from an account, and no code is known for it
 type ThingLifecycle string
 
 // ThingProminence defines model for Thing.Prominence.
@@ -1862,7 +1870,9 @@ type WorldThing struct {
 	Kind WorldThingKind `json:"kind"`
 
 	// Label What it is, in plain words
-	Label     string              `json:"label"`
+	Label string `json:"label"`
+
+	// Lifecycle found: it exists, read from an account, and no code is known for it
 	Lifecycle WorldThingLifecycle `json:"lifecycle"`
 	Line      *int                `json:"line,omitempty"`
 	Name      string              `json:"name"`
@@ -1897,7 +1907,7 @@ type WorldThingDataClass string
 // WorldThingKind defines model for WorldThing.Kind.
 type WorldThingKind string
 
-// WorldThingLifecycle defines model for WorldThing.Lifecycle.
+// WorldThingLifecycle found: it exists, read from an account, and no code is known for it
 type WorldThingLifecycle string
 
 // WorldThingOrigin defines model for WorldThing.Origin.

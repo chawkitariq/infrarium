@@ -129,7 +129,7 @@ func (b *builder) thing(r *Resource) *model.Thing {
 	switch r.Lifecycle {
 	case "create":
 		t.Provenance = model.Planned
-	case "present", "update", "replace", "delete":
+	case "present", "found", "update", "replace", "delete":
 		t.Provenance = model.Delayed // it was there when the tool last looked
 	}
 	for _, n := range shownOrder {

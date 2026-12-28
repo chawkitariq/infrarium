@@ -1,6 +1,6 @@
 # Progress
 
-**Current milestone: 2, Simulate and cost**, on branch `milestone-1b`, which contains Milestones 1 and 1b. How it got here is in the Git history and in [DECISIONS](DECISIONS.md).
+**Current milestone: 3b, Bring what exists into code**, part 1 of 2, on branch `milestone-1b`, which contains Milestones 1, 1b and 2. The owner put it before Milestone 3 (D-60). How it got here is in the Git history and in [DECISIONS](DECISIONS.md).
 
 ## State
 
@@ -11,7 +11,7 @@
 | 1b One world, built with an agent | Built and tested on Linux, with the new interface the owner approved. Waiting for the owner to try it on Windows |
 | 2 Simulate and cost | Built and tested on Linux, from the prototype the owner approved 2026-12-28. Waiting for the owner to try it |
 | 3 A solid agent; a resource dropped and linked | Not started |
-| 3b Bring what exists into code | Proposed |
+| 3b Bring what exists into code | Part 1, reading AWS and Cloudflare accounts, is built and tested on Linux with emulators. Part 2, writing the code with its proof, is not started |
 | 4 Act with approval: apply, revisions, destroy, rollback | Not started |
 | 5 Autonomy and rules | Not started |
 | 6 Runner, health, repair, concurrency | Not started |
@@ -21,16 +21,18 @@
 
 ## Needed from the owner
 
-1. Try the app on the Windows computer (shortcut "Infrarium" on the desktop), and `Performance test.cmd` in its folder.
-2. Approve Milestone 1b, or say what to change. The same for Milestone 2.
-3. Then yes or no to one GitHub Actions run, for Milestones 1, 1b and 2 together.
-4. Before the part of milestone 4 that configures servers: WSL on their Windows computer (D-53).
+1. Connect a real AWS and Cloudflare account in the app: Add, then "AWS and Cloudflare accounts". It only reads.
+2. Try the app on the Windows computer (shortcut "Infrarium" on the desktop), and `Performance test.cmd` in its folder.
+3. Approve Milestone 1b, or say what to change. The same for Milestone 2.
+4. Then yes or no to one GitHub Actions run, for Milestones 1, 1b and 2 together.
+5. Before the part of milestone 4 that configures servers: WSL on their Windows computer (D-53).
 
 ## What works today
 
 Nothing real is created, changed or destroyed.
 
 - **One world.** Places inside places, to any depth, with a summary at every level. AWS, Azure and Cloudflare code are read with the same words for networks, access and balancers. 3D, 2D and list; search, filters, keyboard; English and French.
+- **Reading an account** of AWS or Cloudflare, with the sign-ins of this computer, through `aws` and `cf`. Two sign-ins to one account give one place. What is also in a compared project is drawn once, and a Cloudflare name leads to the AWS balancer that answers it. A missing tool or an ended sign-in says what to run.
 - **Bringing in what exists.** A folder of OpenTofu or Terraform code, read without running anything. Servers of the SSH configuration, which a human may ask what they are. Anything else drawn by hand.
 - **A change, now and after.** An agent proposes, or a person creates by hand. The world shows both states, who else feels it, the cost each month, what opens to the internet, and the data lost. What the code of a compared project would do is shown the same way. A proposal can be refused; it cannot be carried out yet.
 - **Costs** in the world, by place and by thing, from the public prices of AWS kept in the program, or the price a person gives. An unknown price is said, never counted as nothing. Currencies are never added together.
@@ -65,6 +67,9 @@ Nothing real is created, changed or destroyed.
 | A proposal shows its cost and consequences, goes out of date, keeps to an agent's places, and changes nothing | `engine/internal/api/changes_test.go` |
 | Now has no trace of a change, and after has all of it | `desktop/src/simulation.test.ts` |
 | Public prices are found for what the shop uses; own prices win | `engine/adapters/aws/costs_test.go`, `TestCosts` |
+| Accounts: only questions are asked, no secret comes out, one place for two keys, an ended sign-in hides nothing, spaces are not mixed | `engine/internal/api/accounts_test.go` |
+| What is in code and in an account is drawn once | `TestCodeAndAccountAreDrawnOnce` |
+| The real `aws` against the moto emulator, and the real `cf` against a stand-in, by hand | `TestReadEmulator`, with `INFRARIUM_TEST_AWS` or `INFRARIUM_TEST_CF` |
 | Data stored another way is set aside, never deleted | `TestDataOfAnotherSchemaIsSetAside` |
 
 ## Tried for real, and not
@@ -75,10 +80,15 @@ Nothing real is created, changed or destroyed.
 | macOS | | Everything |
 | Agents by MCP | Claude Code, Codex and Gemini CLI by command, with a stand-in for the AI. Claude Code and Gemini CLI over HTTP | Antigravity; Codex over HTTP |
 | The agent of Infrarium | With a stand-in | **A real key and a real model** |
-| Clouds | The real AWS provider, without an account | A real account, the real Azure provider, an S3 state |
+| Clouds | The real AWS provider, without an account. `aws` 1.46 and `cf` 1.4.0 against emulators, on Linux | **A real account**, both tools on Windows, AWS CLI version 2, the real Azure provider, an S3 state |
 
 ## Limits
 
+- Reading an account covers the usual services of AWS, not all of them: no IAM, Secrets Manager, CloudWatch, Step Functions or Redshift, for example. Nothing says yet what else an account holds.
+- Each question starts the provider's program once, about 28 for each region. With 17 regions and 4 processors, on Linux, it took 2 min 15 s. The time on Windows is not known.
+- A project whose code was never compared does not know its real names: with its account also read, things are drawn twice until it is compared.
+- What an account holds is as old as the last reading. It is read again only when asked.
+- "The agent works in one space at a time" is enforced for changes, not for what it reads. An agent can be limited to a space.
 - Every effect of a proposal is estimated from the known links: OpenTofu does not calculate it until the agent writes code (3b). Only what a compared project would do is calculated.
 - Prices are of 2026-12-24, before tax and discount, and only for AWS. Azure, Cloudflare and servers have the price a person gives. What is paid by use, such as a bucket or a function, has no price.
 - A load balancer is counted with 100 GB a month. Another amount can be asked through the API and the tools, not in the interface.

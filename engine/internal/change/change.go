@@ -145,7 +145,9 @@ func Propose(before world.World, id string, ops []Operation, about About) (Previ
 		places[p.ID] = i
 	}
 	for i := range w.Things { // only this change is shown, not what code would do
-		w.Things[i].Lifecycle = "declared"
+		if w.Things[i].Lifecycle != "found" {
+			w.Things[i].Lifecycle = "declared"
+		}
 		things[w.Things[i].ID] = i
 	}
 	p := Preview{Effects: []Effect{}}

@@ -23,7 +23,7 @@ interface Props {
 const PLACES: [string, LucideIcon][] = [["site", Building2], ["host", Server], ["cloud", Cloud], ["group", Folder]];
 const THINGS = ["compute", "database", "storage", "balancer", "policy", "gateway", "network", "other"] as const;
 /** The rarer ones come with the places, or by their name. */
-const RARE: readonly string[] = ["gateway", "network", "other"];
+const RARE: readonly string[] = ["policy", "gateway", "network", "other"];
 /** The way each provider writes a size, only as an example in an empty field. */
 const SIZES: Record<string, Record<string, string>> = { aws: { compute: "t3.small", database: "db.t4g.small" }, azure: { compute: "Standard_B2s", database: "B_Standard_B1ms" } };
 /** Whose public prices the engine has. */
@@ -46,7 +46,7 @@ export function Add(p: Props) {
   const spots = places.map(([k, I]) => <Line key={k} start={<I aria-hidden />} title={T.kind[k]} text={T.placeText[k]} onClick={() => p.onWay(`place ${k}`)} />);
   if (p.way === "places") return <Panel title={T.byHandToo} sub={T.onlyMap} onBack={<Back onWay={p.onWay} />} onClose={p.onClose}><div>{spots}</div>{pick(THINGS, "thing")}</Panel>;
   // The first step asks where the infrastructure is, so what exists comes first there.
-  if (!p.onClose) return <Panel title={T.add}><div><h3 className="h-section">{T.readIt}</h3>{accounts}{code}{servers}</div><div><h3 className="h-section">{T.placeByHand}</h3>{spots}</div><More title={T.thingByHand}>{pick(things, "thing")}</More></Panel>;
+  if (!p.onClose) return <Panel title={T.add}><div><h3 className="h-section">{T.readIt}</h3>{accounts}{code}{servers}</div><More title={T.placeByHand}>{spots}</More><More title={T.thingByHand}>{pick(things, "thing")}</More></Panel>;
   return (
     <Panel title={T.add} onClose={p.onClose}>
       <Search label={T.whatToAdd} value={q} autoFocus onChange={(e) => setQ(e.target.value)} />

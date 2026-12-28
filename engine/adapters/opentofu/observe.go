@@ -52,7 +52,7 @@ func Observe(account string, found []Found, notes []string, now time.Time) model
 	var rs []Resource
 	implied := map[string]bool{}
 	for _, f := range found {
-		r := Resource{Address: address(f), Type: f.Type, Name: f.ID, Region: f.Region, Account: account, Attrs: map[string]any{}, Lifecycle: "present", Observed: &now}
+		r := Resource{Address: address(f), Type: f.Type, Name: f.ID, Region: f.Region, Account: account, Attrs: map[string]any{}, Lifecycle: "found", Observed: &now}
 		for k, v := range f.Values {
 			if k == "name" || k == "tags" || k == "function_name" || k == "bucket" || k == "identifier" { // what it is called, not what it uses
 				r.Attrs[k] = v

@@ -61,7 +61,8 @@ func Check(w world.World) []Finding {
 			if len(in) > 0 && !unknown && len(zones) < 2 && fact(t.Thing, "Standby copy") == "Yes" {
 				out = append(out, Finding{ID: t.ID, What: "one_zone"})
 			}
-			if exposed[t.ID] || open(t.Thing) {
+			// Without a public address, a rule that lets everyone in lets nobody in from outside.
+			if exposed[t.ID] && fact(t.Thing, model.OpenToInternet) != "No" || open(t.Thing) {
 				out = append(out, Finding{ID: t.ID, What: "public_database"})
 			}
 		case "compute":
