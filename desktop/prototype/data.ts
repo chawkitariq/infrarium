@@ -4,7 +4,7 @@ import type { ShapeKind } from "../src/ds/world/shapes";
 import type { WLink, WPlace, WThing } from "../src/ds/world/layout";
 
 export interface Place extends WPlace { icon: LucideIcon; what: string }
-export interface Thing extends WThing { role: string; state: string; cost?: number; open?: boolean; env?: string; /** Where it stands in the code that manages it */ code?: string; /** Who manages it: a format of code, its provider's tool directly, or nobody */ made?: string; data?: boolean; by?: string }
+export interface Thing extends WThing { role: string; state: string; cost?: number; open?: boolean; env?: string; /** Where it stands in the code that manages it */ code?: string; /** The format of the code that manages it. None until its code is written */ made?: string; /** Seen from something else: nothing gives access to it, so it cannot be managed */ far?: boolean; data?: boolean; by?: string }
 
 export const KINDS: Record<ShapeKind, { name: string; icon: LucideIcon; text: string; cost?: number[] }> = {
   server: { name: "Serveur", icon: Server, text: "Fait tourner un programme", cost: [9, 16, 31] },
@@ -30,18 +30,20 @@ export const places: Place[] = [
 ];
 export const things: Thing[] = [
   { id: "net", name: "Internet", kind: "internet", place: "", role: "Tes visiteurs, et tout ce qui est dehors.", state: "" },
-  { id: "fw", name: "Pare-feu", kind: "firewall", place: "bureau", role: "Filtre ce qui entre et ce qui sort du bureau.", state: "Aperçu depuis Fichiers, pas relié" },
-  { id: "nas", name: "Fichiers", kind: "storage", place: "bureau", role: "Garde les documents de l’équipe.", state: "Fonctionne, 61 % du disque", made: "direct", data: true },
-  { id: "site", name: "Site vitrine", kind: "app", place: "vps", role: "Présente l’entreprise aux visiteurs.", state: "Fonctionne", cost: 12, open: true, env: "Production", made: "direct" },
+  { id: "fw", name: "Pare-feu", kind: "firewall", place: "bureau", role: "Filtre ce qui entre et ce qui sort du bureau.", state: "Aperçu depuis Fichiers, pas relié", far: true },
+  { id: "nas", name: "Fichiers", kind: "storage", place: "bureau", role: "Garde les documents de l’équipe.", state: "Fonctionne, 61 % du disque", made: "Ansible", code: "serveurs/fichiers.yml", data: true },
+  { id: "site", name: "Site vitrine", kind: "app", place: "vps", role: "Présente l’entreprise aux visiteurs.", state: "Fonctionne", cost: 12, open: true, env: "Production", made: "Ansible", code: "serveurs/vitrine.yml" },
   { id: "lb", name: "Répartiteur", kind: "balancer", place: "pub", role: "Partage les visiteurs entre les serveurs de la boutique.", state: "Fonctionne", cost: 20, open: true, env: "Production", made: "OpenTofu", code: "boutique/main.tf, ligne 31" },
   { id: "w1", name: "Web 1", kind: "server", place: "pri", role: "Répond aux visiteurs de la boutique.", state: "Fonctionne, chargé à 88 %", cost: 16, env: "Production", made: "OpenTofu", code: "boutique/main.tf, ligne 58" },
   { id: "w2", name: "Web 2", kind: "server", place: "pri", role: "Répond aux visiteurs de la boutique.", state: "Fonctionne, chargé à 88 %", cost: 16, env: "Production", made: "OpenTofu", code: "boutique/main.tf, ligne 58" },
   { id: "db", name: "Base boutique", kind: "database", place: "pri", role: "Garde les commandes et les clients.", state: "Fonctionne, sauvegardée à 2 h", cost: 66, env: "Production", made: "OpenTofu", code: "boutique/main.tf, ligne 94", data: true },
-  { id: "tw", name: "Web test", kind: "server", place: "fra", role: "Sert à essayer la boutique avant la production.", state: "Fonctionne", cost: 16, env: "Test", made: "direct" },
-  { id: "td", name: "Base test", kind: "database", place: "fra", role: "Garde de fausses commandes pour les essais.", state: "Fonctionne", cost: 26, env: "Test", made: "direct", data: true },
-  { id: "app", name: "Outil interne", kind: "app", place: "cb", role: "Suit les stocks. Site vitrine y lit ce qui est disponible.", state: "Fonctionne", cost: 28, open: true, env: "Production", made: "direct" },
-  { id: "st", name: "Exports", kind: "storage", place: "cb", role: "Garde les exports de l’outil interne.", state: "Fonctionne", cost: 8, env: "Production", made: "direct", data: true },
+  { id: "tw", name: "Web test", kind: "server", place: "fra", role: "Sert à essayer la boutique avant la production.", state: "Fonctionne", cost: 16, env: "Test", made: "OpenTofu", code: "test/main.tf, ligne 12" },
+  { id: "td", name: "Base test", kind: "database", place: "fra", role: "Garde de fausses commandes pour les essais.", state: "Fonctionne", cost: 26, env: "Test", made: "OpenTofu", code: "test/main.tf, ligne 40", data: true },
+  { id: "app", name: "Outil interne", kind: "app", place: "cb", role: "Suit les stocks. Site vitrine y lit ce qui est disponible.", state: "Fonctionne", cost: 28, open: true, env: "Production", made: "Bicep", code: "interne/main.bicep, ligne 8" },
+  { id: "st", name: "Exports", kind: "storage", place: "cb", role: "Garde les exports de l’outil interne.", state: "Fonctionne", cost: 8, env: "Production", made: "Bicep", code: "interne/main.bicep, ligne 27", data: true },
 ];
+/** The same company as it is found the first time: only the shop already had its code. */
+export const found: Thing[] = things.map((t) => (["pub", "pri", ""].includes(t.place) || t.far ? t : { ...t, made: undefined, code: undefined }));
 export const links: WLink[] = [
   { from: "net", to: "fw" }, { from: "fw", to: "nas" }, { from: "net", to: "site" }, { from: "net", to: "lb" }, { from: "lb", to: "w1" }, { from: "lb", to: "w2" },
   { from: "w1", to: "db" }, { from: "w2", to: "db" }, { from: "tw", to: "td" }, { from: "net", to: "app" }, { from: "app", to: "st" }, { from: "site", to: "app" },
@@ -64,20 +66,20 @@ export interface Agent { id: Way; name: string }
 export const agentsOf = (ai: Ai): Agent[] => [{ id: "inside", name: "Agent d’Infrarium" }, { id: "program", name: ai.program ?? "Ton programme" }];
 
 /** One step of a change: what is done, to what, where. */
-export interface Op { title: string; text: string; at: string }
+export interface Op { title: string; text: string; at: string; /** What it says once the choice below is off */ off?: string }
 export interface Change {
   id: string; title: string; by: string; when: string; why: string; env: string; state: "ready" | "running" | "failed" | "done" | "refused" | "undone"; at: number;
   ops: Op[]; adds: Thing[]; links: WLink[]; removes: string[]; cost: string; access: string; data: string; undo: string;
   /** What is different on a thing once this is done */
   sets?: Partial<Thing> & { id: string };
-  /** How it is made: a format of code, or "direct" */
+  /** The format of the code it is written in */
   how?: string;
   /** Links that stop, and who feels it */
   cuts?: WLink[]; hits?: { id: string; text: string }[];
   /** A script: nobody knows its effect beforehand. The person reads all of it. */
   script?: string;
   /** Something the person may want otherwise, with what it then cuts */
-  keep?: { label: string; on: boolean; /** What the first step says without it */ off: string; cut: WLink; hit: { id: string; text: string } };
+  keep?: { label: string; on: boolean; cut: WLink; hit: { id: string; text: string } };
   /** Where it stops the first time, why, and what the agent proposes */
   stop?: { at: number; /** What could not be joined */ link: WLink; why: string; fix: string };
 }
@@ -91,7 +93,7 @@ export const changes: Change[] = [
     links: [{ from: "lb", to: "w3" }, { from: "w3", to: "db" }], removes: [], cost: "+16 € par mois", access: "Aucun nouveau", data: "Aucune touchée", undo: "Oui, sans perte",
   },
   {
-    id: "exports", title: "Fermer l’accès public aux exports", by: "Agent d’Infrarium", when: "Hier à 16 h 40", why: "Le stockage était lisible par tout Internet.", env: "production", how: "direct", state: "done", at: 2,
+    id: "exports", title: "Fermer l’accès public aux exports", by: "Agent d’Infrarium", when: "Hier à 16 h 40", why: "Le stockage était lisible par tout Internet.", env: "production", how: "Bicep", state: "done", at: 2,
     ops: [{ title: "Retirer l’accès public", text: "Exports, Azure", at: "st" }, { title: "Vérifier que l’outil marche encore", text: "Outil interne", at: "app" }], adds: [], links: [], removes: [], cost: "Inchangé", access: "1 accès fermé", data: "Aucune touchée", undo: "Oui",
   },
   {

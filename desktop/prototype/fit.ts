@@ -14,7 +14,7 @@ export interface Fit { id: string; kind: ShapeKind; have?: Found; place: string;
 export interface Wire { from: string; to: string; title: string; why: string; /** It is already so */ seen?: boolean }
 export interface Design { name: string; place: string; ask?: { text: string; options: { value: string; label: string; hint?: string }[]; value: string }; wires: Wire[]; cost?: number; open: boolean; data: boolean; env: string }
 
-/** Places where something can be made, as code or directly. A rented server or an office has no tool for that. */
+/** Places where something can be made. A rented server or an office has no tool for that. */
 const OPEN = ["pub", "pri", "fra", "cb"];
 export const canDrop = (place: string, have?: Found): string | undefined =>
   !place ? "Dépose-le dans un lieu" : !have && !OPEN.includes(place) && !["ca", "par"].includes(place) ? "Rien ne peut être créé ici à distance" : undefined;

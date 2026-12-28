@@ -13,7 +13,7 @@ const euro = (n: number) => `${n > 0 ? "+" : "−"}${Math.abs(n)} € par mois`;
 const VISIBLE = ["bureau", "vps"];
 
 export const ideas = (on: Thing | undefined, level: string, empty = false): string[] =>
-  on ? (on.id === "site" ? ["Libère de la place sur le disque", "Agrandis-le"] : on.open && on.kind === "app" ? ["Mets-le à l’abri d’Internet", "Agrandis-le"] : on.made ? ["Agrandis-le", "Ajoute le même à côté", "Supprime-le"] : [])
+  on ? (on.id === "site" ? ["Libère de la place sur le disque"] : on.id === "nas" ? ["Libère de la place sur le disque"] : on.open && on.kind === "app" ? ["Mets-le à l’abri d’Internet", "Agrandis-le"] : !on.far ? ["Agrandis-le", "Ajoute le même à côté", "Supprime-le"] : [])
     : empty ? ["Crée une boutique en ligne"]
     : level ? ["Ajoute un serveur ici", "Ajoute une base de données pour les réservations"]
     : ["Ajoute une base de données pour les réservations", "Ajoute un serveur à la boutique", "Où sont mes données ?", "Qu’est-ce qui est ouvert à Internet ?"];
@@ -29,17 +29,18 @@ export function understand(said: string, by: string, level: string, on: Thing | 
     const sizes = KINDS[draft.kind].cost!, cost = sizes[Math.max(0, Math.min(2, sizes.indexOf(draft.cost!) + (bigger ? 1 : -1)))]!;
     return { ...last, why: `J’ai changé la taille. Le reste ne bouge pas.`, steps: [{ title: "Change la taille", at: draft.id }], change: { ...last.change, id, by, adds: [{ ...draft, cost }], cost: euro(cost) } };
   }
-  if (on && !on.made) return { text: `Je vois ${on.name}, mais rien ne me donne accès à lui. Relie-le, et je pourrai le gérer.` };
+  if (on?.far) return { text: `Je vois ${on.name}, mais rien ne me donne accès à lui. Relie-le, et je pourrai le gérer.` };
+  if (on && VISIBLE.includes(on.place) && (bigger || /supprim|enleve|retire|meme|copie|double/.test(t))) return { text: `Je gère l’intérieur de ce serveur. Sa taille et son existence se décident chez ${on.place === "vps" ? "l’hébergeur" : "toi"}.` };
   if (on && /abri|ferme|protege|prive/.test(t)) {
     if (!on.open) return { text: `${on.name} est déjà fermé à Internet.` };
     if (on.kind === "balancer") return { text: `${on.name} reçoit tes visiteurs. Le fermer couperait la boutique. Les serveurs derrière lui, eux, sont déjà à l’abri.` };
     const user = on.id === "app" ? things.find((x) => x.id === "site") : undefined;
     return { place: on.place, why: user ? `${user.name} s’en sert. Je garde donc cet accès, et je ferme le reste.` : "Plus personne ne pourra l’ouvrir depuis Internet.", steps: [{ title: "Cherche qui s’en sert", at: on.id }, { title: "Mesure les conséquences", at: on.id }], change: { ...base, id: `shut${id}`, title: `Mettre ${on.name} à l’abri d’Internet`, why: "Les visiteurs venus d’Internet ne pourront plus l’ouvrir.", cost: "Inchangé", access: "1 ouverture fermée", sets: { id: on.id, open: false }, cuts: [{ from: "net", to: on.id }],
-      keep: user && { label: `Laisser passer ${user.name}`, on: true, off: "Pour tout le monde", cut: { from: user.id, to: on.id }, hit: { id: user.id, text: "Ne pourra plus lire les stocks" } },
-      ops: [{ title: "Fermer l’accès depuis Internet", text: user ? `Sauf pour ${user.name}` : "Pour tout le monde", at: on.id }, { title: "Vérifier que tout répond", text: "Sinon, l’accès est rouvert", at: on.id }] } };
+      keep: user && { label: `Laisser passer ${user.name}`, on: true, cut: { from: user.id, to: on.id }, hit: { id: user.id, text: "Ne pourra plus lire les stocks" } },
+      ops: [{ title: "Fermer l’accès depuis Internet", text: user ? `Sauf pour ${user.name}` : "Pour tout le monde", off: "Pour tout le monde", at: on.id }, { title: "Vérifier que tout répond", text: "Sinon, l’accès est rouvert", at: on.id }] } };
   }
-  if (on && /disque|de la place|nettoie/.test(t)) return { place: on.place, why: "Il faut lancer un script sur le serveur. Personne ne peut en prédire l’effet exact, alors je sauvegarde d’abord.", steps: [{ title: "Cherche ce qui prend de la place", at: on.id }, { title: "Écrit le script", at: on.id }],
-    change: { ...base, title: `Libérer de la place sur ${on.name}`, why: "Le script supprime les vieux journaux et les paquets inutiles. Il peut toucher tout le serveur.", cost: "Inchangé", data: "Sauvegardées avant", undo: "Depuis la sauvegarde", script: "journalctl --vacuum-time=7d\napt-get clean\napt-get -y autoremove", sets: { id: on.id, state: "Fonctionne, 41 % du disque", tone: undefined }, ops: [{ title: "Sauvegarder le serveur", text: "Avant toute chose", at: on.id }, { title: "Lancer le script", text: "Exactement celui que tu approuves", at: on.id }, { title: "Vérifier que le site répond", text: "Sinon, la sauvegarde est remise", at: on.id }] } };
+  if (on && /disque|de la place|nettoie/.test(t)) return { place: on.place, why: "Il faut lancer un script sur le serveur. Ansible ne peut pas en calculer l’effet, alors je sauvegarde d’abord.", steps: [{ title: "Cherche ce qui prend de la place", at: on.id }, { title: "Écrit le script", at: on.id }],
+    change: { ...base, title: `Libérer de la place sur ${on.name}`, why: "Le script supprime les vieux journaux et les paquets inutiles. Il peut toucher tout le serveur.", cost: "Inchangé", data: "Sauvegardées avant", undo: "Depuis la sauvegarde", script: "- command: journalctl --vacuum-time=7d\n- command: apt-get clean\n- command: apt-get -y autoremove", sets: { id: on.id, state: "Fonctionne, 41 % du disque", tone: undefined }, ops: [{ title: "Sauvegarder le serveur", text: "Avant toute chose", at: on.id }, { title: "Lancer le script", text: "Exactement celui que tu approuves", at: on.id }, { title: "Vérifier que tout répond", text: "Sinon, la sauvegarde est remise", at: on.id }] } };
   if (!on && /boutique en ligne|cree une boutique/.test(t) && !things.some((x) => x.id === "lb")) {
     const made: Thing[] = ["lb", "w1", "db"].map((k) => ({ ...SHOP.find((x) => x.id === k)!, state: "Fonctionne", made: undefined }));
     return { place: "par", why: "Une entrée pour les visiteurs, un serveur et une base. Seule l’entrée est ouverte à Internet.", steps: [{ title: "Dessine l’entrée", at: "lb" }, { title: "Place le serveur", at: "w1" }, { title: "Met la base à l’abri", at: "db" }],

@@ -46,8 +46,8 @@ Put `Providers` once around the app. Theme: `data-theme="light" | "dark"` on `<h
 | Main action | 1 per screen |
 | Help under a field | 1 sentence, only where one would go wrong without it |
 
-16. How sure an effect is always shows, in the drawing and in words, never by color alone: calculated by the tool, estimated by Infrarium, or unknown. A script is read whole before it is approved.
-17. As code or directly is one line in the proposal, remembered for the place. The world stays the same; a small sign marks what is in code. Turning into code shows its proof before the button.
+16. How sure an effect is always shows, in the drawing and in words, never by color alone: calculated by the tool from the code, estimated by Infrarium (what it does to others, and prices), or unknown. A script is read whole before it is approved.
+17. Everything is managed as code, so being in code is normal and stays quiet. A small sign marks only what still has no code. Its code is written right after it is found, or as the first step of the first change to it, and the proof comes before the button: 0 created, 0 changed, 0 removed. The format is chosen once for each cloud; the inside of a server is Ansible.
 18. A failure stops the work where it is, says what exists and what does not, and offers one correction and one way back.
 19. The world moves only when something real happens, and says how old what it shows is.
 
@@ -57,8 +57,8 @@ Put `Providers` once around the app. Theme: `data-theme="light" | "dark"` on `<h
 
 | Look | Prop | Meaning |
 |---|---|---|
-| Clear blue, unbroken ring and links | `change: "add"`, `sure: "calculated"`, link `tone: "plan"` | Does not exist yet, calculated by the tool |
-| Blue hatching, dashed ring and links, "≈" | `sure: "estimated"`, link `tone: "agent"` | Does not exist yet, or will change, estimated |
+| Clear blue, unbroken ring and links | `change: "add"`, `sure: "calculated"`, link `tone: "plan"` | Does not exist yet, or will change, calculated by the tool |
+| Blue hatching, dashed ring and links, "≈" | `sure: "estimated"`, link `tone: "agent"` | Something else that will feel the change, estimated |
 | Hatched patch around the thing | `sure: "unknown"` | Everything a script could reach |
 | Short red dashes, "coupé" | link `tone: "cut"` | Will no longer pass |
 | Wide red bands | `change: "remove"` | Will be removed |
