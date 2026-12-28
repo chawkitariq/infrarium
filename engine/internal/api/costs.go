@@ -6,6 +6,7 @@ import (
 	"math"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -30,15 +31,34 @@ type bill struct {
 	unknown int
 }
 
-// price works out what each thing of a world costs. Own prices win.
-func price(w world.World, own map[string]store.Price, traffic float64) bill {
-	b := bill{costs: map[string]cost.Cost{}, totals: map[string]float64{}}
-	region, up, zones := map[string]string{}, map[string]string{}, map[string]int{}
+// regions says in which region each place and thing is.
+func regions(w world.World) map[string]string {
+	region, up := map[string]string{}, map[string]string{}
 	for _, p := range w.Places {
 		up[p.ID] = p.Parent
 		if p.Kind == "region" {
 			region[p.ID] = strings.ToLower(p.Name)
 		}
+	}
+	for _, t := range w.Things {
+		up[t.ID] = t.Parent
+	}
+	out := map[string]string{}
+	for id := range up {
+		for x, n := id, 0; x != "" && out[id] == "" && n < 100; x, n = up[x], n+1 {
+			out[id] = region[x]
+		}
+	}
+	return out
+}
+
+// price works out what each thing of a world costs. Own prices win. around has
+// the regions of a wider world, when w is the part that an agent may see.
+func price(w world.World, own map[string]store.Price, traffic float64, around map[string]string) bill {
+	b := bill{costs: map[string]cost.Cost{}, totals: map[string]float64{}}
+	region, up, zones, sent := regions(w), map[string]string{}, map[string]int{}, map[string]float64{}
+	for _, p := range w.Places {
+		up[p.ID] = p.Parent
 	}
 	for _, t := range w.Things {
 		up[t.ID] = t.Parent
@@ -56,13 +76,14 @@ func price(w world.World, own map[string]store.Price, traffic float64) bill {
 		if p, ok := own[t.ID]; ok {
 			c = cost.Cost{Monthly: &p.Monthly, Currency: p.Currency, Source: "own", Date: p.At.Format(time.DateOnly), Assumes: []string{}}
 		} else if of := catalogues[t.Provider]; of != nil {
-			in := ""
+			in := region[t.ID]
 			for x, n := t.Parent, 0; x != "" && in == "" && n < 100; x, n = up[x], n+1 {
-				in = region[x]
+				in = around[x]
 			}
-			c = of(cost.Asked{Thing: t.Thing, Region: in, Zones: max(zones[t.ID], 1), Traffic: traffic})
+			c = of(cost.Asked{Thing: t.Thing, Region: in, Zones: max(zones[t.ID], 1), Traffic: traffic, Sent: sent[t.Provider]})
+			sent[t.Provider] += c.Sent
 		}
-		if t.Prominence == "detail" && c.Monthly == nil {
+		if t.Prominence == "detail" && c.Why == "no_price" {
 			continue // a rule or a route has no price of its own
 		}
 		b.things, b.costs[t.ID] = append(b.things, t), c
@@ -145,7 +166,9 @@ func (s *Server) GetCosts(ctx context.Context, r GetCostsRequestObject) (GetCost
 	for _, t := range part.Things {
 		kept[t.ID] = true
 	}
-	b := price(change.Side(whole, false), own, traffic)
+	now := change.Side(whole, false)
+	b := price(now, own, traffic, nil)
+	newer := price(withNewerDisks(now), own, traffic, nil)
 	out := Costs{Traffic: traffic, Items: []ThingCost{}, Savings: []Saving{}}
 	sum := map[string]float64{}
 	for _, t := range b.things {
@@ -162,16 +185,8 @@ func (s *Server) GetCosts(ctx context.Context, r GetCostsRequestObject) (GetCost
 			sum[c.Currency] += *c.Monthly
 		}
 		// The newer disk does the same for less, and changes without a stop.
-		if t.Type == "aws_ebs_volume" && cost.Fact(t.Thing, "Type") == "gp2" && c.Source == "official" {
-			newer := t
-			newer.Facts = append(slices.DeleteFunc(slices.Clone(t.Facts), func(f model.Fact) bool { return f.Name == "Type" }), model.Fact{Name: "Type", Value: "gp3"})
-			alone := change.Side(whole, false)
-			for i := range alone.Things {
-				if alone.Things[i].ID == t.ID {
-					alone.Things[i] = newer
-				}
-			}
-			if n := price(alone, own, traffic).costs[t.ID]; n.Monthly != nil && *n.Monthly < *c.Monthly {
+		if oldDisk(t) && c.Source == "official" {
+			if n := newer.costs[t.ID]; n.Monthly != nil && *n.Monthly < *c.Monthly {
 				less := cents(*c.Monthly - *n.Monthly)
 				out.Savings = append(out.Savings, Saving{ID: t.ID, What: NewerDisk, Monthly: &less, Currency: &c.Currency})
 			}
@@ -190,6 +205,23 @@ func (s *Server) GetCosts(ctx context.Context, r GetCostsRequestObject) (GetCost
 	return GetCosts200JSONResponse(out), nil
 }
 
+// oldDisk says whether the newer kind of disk is at least as fast without a
+// supplement. Above this size, the older one can be the faster of the two.
+func oldDisk(t world.Thing) bool {
+	n, err := strconv.ParseFloat(cost.Fact(t.Thing, "Size"), 64)
+	return t.Type == "aws_ebs_volume" && cost.Fact(t.Thing, "Type") == "gp2" && err == nil && n <= 170
+}
+
+func withNewerDisks(w world.World) world.World {
+	w.Things = slices.Clone(w.Things)
+	for i, t := range w.Things {
+		if oldDisk(t) {
+			w.Things[i].Facts = append(slices.DeleteFunc(slices.Clone(t.Facts), func(f model.Fact) bool { return f.Name == "Type" }), model.Fact{Name: "Type", Value: "gp3"})
+		}
+	}
+	return w
+}
+
 var currency = regexp.MustCompile(`^[A-Z]{3}$`)
 
 // costOf gives the cost of one thing, and its name.
@@ -198,15 +230,20 @@ func (s *Server) costOf(ctx context.Context, id string) (ThingCost, string, erro
 	if err != nil {
 		return ThingCost{}, "", err
 	}
-	i := slices.IndexFunc(w.Things, func(t world.Thing) bool { return t.ID == id && id != world.Internet && t.Prominence == "block" })
-	if i < 0 {
-		return ThingCost{}, "", problem{404, "not_found", "Nothing has this id."}
-	}
 	own, err := s.Store.Prices()
 	if err != nil {
 		return ThingCost{}, "", err
 	}
-	return thingCost(id, price(w, own, usualTraffic).costs[id]), w.Things[i].Name, nil
+	whole, _, _, err := s.everything()
+	if err != nil {
+		return ThingCost{}, "", err
+	}
+	c, there := price(change.Side(whole, false), own, usualTraffic, nil).costs[id]
+	i := slices.IndexFunc(w.Things, func(t world.Thing) bool { return t.ID == id })
+	if i < 0 || !there {
+		return ThingCost{}, "", problem{404, "not_found", "Nothing has this id."}
+	}
+	return thingCost(id, c), w.Things[i].Name, nil
 }
 
 func (s *Server) SetPrice(ctx context.Context, r SetPriceRequestObject) (SetPriceResponseObject, error) {

@@ -190,7 +190,7 @@ async function page(url: URL): Promise<Response> {
 const nextVersion = () => existsSync(join(app.getAppPath(), "next.ready"));
 async function restart() {
   if (!nextVersion()) return;
-  agents?.endAll();
+  await agents?.endAll();
   await engine?.stop(); // Windows moves no program that still runs
   app.relaunch();
   app.quit();
@@ -288,7 +288,7 @@ else {
   });
   app.on("window-all-closed", () => app.quit());
   app.on("quit", () => {
-    agents?.endAll();
+    void agents?.endAll();
     void engine?.stop();
   });
 }

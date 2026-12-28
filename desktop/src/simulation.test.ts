@@ -61,3 +61,13 @@ it("says what a change adds to the bill", () => {
   expect(difference({ costs: [{ currency: "EUR", monthly: 5, before: 9.5 }], costUnknown: 0 }).replace(/\s/g, " ")).toBe("≈ -4,50 € par mois");
   speak("en");
 });
+
+it("shows a link where it leads, and a step for it", () => {
+  const p = preview("estimated"), l = p.world.links.find((x) => x.change === "added")!, id = l.id ?? "chg_1:9";
+  l.id = id;
+  p.effects.push({ id, does: "create", certainty: "estimated" });
+  const sim = new Simulation(p, true);
+  expect(sim.steps.some((e) => e.id === id)).toBe(true);
+  expect(sim.at(id)).toBe(l.to);
+  expect(sim.at(web)).toBe(web);
+});

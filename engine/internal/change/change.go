@@ -5,6 +5,7 @@ package change
 import (
 	"fmt"
 	"slices"
+	"strconv"
 
 	"github.com/chawkitariq/infrarium/engine/internal/model"
 	"github.com/chawkitariq/infrarium/engine/internal/world"
@@ -84,7 +85,9 @@ func Before(t model.Thing) model.Thing {
 	facts := []model.Fact{}
 	was := map[string]bool{}
 	for _, f := range t.Was {
-		facts = append(facts, f)
+		if f.Value != "" { // empty is not known
+			facts = append(facts, f)
+		}
 		was[f.Name] = true
 	}
 	for _, f := range t.Facts {
@@ -137,8 +140,13 @@ type About func(typ string) (model.Thing, bool)
 // is added.
 func Propose(before world.World, id string, ops []Operation, about About) (Preview, error) {
 	w := Side(copyOf(before), false)
+	places, things := map[string]int{}, map[string]int{}
+	for i, p := range w.Places {
+		places[p.ID] = i
+	}
 	for i := range w.Things { // only this change is shown, not what code would do
 		w.Things[i].Lifecycle = "declared"
+		things[w.Things[i].ID] = i
 	}
 	p := Preview{Effects: []Effect{}}
 	refs := map[string]string{}
@@ -148,19 +156,41 @@ func Propose(before world.World, id string, ops []Operation, about About) (Previ
 		}
 		return x
 	}
-	place := func(x string) int { return slices.IndexFunc(w.Places, func(p world.Place) bool { return p.ID == x }) }
-	thing := func(x string) int { return slices.IndexFunc(w.Things, func(t world.Thing) bool { return t.ID == x }) }
+	at := func(list map[string]int, x string) int {
+		if i, ok := list[x]; ok {
+			return i
+		}
+		return -1
+	}
+	place := func(x string) int { return at(places, x) }
+	thing := func(x string) int { return at(things, x) }
 	there := func(x string) bool { return place(x) >= 0 || thing(x) >= 0 }
+	effects := map[string]int{}
+	does := func(x string) string {
+		if i, ok := effects[x]; ok {
+			return p.Effects[i].Does
+		}
+		return ""
+	}
 	effect := func(x, does, certainty string) {
-		if i := slices.IndexFunc(p.Effects, func(e Effect) bool { return e.ID == x }); i >= 0 {
+		if i, ok := effects[x]; ok {
 			if does == "delete" {
 				p.Effects[i].Does = does
 			}
+			if certainty == Unknown {
+				p.Effects[i].Certainty = Unknown
+			}
 			return
 		}
+		effects[x] = len(p.Effects)
 		p.Effects = append(p.Effects, Effect{x, does, certainty})
 	}
 	for n, o := range ops {
+		for _, x := range []string{o.ID, o.Parent, o.From, o.To} {
+			if does(find(x)) == "delete" {
+				return p, fmt.Errorf("%s is removed by the same change, and used after", x)
+			}
+		}
 		parent := find(o.Parent)
 		if parent != "" && parent != "top" && !there(parent) {
 			return p, Gone{o.Parent}
@@ -180,6 +210,7 @@ func Propose(before world.World, id string, ops []Operation, about About) (Previ
 			switch o.Sort {
 			case "place":
 				w.Places = append(w.Places, world.Place{Place: model.Place{ID: x, Parent: parent, Kind: o.Kind, Name: o.Name, Provider: o.Provider, Origin: "hand"}})
+				places[x] = len(w.Places) - 1
 				effect(x, "create", Estimated)
 			case "thing":
 				t := model.Thing{Kind: o.Kind, Label: o.Kind, DataClass: "unknown", Prominence: "block"}
@@ -198,6 +229,7 @@ func Propose(before world.World, id string, ops []Operation, about About) (Previ
 				t.ID, t.Parent, t.Name, t.Lifecycle, t.Provenance, t.Facts = x, parent, o.Name, "create", model.Estimated, []model.Fact{}
 				give(&t, o.Facts)
 				w.Things = append(w.Things, world.Thing{Thing: t, Origin: "hand"})
+				things[x] = len(w.Things) - 1
 				effect(x, "create", sure)
 			case "link":
 				from, to := find(o.From), find(o.To)
@@ -205,22 +237,31 @@ func Propose(before world.World, id string, ops []Operation, about About) (Previ
 					if end[0] == world.Internet && !there(end[0]) {
 						w.Things = append(w.Things, world.Thing{Origin: "hand", Thing: model.Thing{ID: world.Internet, Kind: "network", Label: "Everyone outside", Name: "Internet",
 							DataClass: "stateless", Lifecycle: "declared", Prominence: "block", Provenance: model.Declared, Facts: []model.Fact{}}})
+						things[world.Internet] = len(w.Things) - 1
 					} else if !there(end[0]) {
 						return p, Gone{end[1]}
 					}
 				}
 				w.Links = append(w.Links, world.Link{ID: x, Origin: "hand", Change: "added", Link: model.Link{From: from, To: to, Kind: o.Kind, Label: o.Name, Provenance: model.Estimated}})
+				effect(x, "create", Estimated)
 			}
 		case "change":
 			x := find(o.ID)
+			if o.Parent != "" && (parent == x || slices.Contains(w.Above(parent), x)) {
+				return p, fmt.Errorf("%s cannot be moved inside itself", o.ID)
+			}
 			if i := place(x); i >= 0 {
+				sure := Estimated
 				if o.Name != "" {
 					w.Places[i].Name = o.Name
 				}
 				if o.Parent != "" {
+					if parent != w.Places[i].Parent && does(x) != "create" { // what it holds may have to be made again
+						sure, p.DataUnclear = Unknown, true
+					}
 					w.Places[i].Parent = parent
 				}
-				effect(x, "update", Estimated)
+				effect(x, "update", sure)
 				continue
 			}
 			i := thing(x)
@@ -231,37 +272,70 @@ func Propose(before world.World, id string, ops []Operation, about About) (Previ
 			if o.Name != "" {
 				t.Name = o.Name
 			}
+			sure, risky := Estimated, false
 			if o.Parent != "" {
+				if parent != t.Parent {
+					sure = Unknown
+				}
 				t.Parent = parent
 			}
 			was := slices.Clone(t.Facts)
 			give(&t.Thing, o.Facts)
-			sure := Estimated
 			if t.Lifecycle != "create" {
 				t.Lifecycle = "update"
 				for _, f := range o.Facts {
+					old := model.Fact{Name: f.Name, Provenance: model.Declared} // not known until now
 					if j := slices.IndexFunc(was, func(k model.Fact) bool { return k.Name == f.Name }); j >= 0 {
-						t.Was = append(t.Was, was[j])
+						old = was[j]
 					}
+					if old.Value == f.Value {
+						continue
+					}
+					if !slices.ContainsFunc(t.Was, func(k model.Fact) bool { return k.Name == f.Name }) {
+						t.Was = append(t.Was, old)
+					}
+					risky = risky || f.Name == "Engine" || f.Name == "Storage (GB)" && !more(old.Value, f.Value)
 					if !slices.Contains(quiet, f.Name) && !slices.Contains(stopping, f.Name) {
 						sure = Unknown
 					}
+				}
+				if (sure == Unknown || risky) && t.DataClass != "stateless" || sure == Unknown && slices.ContainsFunc(below(w, x), func(y string) bool {
+					i := thing(y)
+					return i >= 0 && w.Things[i].DataClass != "stateless"
+				}) {
+					p.DataUnclear = true
 				}
 				effect(x, "update", sure)
 			}
 		case "remove":
 			x := find(o.ID)
-			if i := slices.IndexFunc(w.Links, func(l world.Link) bool {
-				return l.ID != "" && l.ID == x || x == "" && l.From == find(o.From) && l.To == find(o.To) && l.Change != "cut"
-			}); i >= 0 {
-				w.Links[i].Change = "cut"
+			cut := ""
+			for i := range w.Links { // between two things there may be several, one for each port
+				l := &w.Links[i]
+				if l.Change == "cut" || !(l.ID != "" && l.ID == x || x == "" && l.From == find(o.From) && l.To == find(o.To)) {
+					continue
+				}
+				if l.Change == "added" {
+					return p, fmt.Errorf("%s is added by the same change", o.ID+o.From)
+				}
+				if l.ID == "" {
+					l.ID = fmt.Sprintf("%s:%d", id, n+1)
+				}
+				if l.Change = "cut"; cut == "" {
+					cut = l.ID
+				}
+			}
+			if cut != "" {
+				effect(cut, "delete", Estimated)
 				continue
 			}
 			if !there(x) || x == world.Internet {
 				return p, Gone{o.ID + o.From}
 			}
-			w.Recount(nil)
 			for _, y := range append([]string{x}, below(w, x)...) { // what it holds goes with it
+				if does(y) == "create" {
+					return p, fmt.Errorf("%s is or holds something added by the same change", o.ID)
+				}
 				if i := thing(y); i >= 0 {
 					w.Things[i].Lifecycle = "delete"
 				}
@@ -271,6 +345,8 @@ func Propose(before world.World, id string, ops []Operation, about About) (Previ
 			return p, fmt.Errorf("%q is not something a change can do", o.Do)
 		}
 	}
+	// What is not known may as well open something.
+	p.AccessUnclear = slices.ContainsFunc(p.Effects, func(e Effect) bool { return e.Certainty == Unknown })
 	p.World = w
 	p.consequences()
 	return p, nil
@@ -301,17 +377,21 @@ func Compared(w world.World, source string) Preview {
 }
 
 func below(w world.World, x string) []string {
-	var out []string
+	holds := map[string][]string{}
 	for _, p := range w.Places {
-		if slices.Contains(w.Above(p.ID), x) {
-			out = append(out, p.ID)
-		}
+		holds[p.Parent] = append(holds[p.Parent], p.ID)
 	}
-	gone := map[string]bool{x: true}
 	for _, t := range w.Things {
-		if slices.Contains(w.Above(t.ID), x) {
-			gone[t.ID] = true
-			out = append(out, t.ID)
+		holds[t.Parent] = append(holds[t.Parent], t.ID)
+	}
+	var out []string
+	gone := map[string]bool{x: true}
+	for next := []string{x}; len(next) > 0; next = next[1:] {
+		for _, y := range holds[next[0]] {
+			if !gone[y] {
+				gone[y] = true
+				out, next = append(out, y), append(next, y)
+			}
 		}
 	}
 	for _, t := range w.Things {
@@ -324,9 +404,17 @@ func below(w world.World, x string) []string {
 
 // What changes without a stop, and what usually needs one.
 var (
-	quiet    = []string{"Wanted", "Minimum", "Maximum", "Storage (GB)", "Standby copy", "Backups kept (days)", "Deletion protection", "Skips final backup"}
+	kept     = "Backups kept (days)"
+	quiet    = []string{"Wanted", "Minimum", "Maximum", "Storage (GB)", "Standby copy", kept, "Deletion protection", "Skips final backup"}
 	stopping = []string{"Size", "Engine", "Version", "Disk type", "Nodes"}
 )
+
+// more says whether a disk grows, the only way it does so without being made again.
+func more(was, is string) bool {
+	a, err := strconv.ParseFloat(was, 64)
+	b, wrong := strconv.ParseFloat(is, 64)
+	return err == nil && wrong == nil && b >= a
+}
 
 func give(t *model.Thing, facts []Known) {
 	for _, f := range facts {
@@ -369,6 +457,10 @@ func (p *Preview) consequences() {
 	stops := func(t world.Thing) bool {
 		return (t.Kind == "compute" || t.Kind == "database") && slices.ContainsFunc(t.Was, func(f model.Fact) bool { return slices.Contains(stopping, f.Name) })
 	}
+	// A rule made for what already exists: which of its links are new is not known.
+	existed := slices.ContainsFunc(w.Things, func(t world.Thing) bool {
+		return t.ID != world.Internet && t.Prominence == "block" && t.Lifecycle != "create"
+	})
 	found := map[string][]Hit{}
 	hit := func(x, what, about string) {
 		if t := things[x]; t.Prominence == "block" && x != world.Internet {
@@ -385,8 +477,11 @@ func (p *Preview) consequences() {
 			if stops(t) {
 				hit(t.ID, "may_stop", "")
 			}
+			if fact(t.Thing, kept) == "0" && slices.ContainsFunc(t.Was, func(f model.Fact) bool { return f.Name == kept && f.Value != "0" }) {
+				hit(t.ID, "unprotected", "")
+			}
 		}
-		if does(t.ID) != "" && (t.Kind == "policy" || t.Kind == "network" && t.Prominence == "detail") && does(t.ID) != "create" {
+		if does(t.ID) != "" && (t.Kind == "policy" || t.Kind == "network" && t.Prominence == "detail") && (does(t.ID) != "create" || existed && does(t.Owner) != "create") {
 			p.AccessUnclear = true
 		}
 		if d := does(t.ID); d == "delete" || d == "replace" {
@@ -411,7 +506,7 @@ func (p *Preview) consequences() {
 		if l.Change == "" && (from == "create" || to == "create") {
 			l.Change = "added"
 		}
-		if l.Change == "added" && l.From == world.Internet && (l.Kind == "allows" || l.Kind == "routes_to") {
+		if l.Change == "added" && l.From == world.Internet {
 			p.Opens = append(p.Opens, *l)
 		}
 		uses := slices.Contains([]string{"depends_on", "connects", "routes_to", "allows"}, l.Kind)

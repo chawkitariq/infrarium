@@ -110,4 +110,7 @@ Nothing real is created, changed or destroyed.
 - The agent of Infrarium shows no plan, keeps no memory between conversations, does not resume, and answers in one piece. That is Milestone 3.
 - Its count of tokens is what the provider reports. Only a limit at the provider is certain.
 - Notes about unreadable code, messages from OpenTofu and what tools tell an agent stay in English.
-- The latest interface and the replacement of versions were not reviewed by a fresh subagent. Milestone 1b was, before that.
+- Milestone 2 was reviewed by a fresh subagent on 2026-12-28. Its 14 findings are fixed, with tests. The fixes themselves were not reviewed again.
+- When code adds an access rule to something that already exists, the app says "To check": it does not work out which openings are new.
+- The public address of a server is not in its cost. Paid database disks (io1, io2) have no price here.
+- Replacing the version on Windows was never tried. If another program still uses `infrarium.exe`, such as an outside agent, the old version stays until the next opening.

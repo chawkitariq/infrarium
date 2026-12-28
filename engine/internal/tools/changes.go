@@ -35,7 +35,7 @@ type (
 	proposeIn struct {
 		Title      string      `json:"title" jsonschema:"the change in a few words, in the person's language"`
 		Why        string      `json:"why,omitempty" jsonschema:"why, in one or two sentences, in the person's language"`
-		Replaces   string      `json:"replaces,omitempty" jsonschema:"id of the earlier proposal it takes the place of, when the person asked for something else"`
+		Replaces   string      `json:"replaces,omitempty" jsonschema:"id of your own earlier proposal that it takes the place of, when the person asked for something else"`
 		Operations []operation `json:"operations" jsonschema:"what changes, in the order it would happen. 100 at most"`
 	}
 )
@@ -66,6 +66,11 @@ func namesOf(w api.World) map[string]string {
 		name[t.ID] = line(t.Name)
 	}
 	name[world.Internet] = "the internet"
+	for _, l := range w.Links {
+		if l.ID != nil {
+			name[*l.ID] = "the link from " + name[l.From] + " to " + name[l.To]
+		}
+	}
 	return name
 }
 
@@ -139,7 +144,11 @@ func previewed(p api.ChangePreview) string {
 	part("What changes:", lines)
 	lines = nil
 	for _, h := range p.Hits {
-		lines = append(lines, "- "+name[h.ID]+" "+said(hitSays[string(h.What)], name[val(h.About)]))
+		say := said(hitSays[string(h.What)], name[val(h.About)])
+		if h.What == api.Unprotected && h.About == nil {
+			say = "is no longer backed up"
+		}
+		lines = append(lines, "- "+name[h.ID]+" "+say)
 	}
 	part("Consequences, estimated from the known links:", lines)
 	lines = nil
@@ -164,7 +173,7 @@ func previewed(p api.ChangePreview) string {
 		lines = append(lines, "- The internet reaches "+name[l.To]+" "+line(val(l.Label)))
 	}
 	if p.AccessUnclear {
-		lines = append(lines, "- Access rules change. What they let in before and after was not compared.")
+		lines = append(lines, "- What access changes was not compared, or is not known. Check it.")
 	}
 	part("New accesses:", lines)
 	lines = nil
@@ -172,7 +181,7 @@ func previewed(p api.ChangePreview) string {
 		lines = append(lines, "- The data of "+name[x]+" would be lost")
 	}
 	if p.DataUnclear {
-		lines = append(lines, "- Something that goes away may hold data. Infrarium does not know.")
+		lines = append(lines, "- Data may be at risk: something goes away, moves, or changes in a way that Infrarium cannot judge. Check it.")
 	}
 	part("Data:", lines)
 	return dataNote + strings.Join(out, "\n")

@@ -37,6 +37,11 @@ func TestCostsFollowThePublicPrices(t *testing.T) {
 			t.Errorf("%s: %+v, wanted %.2f", name, got, c.want)
 		}
 	}
+	second := lb
+	second.Sent = 300 // another one already used the free part
+	if a, b := Cost(lb), Cost(second); math.Abs(*b.Monthly-*a.Monthly-100*prices().prices["eu-west-3 out gb"]) > 0.005 {
+		t.Errorf("the free part is given once: %v and %v", *a.Monthly, *b.Monthly)
+	}
 	quiet := lb
 	quiet.Traffic = 0
 	p := prices().prices

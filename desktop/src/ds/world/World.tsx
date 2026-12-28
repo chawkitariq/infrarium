@@ -36,7 +36,7 @@ function useModel(places: WPlace[], things: WThing[], links: WLink[], level: str
   return useMemo(() => {
     const parent = new Map([...places.map((p) => [p.id, p.parent] as const), ...things.map((t) => [t.id, t.place] as const)]);
     const known = new Map<string, string[]>();
-    const up = (id: string) => { let out = known.get(id); if (!out) { out = [id]; for (let c = parent.get(id); c !== undefined; c = parent.get(c)) out.push(c); known.set(id, out); } return out; };
+    const up = (id: string) => { let out = known.get(id); if (!out) { out = [id]; for (let c = parent.get(id); c !== undefined && !out.includes(c); c = parent.get(c)) out.push(c); known.set(id, out); } return out; };
     const chain = up(level);
     return {
       layout, chain, parent, inLevel: (id) => up(id).includes(level),

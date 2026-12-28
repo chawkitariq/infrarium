@@ -1,6 +1,7 @@
 package aws
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/csv"
 	"slices"
@@ -49,11 +50,13 @@ var free = []string{"aws_ecs_cluster"}
 var used = []string{"aws_lambda_function", "aws_dynamodb_table", "aws_s3_bucket", "aws_efs_file_system", "aws_ecr_repository", "aws_api_gateway_rest_api",
 	"aws_apigatewayv2_api", "aws_cloudfront_distribution", "aws_sqs_queue", "aws_sns_topic", "aws_rds_cluster"}
 
+const freeOut = 100 // GB sent to the internet each month, once for the account
+
 // Cost of a thing each month at the public price.
 func Cost(a cost.Asked) cost.Cost {
 	t, table := a.Thing, prices()
 	size := cost.Fact(t, "Size")
-	sum, why, assumes := 0.0, "", []string{}
+	sum, sent, why, assumes := 0.0, 0.0, "", []string{}
 	assume := func(x string) {
 		if !slices.Contains(assumes, x) {
 			assumes = append(assumes, x)
@@ -70,8 +73,11 @@ func Cost(a cost.Asked) cost.Cost {
 	hourly := func(what string, times float64) { assume("all_month"); add(what, times*cost.Hours) }
 	number := func(fact string) float64 {
 		n, err := strconv.ParseFloat(cost.Fact(t, fact), 64)
-		if (err != nil || n < 0) && why == "" {
-			why = "size"
+		if err != nil || !(n >= 0 && n <= 1e9) { // not a number, or not a real size
+			if why == "" {
+				why = "size"
+			}
+			return 0
 		}
 		return n
 	}
@@ -105,6 +111,7 @@ func Cost(a cost.Asked) cost.Cost {
 		assume("without_backups")
 		if kind := cost.Fact(t, "Disk type"); kind != "" && !strings.HasPrefix(kind, "gp") {
 			assume("without_speed")
+			why = cmp.Or(why, "not_listed") // the list only has the usual disks
 		}
 		add("rds disk"+twice, number("Storage (GB)"))
 	case "aws_rds_cluster_instance":
@@ -138,7 +145,8 @@ func Cost(a cost.Asked) cost.Cost {
 		assume("traffic")
 		if cost.Fact(t, "Internal only") != "Yes" {
 			hourly("address hour", float64(a.Zones))
-			add("out gb", max(a.Traffic-100, 0)) // the first 100 GB are free
+			sent = a.Traffic
+			add("out gb", max(a.Sent+sent-freeOut, 0)-max(a.Sent-freeOut, 0))
 		}
 	case "aws_nat_gateway":
 		assume("without_traffic")
@@ -176,5 +184,5 @@ func Cost(a cost.Asked) cost.Cost {
 	if why != "" {
 		return cost.Unknown(why)
 	}
-	return cost.Cost{Monthly: &sum, Currency: "USD", Source: "official", Date: table.date, Assumes: assumes}
+	return cost.Cost{Monthly: &sum, Currency: "USD", Source: "official", Date: table.date, Assumes: assumes, Sent: sent}
 }

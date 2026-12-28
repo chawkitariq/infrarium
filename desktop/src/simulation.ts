@@ -2,7 +2,7 @@
 import { Atlas } from "./atlas";
 import type { Schemas } from "./client";
 import type { Sure, WLink, WThing } from "./ds/world/layout";
-import type { World } from "./nest";
+import { INTERNET, type World } from "./nest";
 
 export type Preview = Schemas["ChangePreview"];
 export interface Mark { change: NonNullable<WThing["change"]>; sure: Sure; hit?: Schemas["Hit"]["what"] }
@@ -41,6 +41,11 @@ export class Simulation {
       const on = drawn(h.id);
       if (on) this.marks.set(on, { ...(this.marks.get(on) ?? { change: "edit", sure: "estimated" }), hit: h.what });
     }
+  }
+  /** Where a step is seen in the world: a link is seen at what it reaches. */
+  at(id: string): string {
+    const l = this.preview.world.links.find((x) => x.id === id);
+    return l ? (l.to === INTERNET ? l.from : l.to) : id;
   }
   /** The look of a link. What is only estimated is dashed. */
   tone(l: World["links"][number]): WLink["tone"] {

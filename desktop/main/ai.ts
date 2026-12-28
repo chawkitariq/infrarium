@@ -81,8 +81,11 @@ export class Agents {
     child?.stdin.end();
   }
 
-  endAll() {
+  /** Settles once they are gone, or after 5 seconds. */
+  async endAll() {
+    const gone = [...this.running.values()].map((child) => new Promise((done) => { child.once("exit", done); setTimeout(done, 5000).unref(); }));
     for (const id of [...this.running.keys()]) this.end(id);
+    await Promise.all(gone);
   }
 }
 

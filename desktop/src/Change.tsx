@@ -2,10 +2,11 @@
 import { MessageCircle, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { call, type Schemas } from "./client";
-import { useAll, useAttempt } from "./common";
+import { Problem, useAll, useAttempt } from "./common";
 import { difference } from "./costs";
 import { Avatar, Banner, Button, Facts, Figures, Line, More, Panel, Steps } from "./ds";
 import type { Preview, Simulation } from "./simulation";
+import { INTERNET } from "./nest";
 import { placeName } from "./regions";
 import { ago, T } from "./text";
 import { word } from "./words";
@@ -40,14 +41,16 @@ export const FEW = 4;
 
 export function ChangePanel({ sim, onSee, onAsk, onGone, onClose, list }: { sim: Simulation; /** The world is not drawn, so the panel says how sure it is. */ list: boolean; onSee(id: string): void; onAsk(): void; onGone(): void; onClose(): void }) {
   const { example } = useAll(), { busy, attempt, said } = useAttempt(), p = sim.preview, c = p.change, { atlas, steps } = sim;
-  const place = (id: string) => p.world.places.find((x) => x.id === id), thing = (id: string) => p.world.things.find((t) => t.id === id), name = (id: string) => atlas.called.get(id) ?? thing(id)?.name ?? atlas.spot(id)?.name ?? (place(id) && placeName(place(id)!)) ?? id;
+  const place = (id: string) => p.world.places.find((x) => x.id === id), thing = (id: string) => p.world.things.find((t) => t.id === id), linkOf = (id: string) => p.world.links.find((l) => l.id === id);
+  const name = (id: string): string => { const l = linkOf(id); return l ? `${name(l.from)} → ${name(l.to)}` : id === INTERNET ? "Internet" : atlas.called.get(id) ?? thing(id)?.name ?? atlas.spot(id)?.name ?? (place(id) && placeName(place(id)!)) ?? id; };
   /** What is different, such as "Size: t3.small, then t3.large". */
   const detail = (e: Preview["effects"][number]) => {
-    const t = thing(e.id), was = t?.was ?? [];
+    const t = thing(e.id), was = t?.was ?? [], l = linkOf(e.id);
+    if (l) return [T.linkKind[l.kind], l.label].filter(Boolean).join(" · ");
     if (e.does === "create") return t && [word(t.label), ...t.facts.filter((f) => f.name === "Size").map((f) => f.value)].join(" · ");
-    return was.slice(0, 2).map((f) => T.becomes(word(f.name), word(f.value), word(t!.facts.find((x) => x.name === f.name)?.value ?? "—"))).join(". ") || (t && word(t.label));
+    return was.slice(0, 2).map((f) => T.becomes(word(f.name), word(f.value || "—"), word(t!.facts.find((x) => x.name === f.name)?.value ?? "—"))).join(". ") || (t && word(t.label));
   };
-  const step = (e: Preview["effects"][number]) => ({ id: e.id, title: T.does[e.does]!(name(e.id)), text: detail(e) || undefined, state: "todo" as const, onSelect: () => onSee(e.id) });
+  const step = (e: Preview["effects"][number]) => ({ id: e.id, title: T.does[e.does]!(name(e.id)), text: detail(e) || undefined, state: "todo" as const, onSelect: () => onSee(sim.at(e.id)) });
   // Those that feel the same thing for the same reason are told together.
   const told: { ids: string[]; sure: string; text: string }[] = [];
   for (const h of p.hits) {
@@ -67,10 +70,16 @@ export function ChangePanel({ sim, onSee, onAsk, onGone, onClose, list }: { sim:
       {list && <p><b>{T.sureOf[sim.sure]}</b></p>}
       {told.length > 0 && <div>{told.slice(0, 3).map(line)}{told.length > 3 && <More title={T.nMore(told.length - 3)}>{told.slice(3).map(line)}</More>}</div>}
       {steps.length > 0 && <div className="stack"><h3 className="h-section">{T.whatHappens}</h3><Steps steps={steps.slice(0, FEW).map(step)} />
-        {steps.length > FEW && <More title={T.nMore(steps.length - FEW)}><ul className="plain">{steps.slice(FEW).map((e) => <li key={e.id}><button type="button" className="link" onClick={() => onSee(e.id)}>{T.does[e.does]!(name(e.id))}</button></li>)}</ul></More>}</div>}
+        {steps.length > FEW && <More title={T.nMore(steps.length - FEW)}><ul className="plain">{steps.slice(FEW).map((e) => <li key={e.id}><button type="button" className="link" onClick={() => onSee(sim.at(e.id))}>{T.does[e.does]!(name(e.id))}</button></li>)}</ul></More>}</div>}
       {open && <Figures rows={figures(p)} />}
     </Panel>
   );
+}
+
+/** A change that cannot be shown can still be refused. */
+export function BrokenChange({ id, problem, onGone, onClose }: { id: string; problem: string; onGone(): void; onClose(): void }) {
+  const { busy, attempt, said } = useAttempt();
+  return <Panel title={T.simulation} onClose={onClose} footer={id.startsWith("prj_") ? undefined : <Button variant="ghost" full busy={busy} onClick={() => attempt(() => call("DELETE", `/changes/${id}`)).then((ok) => ok && onGone())}>{T.refuse}</Button>}>{said}<Problem>{problem}</Problem></Panel>;
 }
 
 /** The same change inside a conversation. */

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -129,10 +130,18 @@ func (s *Server) preview(ctx context.Context, w world.World, c Change, p change.
 	}
 	out.Change, out.AccessUnclear, out.DataUnclear, out.Lost = c, p.AccessUnclear, p.DataUnclear, append([]string{}, p.Lost...)
 	before, after := change.Side(p.World, false), change.Side(p.World, true)
+	whole, _, _, err := s.everything() // for the regions above what an agent may see
+	if err != nil {
+		return ChangePreview{}, err
+	}
+	around := regions(whole)
 	later := maps.Clone(own)
 	touched := map[string]bool{}
 	for _, e := range p.Effects {
 		touched[e.ID] = true
+		if e.Certainty == change.Unknown {
+			delete(later, e.ID)
+		}
 	}
 	for _, t := range p.World.Things {
 		if len(t.Was) > 0 {
@@ -154,7 +163,7 @@ func (s *Server) preview(ctx context.Context, w world.World, c Change, p change.
 		}
 		return v
 	}
-	was, is := sum(price(before, own, usualTraffic)), sum(price(after, later, usualTraffic))
+	was, is := sum(price(before, own, usualTraffic, around)), sum(price(after, later, usualTraffic, around))
 	for c := range was {
 		is[c] += 0
 	}
@@ -307,9 +316,13 @@ func (s *Server) ProposeChange(ctx context.Context, r ProposeChangeRequestObject
 	if err != nil {
 		return nil, err
 	}
+	whole, _, _, err := s.everything()
+	if err != nil {
+		return nil, err
+	}
 	for i, o := range x.Operations {
 		if o.Do == "add" && o.Sort == "thing" && o.Type == "" { // the provider is known from the place
-			x.Operations[i].Type = opentofu.Usual(providerOf(w, o), o.Kind)
+			x.Operations[i].Type = opentofu.Usual(providerOf(whole, o), o.Kind)
 		}
 		if o.Parent != "" && o.Parent != "top" && !refs[o.Parent] && !holds(w, o.Parent) {
 			return nil, problem{400, "unknown_place", "The place that should hold it was not found: " + o.Parent}
@@ -332,10 +345,16 @@ func (s *Server) ProposeChange(ctx context.Context, r ProposeChangeRequestObject
 	if err != nil {
 		return nil, err
 	}
+	old := text(b.Replaces)
+	waiting = slices.DeleteFunc(waiting, func(c store.Change) bool { return c.ID == old })
 	if len(waiting) >= maxProposals {
 		return nil, problem{409, "too_many", "Too many changes wait for a decision."}
 	}
-	if old := text(b.Replaces); old != "" {
+	out, err := s.preview(ctx, w, s.proposal(x), p) // before it is kept: what cannot be shown cannot be decided on
+	if err != nil {
+		return nil, err
+	}
+	if old != "" {
 		if err := s.closing(ctx, old, "replaced"); err != nil {
 			return nil, err
 		}
@@ -343,11 +362,7 @@ func (s *Server) ProposeChange(ctx context.Context, r ProposeChangeRequestObject
 	if err := s.Store.AddChange(x); err != nil {
 		return nil, err
 	}
-	if err := s.record(ctx, "change.proposed", x.ID, x.Title); err != nil {
-		return nil, err
-	}
-	out, err := s.preview(ctx, w, s.proposal(x), p)
-	return ProposeChange200JSONResponse(out), err
+	return ProposeChange200JSONResponse(out), s.record(ctx, "change.proposed", x.ID, x.Title)
 }
 
 // providerOf is the one said, or that of the nearest place that has one.
@@ -363,8 +378,7 @@ func providerOf(w world.World, o change.Operation) string {
 	return ""
 }
 
-// closing ends a proposal. An agent ends only its own, except to answer a human
-// who asked for something else, which leaves the human a new one to decide on.
+// closing ends a proposal. An agent ends only its own.
 func (s *Server) closing(ctx context.Context, id, state string) error {
 	x, err := s.Store.Change(id)
 	if errors.Is(err, store.ErrNotFound) || err == nil && !mine(ctx, x) {
@@ -374,11 +388,13 @@ func (s *Server) closing(ctx context.Context, id, state string) error {
 		return err
 	}
 	c := who(ctx)
-	if state != "replaced" && c.Actor != "human" {
-		if x.Agent != c.Agent && !(c.Agent == "" && x.Agent == "command") {
-			return problem{403, "refused", "Only a human can refuse what someone else proposed."}
+	if c.Actor != "human" {
+		if x.Agent != cmp.Or(c.Agent, "command") {
+			return problem{403, "refused", "Only a human can refuse or replace what someone else proposed. Propose yours beside it."}
 		}
-		state = "withdrawn"
+		if state == "refused" {
+			state = "withdrawn"
+		}
 	}
 	done, err := s.Store.CloseChange(id, state)
 	if err == nil && !done {

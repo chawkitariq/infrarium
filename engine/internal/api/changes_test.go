@@ -2,13 +2,19 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/chawkitariq/infrarium/engine/adapters/opentofu"
+	"github.com/chawkitariq/infrarium/engine/internal/change"
+	"github.com/chawkitariq/infrarium/engine/internal/model"
 	"github.com/chawkitariq/infrarium/engine/internal/store"
+	"github.com/chawkitariq/infrarium/engine/internal/world"
 )
 
 func get[T any](r *rig, token, method, path string, body any) T {
@@ -325,4 +331,137 @@ func val(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+// What cannot be judged is said, never told as harmless.
+func TestAProposalHidesNoDanger(t *testing.T) {
+	r := start(t)
+	shop := r.importProject(copyOf(t, "shop-website"), "env/production.tfvars")
+	db, web, vpc := shop.ID+":aws_db_instance.main", shop.ID+":aws_instance.web[0]", shop.ID+":module.network.aws_vpc.main"
+	set := func(name, value string) Operation {
+		return Operation{Do: OperationDoChange, ID: &db, Facts: &[]NamedValue{{Name: name, Value: value}}}
+	}
+	look := func(o ...Operation) ChangePreview {
+		t.Helper()
+		x := get[ChangePreview](r, r.agent, "POST", "/v1/changes", ops(o...))
+		r.do(r.agent, "DELETE", "/v1/changes/"+x.Change.ID, nil)
+		return x
+	}
+	for name, o := range map[string]Operation{"another engine": set("Engine", "mysql"), "encryption": set("Encrypted", "No"), "a smaller disk": set("Storage (GB)", "5"),
+		"another place": {Do: OperationDoChange, ID: &db, Parent: p("top")}, "the place that holds it": {Do: OperationDoChange, ID: &vpc, Parent: p("top")}} {
+		if x := look(o); !x.DataUnclear {
+			t.Errorf("%s: nothing is said of the data", name)
+		}
+	}
+	if x := look(set("Storage (GB)", "5000")); x.DataUnclear || x.AccessUnclear {
+		t.Error("a larger disk keeps its data")
+	}
+	if x := look(set("Backups kept (days)", "0")); !slices.ContainsFunc(x.Hits, func(h Hit) bool { return h.ID == db && h.What == Unprotected }) {
+		t.Errorf("no more backups: %+v", x.Hits)
+	}
+	if x := look(adding(OperationSortThing, Operation{Type: p("aws_security_group_rule"), Name: p("All"), Parent: &vpc})); !x.AccessUnclear {
+		t.Error("a new access rule is not told")
+	}
+	if x := look(adding(OperationSortLink, Operation{Kind: p("connects"), From: p("internet"), To: &db})); len(x.Opens) != 1 || len(x.Effects) != 1 {
+		t.Errorf("a link from the internet: %+v %+v", x.Opens, x.Effects)
+	}
+	subnet := adding(OperationSortThing, Operation{Ref: p("n"), Type: p("aws_eip"), Name: p("Address"), Parent: p("top")})
+	if x := look(subnet); x.CostUnknown != 1 {
+		t.Errorf("an address without a region: %+v, %d unknown", x.Costs, x.CostUnknown)
+	}
+	for name, o := range map[string][]Operation{
+		"changed after its removal": {{Do: OperationDoRemove, ID: &db}, set("Size", "db.t4g.large")},
+		"inside itself":             {{Do: OperationDoChange, ID: &vpc, Parent: &vpc}},
+		"in what it holds":          {adding(OperationSortThing, Operation{Ref: p("in"), Type: p("aws_subnet"), Name: p("x"), Parent: &vpc}), {Do: OperationDoChange, ID: &vpc, Parent: p("in")}},
+		"added then removed":        {subnet, {Do: OperationDoRemove, ID: p("n")}},
+		"linked after its removal":  {{Do: OperationDoRemove, ID: &db}, adding(OperationSortLink, Operation{Kind: p("connects"), From: &web, To: &db})},
+	} {
+		if code, out := r.do(r.agent, "POST", "/v1/changes", ops(o...)); code != 400 {
+			t.Errorf("%s: %d %s", name, code, out)
+		}
+	}
+	for _, v := range []string{"NaN", "Inf", "1e300", "-1"} {
+		if x := look(adding(OperationSortThing, Operation{Type: p("aws_ebs_volume"), Name: p("Disk"), Parent: &vpc, Facts: &[]NamedValue{{Name: "Size", Value: v}}})); x.CostUnknown != 1 {
+			t.Errorf("a disk of %s: %+v", v, x.Costs)
+		}
+	}
+}
+
+// The code of a project that opens an existing database says that access changes.
+func TestANewRuleOnWhatExistsIsToCheck(t *testing.T) {
+	thing := func(id, kind, prominence, lifecycle string) world.Thing {
+		return world.Thing{Source: "prj_1", Thing: model.Thing{ID: id, Kind: kind, Prominence: prominence, Lifecycle: lifecycle, DataClass: "stateless"}}
+	}
+	w := world.World{Things: []world.Thing{thing("db", "database", "block", "present"), thing("rule", "policy", "detail", "create")}}
+	if !change.Compared(w, "prj_1").AccessUnclear {
+		t.Error("nothing is said of the new rule")
+	}
+	w.Things[0].Lifecycle = "create"
+	if change.Compared(w, "prj_1").AccessUnclear {
+		t.Error("when all is new, its links say all that opens")
+	}
+}
+
+func TestOnlyAHumanEndsWhatAHumanProposed(t *testing.T) {
+	r := start(t)
+	site := r.add(r.human, NewItem{Sort: "place", Kind: p("site"), Name: p("Paris")})
+	server := ops(adding(OperationSortThing, Operation{Kind: p("compute"), Name: p("x"), Parent: &site.ID}))
+	his := get[ChangePreview](r, r.human, "POST", "/v1/changes", server)
+	server.Replaces = &his.Change.ID
+	if code, _ := r.do(r.agent, "POST", "/v1/changes", server); code != 403 {
+		t.Error("an agent replaced the proposal of a human", code)
+	}
+	server.Replaces = nil
+	var last ChangePreview
+	for range maxProposals - 1 {
+		last = get[ChangePreview](r, r.agent, "POST", "/v1/changes", server)
+	}
+	if code, _ := r.do(r.agent, "POST", "/v1/changes", server); code != 409 {
+		t.Error("no limit", code)
+	}
+	server.Replaces = &last.Change.ID
+	get[ChangePreview](r, r.agent, "POST", "/v1/changes", server)
+}
+
+// The region above its places still gives an agent, and then the human, a price.
+func TestALimitedAgentGetsAPrice(t *testing.T) {
+	r := start(t)
+	shop := r.importProject(copyOf(t, "shop-website"), "env/production.tfvars")
+	vpc := shop.ID + ":module.network.aws_vpc.main"
+	_, key := r.connect("Limited", vpc)
+	x := get[ChangePreview](r, key, "POST", "/v1/changes", ops(adding(OperationSortThing, Operation{Kind: p("compute"), Name: p("x"), Parent: &vpc, Facts: &[]NamedValue{{Name: "Size", Value: "t3.small"}}})))
+	if len(x.Costs) != 1 || x.CostUnknown != 0 || x.Costs[0].Monthly < 5 {
+		t.Errorf("%+v, %d unknown", x.Costs, x.CostUnknown)
+	}
+}
+
+// A price given for what a thing was no longer holds once it changes.
+func TestAnOwnPriceEndsWithAChange(t *testing.T) {
+	r := start(t)
+	s := r.add(r.human, NewItem{Sort: "thing", Kind: p("compute"), Name: p("Server")})
+	r.do(r.human, "PUT", "/v1/costs/"+s.ID, OwnPrice{Monthly: 30, Currency: "EUR"})
+	x := get[ChangePreview](r, r.agent, "POST", "/v1/changes", ops(Operation{Do: OperationDoChange, ID: &s.ID, Facts: &[]NamedValue{{Name: "Size", Value: "64 CPU"}}}))
+	if x.CostUnknown != 1 || len(x.Hits) != 1 {
+		t.Errorf("%+v, %d unknown, %+v", x.Costs, x.CostUnknown, x.Hits)
+	}
+}
+
+func TestALargeWorldStaysQuick(t *testing.T) {
+	w := world.World{Places: []world.Place{{Place: model.Place{ID: "a"}}}}
+	for i := range 5000 {
+		w.Things = append(w.Things, world.Thing{Thing: model.Thing{ID: fmt.Sprint("t", i), Parent: "a", Kind: "compute", Prominence: "block"}})
+	}
+	var all []change.Operation
+	for i := range 100 {
+		all = append(all, change.Operation{Do: "remove", ID: fmt.Sprint("t", i)})
+	}
+	from := time.Now()
+	if _, err := change.Propose(w, "chg", all, opentofu.About); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Since(from); d > 2*time.Second {
+		t.Errorf("it took %s", d)
+	} else {
+		t.Log(d)
+	}
 }

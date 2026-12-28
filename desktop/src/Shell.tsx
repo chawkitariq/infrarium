@@ -5,7 +5,7 @@ import { Add, type Way } from "./Add";
 import { Agents, Numbered, QuestionPanel, useDoing } from "./Agents";
 import { AskPanel, named } from "./Ask";
 import { Atlas, iconOf, picture, trouble, type Lens } from "./atlas";
-import { byWhom, FEW, ChangePanel, titleOf, usePreview } from "./Change";
+import { BrokenChange, byWhom, FEW, ChangePanel, titleOf, usePreview } from "./Change";
 import { Changes, who } from "./Changes";
 import { call, type Schemas } from "./client";
 import { Problem, useAll, type Kind } from "./common";
@@ -93,7 +93,7 @@ export function Shell({ seen, see, problem, empty, talk: talking, shown, onPutAw
   // Refused, replaced or done elsewhere: there is nothing left to look at.
   useEffect(() => { if (looked && !changes.some((c) => c.id === looked)) setSide((s) => (s?.is === "thing" ? { ...s, from: undefined } : s?.is === "ask" ? { is: "ask", about: s.about } : undefined)); }, [looked, changes]);
   const told = useMemo(() => named(talk), [talk]);
-  const numbered = useMemo(() => (sim && about?.is === "change" ? sim.steps.slice(0, FEW).map((e) => e.id) : about?.is === "ask" ? told.filter(whole.has) : about?.is === "shown" ? pointed : about?.is === "question" ? (requests.find((r) => r.id === about.id)?.about ?? []).filter(whole.has) : NONE), [about, told, pointed, requests, whole, sim]);
+  const numbered = useMemo(() => (sim && about?.is === "change" ? sim.steps.slice(0, FEW).map((e) => sim.at(e.id)) : about?.is === "ask" ? told.filter(whole.has) : about?.is === "shown" ? pointed : about?.is === "question" ? (requests.find((r) => r.id === about.id)?.about ?? []).filter(whole.has) : NONE), [about, told, pointed, requests, whole, sim]);
   // An answer shows itself, when it names something that is elsewhere.
   const answers = talk?.lines.filter((l) => l.from === "agent").length ?? 0, before = useRef(answers);
   useEffect(() => {
@@ -208,7 +208,8 @@ export function Shell({ seen, see, problem, empty, talk: talking, shown, onPutAw
     : side.is === "add" ? <Add way={side.way} instead={instead} onAsk={ask} onWay={(way) => { setSide({ is: "add", way }); setInstead(undefined); if (way && way !== "code" && way !== "places" && !way.startsWith("new") && place !== level) { setInstead(atlas.name(level)); see({ level: place }); } }} place={side.way?.startsWith("new") && raw && (into === undefined || place !== into) ? level : place} onPlace={(id) => { setInto(id); setInstead(undefined); see({ level: id }); }} onDraft={setDraft} onChange={onChange} onClose={close}
         onAdded={(id) => { setDraft(undefined); if (!id) { setSide(undefined); see({ level: "", filter: {} }); } else setSide(side.way?.startsWith("place") ? { is: "add" } : { is: "thing", id }); }} />
     : side.is === "change" ? sim && about?.is === "change" ? <ChangePanel key={side.id} sim={sim} list={view === "list"} onSee={visit} onAsk={() => setSide({ is: "ask", change: side.id })} onGone={() => setSide(undefined)} onClose={close} />
-        : <Panel title={T.simulation} onClose={close}>{noPreview ? <Problem>{noPreview}</Problem> : <div className="stack"><span className="skeleton" /><span className="skeleton" style={{ width: "70%" }} /></div>}</Panel>
+        : noPreview ? <BrokenChange id={side.id} problem={noPreview} onGone={() => setSide(undefined)} onClose={close} />
+        : <Panel title={T.simulation} onClose={close}><div className="stack"><span className="skeleton" /><span className="skeleton" style={{ width: "70%" }} /></div></Panel>
     : side.is === "question" ? question && <QuestionPanel key={question.id} request={question} onSee={visit} onClose={close} />
     : side.is === "shown" ? shown && <Panel title={T.pointsAt(shown.agent ?? T.commandLine, pointed.length)} start={<Avatar large name={shown.agent ?? T.commandLine} />} onClose={close} footer={<Button full onClick={() => { onPutAway?.(); close(); }}>{T.putAway}</Button>}>{shown.note && <p>{shown.note}</p>}<Numbered ids={pointed} onSee={visit} /></Panel>
     : side.is === "suggestions" ? <Panel title={T.suggested(suggested.length)} sub={T.suggestionsText} onClose={close}>{suggested.length ? <div>{[...new Set(suggested)].map((id) => <Line key={id} title={whole.name(id)} text={whole.where(id) || T.all} onClick={() => visit(id)} />)}</div> : <p className="muted">{T.noneLeft}</p>}</Panel>
@@ -313,7 +314,7 @@ function Now({ onChange, shown, pointed, suggested, onShown, onSuggestions, onQu
       {working.map((a) => <Line key={a.id} start={<Avatar name={a.name} busy />} title={doing(a)} text={a.name} onClick={() => onAsk(a.id)} />)}
       {last.map((a) => { const e = events.find((x) => x.agent === a.id && did(x) && x.type !== "agent.connected" && !already(x)); return <Line key={a.id} start={<Avatar name={a.name} />} title={e ? did(e) : T.readWorld} text={`${a.name} · ${ago(e ? e.time : a.seenAt!)}`} onClick={() => onAgent(a.id)} />; })}
       {latest && <Line start={<Avatar name={who(latest)} person={latest.actor === "human"} />} title={did(latest)} text={`${who(latest)} · ${ago(latest.time)}`} onClick={onChanges} />}
-      {fresher && <div className="line still"><span className="grow"><b>{T.newVersion}</b></span><Button size="sm" busy={leaving} onClick={() => { setLeaving(true); void window.infrarium.restart(); }}>{T.restart}</Button></div>}
+      {fresher && <div className="line still"><span className="grow"><b>{T.newVersion}</b></span><Button size="sm" busy={leaving} onClick={() => { setLeaving(true); void window.infrarium.restart().finally(() => setLeaving(false)); }}>{T.restart}</Button></div>}
       {!agents.length && <Line start={<span className="mark agent small"><Plus aria-hidden /></span>} title={T.connect} text={T.noAgent} onClick={onConnect} />}
     </section>
   );

@@ -13,6 +13,7 @@ type Asked struct {
 	Region  string
 	Zones   int     // of a load balancer: in how many subnets it is
 	Traffic float64 // GB sent to the internet each month by each public load balancer
+	Sent    float64 // GB that the things counted before already send
 }
 
 // Cost of one thing. Without Monthly it is not known, and Why says the reason.
@@ -24,6 +25,7 @@ type Cost struct {
 	// Assumes and Why are words of the contract, which each screen translates.
 	Assumes []string `json:"assumes"`
 	Why     string   `json:"why,omitempty"`
+	Sent    float64  `json:"-"` // GB to the internet that this price includes
 }
 
 func Unknown(why string) Cost { return Cost{Source: "none", Why: why, Assumes: []string{}} }
