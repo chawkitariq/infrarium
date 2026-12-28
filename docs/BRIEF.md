@@ -1,6 +1,6 @@
 # Build an agentic infrastructure platform
 
-> The owner widened this brief on 2026-12-26: any provider, any AI, one world of nested infrastructures. Where they differ, [D-29 to D-33](DECISIONS.md) win.
+> Kept as it was written. The owner has since changed it: [the 24 rules in CLAUDE.md](../CLAUDE.md) and the [decisions](DECISIONS.md) win where they differ.
 
 You are the lead engineer of a new open-source project. Build it with me in milestones, as described below. The project is named **Infrarium** (executable and CLI command: `infrarium`).
 

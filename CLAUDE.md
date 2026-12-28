@@ -7,33 +7,64 @@ AI agents create and run infrastructure through existing tools; people watch in 
 
 **Never create, change or destroy a real cloud or server resource without the owner's explicit approval for that action.** Use fixtures, mocks and the local emulator. Work with no real cloud credentials in the environment.
 
-## Principles that are not negotiable
+## Rules of the owner, approved 2026-12-28
 
-1. Agent first: every capability is in the API, MCP and CLI, not only the UI. Human-only operations are the listed exception.
-2. No side effects: read-only at first; removal leaves everything running.
-3. Never a single point of failure for deployed services.
-4. One source of truth per resource: standard infrastructure code in the user's Git and state backend, or, when the person chose to manage it directly, the provider itself. Never Infrarium's record (D-46, D-47).
-5. Store no credentials, only profile names and host aliases. An AI API key stays in the system's credential store; keep only a reference.
-6. Simulate, with cost, before creating.
-7. Idempotent operations, immutable revisions, extra care for databases and disks.
-8. One writer per environment; outdated plans are rejected.
-9. After a crash, inspect reality and make a new plan. Never replay.
-10. Least privilege; no secrets in code, logs, prompts or database; tamper-evident audit.
-11. Simulated, estimated, delayed and live data always look different.
+They win over the original brief and every older document.
 
-The engine never calls an AI. Built-in agents run in a separate process with the same rights as external ones.
+**Vision**
+1. See and manage all the IT of a company in one living 3D world.
+2. AI agents do the work with the native tools (cloud command lines, SSH). The human decides, at the top.
+3. One infrastructure in cascade: each place can hold others, without limit.
+4. No cloud and no AI has a special place.
 
-Policy is enforced in the engine, never by instructions to an agent. When an effect is unknown, ask (exact rule: D-12).
+**Interface**
+
+5. Simple, intuitive, readable, light. Adding something to a screen means removing or folding something else (budget: `desktop/src/ds/README.md`).
+6. Every change is seen in 3D before it is validated, with its cost.
+7. It is always clear who does what, and why.
+8. Professional quality, one design system. New screens go through the prototype first.
+9. Navigation and zoom work the same everywhere.
+10. Simulated, estimated, delayed and live always look different.
+
+**Agents**
+
+11. The built-in agent is central. MCP is secondary and apart in the interface.
+12. Creating and changing goes through the agent first. Adding by hand stays possible, and the agent makes the links.
+13. All management goes through Infrarium, which keeps the history.
+14. One family of AI at a time, model always visible, no token limit imposed.
+
+**Infrastructure**
+
+15. As code (the provider's own format or a third party's) or on the fly, which can be turned into code.
+16. Removing Infrarium breaks nothing: services never depend on it.
+17. No secret in code, logs or conversations. Keys stay in the system's store.
+
+**Work**
+
+18. No action on a real resource, and no GitHub Actions run, without the owner's yes.
+19. Take the initiative. Ask only what changes the design. Stop for approval only before a new milestone of the app.
+20. What no longer fits is removed, without backward compatibility (D-55).
+21. Testing the app on Windows takes one double-click (D-56).
+22. Say what is simulated, unfinished or untested.
+23. Keep the technologies of the brief; propose any change first. No license for now.
+24. Answer in the language of the owner's last message.
+
+## How the engine keeps them
+
+- Every capability is in the API, MCP and CLI, not only the UI. Human-only operations are the listed exception.
+- Each resource has one manager. What it should be is in the code, or at the provider when managed directly; Infrarium keeps the history, never the only copy (D-47).
+- Store only profile names, host aliases and a reference to the AI key.
+- Idempotent operations, immutable revisions, extra care for databases and disks.
+- One writer per environment; outdated plans are rejected. After a crash, inspect reality and make a new plan. Never replay.
+- Least privilege; tamper-evident audit.
+- The engine never calls an AI. Built-in agents run in a separate process with the same rights as external ones.
+- Policy is enforced in the engine, never by instructions to an agent. When an effect is unknown, ask (exact rule: D-12).
 
 ## Working rules
 
-- One milestone at a time; stop and wait for approval after each.
-- Read current official documentation before using a library, CLI or protocol.
+- Read current official documentation before using a library, CLI or protocol. Check license and version before adding a dependency.
 - Tests with every feature. Run tests and the app before saying something works.
-- State what is unfinished, simulated or untested.
-- The stack is decided: ask before changing it. Check license and version before adding a dependency. No project license yet; do not add one.
 - Do not commit provider icons.
-- Nothing is published yet: no backward compatibility, no migrations, no leftovers (D-55). Remove what a decision replaces, in code and documents. Keep the owner's data when the schema does not change.
 - At the end of a milestone, have a fresh subagent review it, then update this file and `docs/PROGRESS.md`.
 
 ## Build and test
@@ -46,7 +77,7 @@ Policy is enforced in the engine, never by instructions to an agent. When an eff
 | Real app, end to end | `desktop/` | `npm run build && npm run e2e` (Linux without a screen: `xvfb-run -a`) |
 | Run the app | `desktop/` | `npm start` |
 | 3D performance | `desktop/` | `npm run perf` (add `-- --short` for a quick look) |
-| Windows folder that runs without installing, from any system | `desktop/` | `npm run portable -- windows` |
+| Windows folder that runs without installing, from any system | `desktop/` | `npm run portable -- windows`. For the owner's computer, put the new `out` as `resources/app/next`, then an empty `next.ready` |
 
 `api/openapi.yaml` is the contract. After changing it: `go generate ./...` in `engine/`, and `npm run generate` in `api/`. CI rejects stale generated code.
 

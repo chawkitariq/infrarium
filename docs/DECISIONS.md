@@ -59,6 +59,7 @@
 | D-54 | Which provider and servers come first: what the owner really uses | **Open** |
 | D-55 | Until something is published, nothing keeps working with an earlier version: no conversion, no old format, no old interface. If the way data is stored changes, the earlier data is set aside, not deleted | Asked by the owner, 2026-12-28; setting it aside is chosen by Claude |
 | D-56 | On the owner's computer, the app stays in one folder and opens from one shortcut. A new version is put beside it and takes its place at the next opening. The data is elsewhere, so it stays | Asked by the owner, 2026-12-28; solution chosen by Claude |
+| D-57 | The 24 rules in `CLAUDE.md` win over the brief and older documents. Two rules of the brief change: all management goes through Infrarium, which keeps the history, instead of code being the only truth; and work stops for approval only before a new milestone of the app | Approved by the owner, 2026-12-28 |
 
 D-46 to D-54 are explained in [As code, or directly](CODE-OR-DIRECT.md).
 
