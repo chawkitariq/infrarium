@@ -22,8 +22,9 @@ type dialect struct {
 	// networkOf names the subnets a resource is in, or else its network.
 	// expected is true when it must be in one, even if the files do not say.
 	networkOf func(*builder, *Resource) (subnets []string, network string, expected bool)
-	traffic   func(*builder)
-	access    func(*builder)
+	// Each of these may be missing.
+	traffic func(*builder)
+	access  func(*builder)
 }
 
 // The order has no meaning.
@@ -33,7 +34,9 @@ func init() {
 	aws.regionAttr, azure.regionAttr = "region", "location"
 	aws.zones, aws.networkOf, aws.traffic, aws.access = awsZones, awsNetworkOf, awsTraffic, awsAccess
 	azure.zones, azure.networkOf, azure.traffic, azure.access = azureZones, azureNetworkOf, azureTraffic, azureAccess
-	dialects = []*dialect{aws, azure}
+	// Cloudflare has neither regions to choose nor networks that hold things.
+	cloudflare.traffic = cloudflareTraffic
+	dialects = []*dialect{aws, azure, cloudflare}
 }
 
 func dialectOf(typ string) *dialect {
@@ -53,7 +56,7 @@ var known = map[string]model.Step{
 	"ovh": {Kind: "cloud", Name: "OVHcloud"}, "scaleway": {Kind: "cloud", Name: "Scaleway"},
 	"openstack": {Kind: "cloud", Name: "OpenStack"}, "linode": {Kind: "cloud", Name: "Linode"}, "vultr": {Kind: "cloud", Name: "Vultr"},
 	"proxmox": {Kind: "site", Name: "Proxmox"}, "vsphere": {Kind: "site", Name: "vSphere"}, "libvirt": {Kind: "site", Name: "libvirt"},
-	"cloudflare": {Kind: "service", Name: "Cloudflare"}, "github": {Kind: "service", Name: "GitHub"},
+	"github":     {Kind: "service", Name: "GitHub"},
 	"kubernetes": {Kind: "service", Name: "Kubernetes"}, "helm": {Kind: "service", Name: "Helm"},
 }
 
@@ -89,6 +92,9 @@ func locate(r *Resource) (provider string, steps []model.Step) {
 		names = []string{d.regionAttr}
 	}
 	for _, k := range names {
+		if k == "" {
+			continue
+		}
 		if v, ok := r.Attrs[k]; ok && v != nil {
 			region, _ = bare(v).(string) // written here, it wins, known or not
 		}

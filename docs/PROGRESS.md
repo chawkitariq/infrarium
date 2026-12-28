@@ -11,20 +11,20 @@
 | 1b One world, built with an agent | Built and tested on Linux, with the new interface the owner approved. Waiting for the owner to try it on Windows |
 | 2 Simulate and cost | Not started |
 | 3 A solid agent; a resource dropped and linked | Not started |
+| 3b Bring what exists into code | Proposed |
 | 4 Act with approval: apply, revisions, destroy, rollback | Not started |
-| 4b Turn into code | Proposed |
 | 5 Autonomy and rules | Not started |
 | 6 Runner, health, repair, concurrency | Not started |
 | 7 Custom experiences, restore, uninstall, packaging | Not started |
 
-**Design only, 2026-12-28:** the owner asked to manage real resources as code or directly, and to turn one into the other. See [As code, or directly](CODE-OR-DIRECT.md). Proposed, no code written.
+**Always as code**, decided by the owner 2026-12-28: see [the design](AS-CODE.md). Only reading, comparing and the preview are built.
 
 ## Needed from the owner
 
 1. Try the app on the Windows computer (shortcut "Infrarium" on the desktop), and `Performance test.cmd` in its folder.
 2. Approve Milestone 1b, or say what to change. Milestone 2 waits for that.
 3. Then yes or no to one GitHub Actions run, for Milestones 1 and 1b together.
-4. Later, before turning the inside of a server into code: WSL on their Windows computer (D-53).
+4. Before the part of milestone 4 that configures servers: WSL on their Windows computer (D-53).
 
 ## What works today
 

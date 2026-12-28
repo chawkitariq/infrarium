@@ -4,7 +4,7 @@ Status: **approved** 2026-12-26 (Milestone 0), then updated.
 
 ## 1. Principles
 
-- The user's Git repository, state backend and cloud are the truth. For a resource managed directly, the provider or server itself is ([proposed](CODE-OR-DIRECT.md)). The database is an index plus the platform's own records.
+- The user's Git repository, state backend and cloud are the truth. The database is an index plus the platform's own records.
 - Three generic nouns: **things**, **links**, **events**. Provider words appear only as data, never as tables or core types.
 - Every displayed value carries its **provenance** and time.
 - Attributes are stored by **allow-list**. Anything else is dropped before it reaches the database.
@@ -140,23 +140,22 @@ Each provider is described by a **dialect** in `engine/adapters/opentofu`: names
 
 Events name the agent that acted. Conversations with a built-in agent are not stored.
 
-## Proposed for managing directly (2026-12-28, not built)
+## Proposals and prices (Milestone 2, built)
 
-From [As code, or directly](CODE-OR-DIRECT.md). Nothing existing is removed.
+| Record | Holds |
+|---|---|
+| **change** | Title, reason, who proposed it and when, state (`ready`, `refused`, `withdrawn`, `replaced`), and its operations: add, change, remove. The preview is never stored: it is worked out from the infrastructure of now |
+| **price** | What a human says one thing costs each month, with its currency, who and when |
+
+What the code of a compared project would do is not a record: it is read from the last comparison.
+
+## To come with [always as code](AS-CODE.md) (not built)
 
 | Record | Added |
 |---|---|
-| **thing** | `manager`: `code`, `direct` or `none`. `managed_by`: the project, when it is code. `last_read` |
-| **change** | Third type, `direct`, and `conversion` |
-| **action** | The catalogue entry, or `free`; tool; argument list with secrets removed; connection name; order in the change |
-| **reading** | Resource, allow-listed values, time, a digest of what the plan relied on, and what could not be read |
-| **effect** | What changes, and its `certainty`: `calculated`, `estimated` or `unknown`, with its source |
-| **undo** | `yes`, `from_backup` or `no`; the opposite action; the backup reference |
-| **conversion** | Resources, target format, commit, proof, readings A and B, properties not verified, resources left out and why |
-| **revision** | For a direct change: actions and readings instead of a commit and a plan digest. The same timeline holds both |
+| **reading** | Resource, allow-listed values, time, and what could not be read |
+| **bringing in** | Resources, format, commit, proof, readings A and B, properties not verified, resources left out and why |
+| **difference** | A change made elsewhere: value in the code, value read, and what the human chose |
 
-- `certainty` is about an effect and `provenance` about a value. A calculated effect gives `planned` values, an estimated one `estimated`. An unknown effect gives no value at all.
-- A free command that contains a secret is refused, not stored: secrets are passed by name. Detection is best effort, so the human sees the text before it is recorded.
-- An earlier secret value is recorded as "not kept", which makes that setting impossible to undo.
-- The catalogue is part of the program, not user data. A version of it is recorded with each action.
-- After a computer reset, direct resources are found again by reading. Their history comes from the export file, since Git does not hold it.
+`certainty` is about an effect and `provenance` about a value. A calculated effect gives `planned` values, an estimated one `estimated`. An unknown effect gives no value at all.
+

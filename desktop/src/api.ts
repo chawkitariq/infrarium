@@ -513,6 +513,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Changes that wait for a decision: what was proposed, and what the code of a compared project would do */
+        get: operations["listChanges"];
+        put?: never;
+        /** Propose a change of the real infrastructure, for a human to see and decide. Nothing real changes */
+        post: operations["proposeChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/changes/{changeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                changeId: string;
+            };
+            cookie?: never;
+        };
+        /** What a change would do, worked out against the infrastructure of now */
+        get: operations["getChange"];
+        put?: never;
+        post?: never;
+        /** Refuse a proposal, or withdraw one's own. An agent can only withdraw its own */
+        delete: operations["closeChange"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What things cost each month, and how that is known. Worked out by the engine, from prices with a date */
+        get: operations["getCosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/costs/{thingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thingId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Say what one thing costs each month. It wins over the public price */
+        put: operations["setPrice"];
+        post?: never;
+        /** Forget one's own price */
+        delete: operations["removePrice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Known mistakes in how things are laid out. Nothing found does not mean that all is well */
+        get: operations["checkDesign"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work": {
         parameters: {
             query?: never;
@@ -663,6 +755,8 @@ export interface components {
             file?: string;
             line?: number;
             facts: components["schemas"]["Fact"][];
+            /** @description The values that a change replaces */
+            was?: components["schemas"]["Fact"][];
         };
         Link: {
             from: string;
@@ -788,6 +882,11 @@ export interface components {
             /** @enum {string} */
             origin: "code" | "hand";
             suggested: boolean;
+            /**
+             * @description In the preview of a change
+             * @enum {string}
+             */
+            change?: "added" | "cut";
         };
         World: {
             places: components["schemas"]["Place"][];
@@ -838,6 +937,157 @@ export interface components {
             direct: components["schemas"]["WorldLink"][];
             /** @description What the reading could not work out */
             notes: string[];
+        };
+        Operation: {
+            /** @enum {string} */
+            do: "add" | "change" | "remove";
+            /** @description A short name for what is added. Later operations can use it as an id */
+            ref?: string;
+            /** @description What is changed or removed. A place or a network goes with all it holds */
+            id?: string;
+            /**
+             * @description Of what is added
+             * @enum {string}
+             */
+            sort?: "place" | "thing" | "link";
+            /** @description The same words as in NewItem */
+            kind?: string;
+            /** @description The resource type of the provider in OpenTofu, such as aws_instance. It gives a price and better consequences */
+            type?: string;
+            name?: string;
+            provider?: string;
+            parent?: string;
+            from?: string;
+            to?: string;
+            /** @description With the names used in the world: Size, Engine, Storage (GB), Standby copy, Zone. Never a secret */
+            facts?: components["schemas"]["NamedValue"][];
+        };
+        NewChange: {
+            title: string;
+            why?: string;
+            /** @description An earlier proposal that this one takes the place of */
+            replaces?: string;
+            operations: components["schemas"]["Operation"][];
+        };
+        Change: {
+            id: string;
+            /** @description Of a proposal. For a compared project, its name */
+            title: string;
+            why?: string;
+            /** Format: date-time */
+            at: string;
+            /**
+             * @description Who proposed it. Missing for a compared project
+             * @enum {string}
+             */
+            actor?: "human" | "agent";
+            agentName?: string;
+            /** @description The compared project, when this is what its code would do */
+            project?: string;
+            /**
+             * @description outdated: what it needs is no longer there
+             * @enum {string}
+             */
+            state: "ready" | "outdated" | "refused" | "withdrawn" | "replaced";
+        };
+        Effect: {
+            id: string;
+            /** @enum {string} */
+            does: "create" | "update" | "replace" | "delete";
+            /**
+             * @description calculated: by the tool that would do it. estimated: from what Infrarium knows
+             * @enum {string}
+             */
+            certainty: "calculated" | "estimated" | "unknown";
+        };
+        /** @description Something the change does beyond itself. Read from the known links: others may exist */
+        Hit: {
+            id: string;
+            /** @enum {string} */
+            what: "loses" | "stops" | "unreached" | "unprotected" | "waits" | "may_stop";
+            /** @description The thing it comes from */
+            about?: string;
+        };
+        Finding: {
+            id: string;
+            /** @enum {string} */
+            what: "one_zone" | "public_database" | "no_way_out" | "same_addresses";
+            about?: string;
+        };
+        Total: {
+            currency: string;
+            /** Format: double */
+            monthly: number;
+            /**
+             * Format: double
+             * @description In a change: the cost of the same things before it
+             */
+            before?: number;
+        };
+        ThingCost: {
+            id: string;
+            /**
+             * Format: double
+             * @description Missing when it is not known
+             */
+            monthly?: number;
+            currency?: string;
+            /** @enum {string} */
+            source: "official" | "own" | "none";
+            /** @description Of the price */
+            date?: string;
+            assumes: ("all_month" | "linux" | "without_disk" | "without_speed" | "without_backups" | "traffic" | "without_traffic" | "without_servers" | "without_requests" | "free")[];
+            /**
+             * @description Why it is not known
+             * @enum {string}
+             */
+            why?: "no_price" | "usage" | "size" | "region" | "not_listed";
+        };
+        Saving: {
+            id: string;
+            /** @enum {string} */
+            what: "newer_disk";
+            /** Format: double */
+            monthly?: number;
+            currency?: string;
+        };
+        Costs: {
+            /** @description One for each currency. They are never added together */
+            totals: components["schemas"]["Total"][];
+            /** @description Things whose price is not known. The totals do not count them */
+            unknown: number;
+            /** Format: double */
+            traffic: number;
+            /** @description The largest first */
+            items: components["schemas"]["ThingCost"][];
+            savings: components["schemas"]["Saving"][];
+        };
+        OwnPrice: {
+            /** Format: double */
+            monthly: number;
+            /** @description Three letters, such as EUR */
+            currency: string;
+        };
+        ChangePreview: {
+            change: components["schemas"]["Change"];
+            /** @description In the order they would happen */
+            effects: components["schemas"]["Effect"][];
+            /** @description The worst first */
+            hits: components["schemas"]["Hit"][];
+            /** @description New ways in from the internet */
+            opens: components["schemas"]["WorldLink"][];
+            /** @description Access rules change, and what they let in before and after was not compared */
+            accessUnclear: boolean;
+            /** @description Things whose data goes away */
+            lost: string[];
+            dataUnclear: boolean;
+            /** @description Of what changes, before and after */
+            costs: components["schemas"]["Total"][];
+            /** @description Things of the change whose price is not known, before or after */
+            costUnknown: number;
+            /** @description Mistakes that the change would bring */
+            findings: components["schemas"]["Finding"][];
+            world: components["schemas"]["World"];
         };
         View: {
             /** @description Id of the place that is open. Missing at the top */
@@ -1868,6 +2118,196 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["View"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    proposeChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewChange"];
+            };
+        };
+        responses: {
+            /** @description What it would do */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangePreview"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                changeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What it would do */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangePreview"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    closeChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                changeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The changes that still wait */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getCosts: {
+        parameters: {
+            query?: {
+                within?: string;
+                /** @description GB that each public load balancer sends out in a month. 100 when missing */
+                traffic?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Costs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Costs"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnPrice"];
+            };
+        };
+        responses: {
+            /** @description Its cost */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThingCost"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    removePrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its cost */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThingCost"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    checkDesign: {
+        parameters: {
+            query?: {
+                within?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Finding"][];
                 };
             };
             default: components["responses"]["Problem"];

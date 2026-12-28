@@ -59,6 +59,7 @@ type Resource struct {
 	Lifecycle string
 	Observed  *time.Time
 	Changing  map[string]bool
+	Before    map[string]any // the shown values that the code would change
 }
 
 type StaticResult struct {

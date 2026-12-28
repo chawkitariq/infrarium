@@ -15,11 +15,11 @@ type Caller struct {
 
 // HumanOnly lists the operations refused to agents. A test keeps it equal to
 // the x-human-only marks of the API contract.
-var HumanOnly = []string{"trustProject", "confirmItem", "askItem", "answerRequest", "addAgent", "changeAgent", "removeAgent", "renewKey", "chooseAI", "setView"}
+var HumanOnly = []string{"trustProject", "confirmItem", "askItem", "answerRequest", "addAgent", "changeAgent", "removeAgent", "renewKey", "chooseAI", "setView", "setPrice", "removePrice"}
 
 // limited lists all that an agent with chosen places may do. Each of these
 // operations keeps to those places. Anything new is refused until it does.
-var limited = []string{"getStatus", "getWorld", "explainAccess", "addItem", "changeItem", "removeItem", "getView", "sayWork", "show", "askHuman", "listRequests", "getSelf", "recordUsage"}
+var limited = []string{"getStatus", "getWorld", "explainAccess", "addItem", "changeItem", "removeItem", "getView", "sayWork", "show", "askHuman", "listRequests", "getSelf", "recordUsage", "listChanges", "proposeChange", "getChange", "closeChange", "getCosts", "checkDesign"}
 
 var allOperations = []string{"*"}
 

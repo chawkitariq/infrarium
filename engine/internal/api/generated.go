@@ -83,6 +83,51 @@ func (e AccessResult) Valid() bool {
 	}
 }
 
+// Defines values for ChangeActor.
+const (
+	ChangeActorAgent ChangeActor = "agent"
+	ChangeActorHuman ChangeActor = "human"
+)
+
+// Valid indicates whether the value is a known member of the ChangeActor enum.
+func (e ChangeActor) Valid() bool {
+	switch e {
+	case ChangeActorAgent:
+		return true
+	case ChangeActorHuman:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChangeState.
+const (
+	Outdated  ChangeState = "outdated"
+	Ready     ChangeState = "ready"
+	Refused   ChangeState = "refused"
+	Replaced  ChangeState = "replaced"
+	Withdrawn ChangeState = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the ChangeState enum.
+func (e ChangeState) Valid() bool {
+	switch e {
+	case Outdated:
+		return true
+	case Ready:
+		return true
+	case Refused:
+		return true
+	case Replaced:
+		return true
+	case Withdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DetectionTool.
 const (
 	DetectionToolOpentofu  DetectionTool = "opentofu"
@@ -98,6 +143,51 @@ func (e DetectionTool) Valid() bool {
 	case DetectionToolTerraform:
 		return true
 	case DetectionToolUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EffectCertainty.
+const (
+	EffectCertaintyCalculated EffectCertainty = "calculated"
+	EffectCertaintyEstimated  EffectCertainty = "estimated"
+	EffectCertaintyUnknown    EffectCertainty = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the EffectCertainty enum.
+func (e EffectCertainty) Valid() bool {
+	switch e {
+	case EffectCertaintyCalculated:
+		return true
+	case EffectCertaintyEstimated:
+		return true
+	case EffectCertaintyUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EffectDoes.
+const (
+	EffectDoesCreate  EffectDoes = "create"
+	EffectDoesDelete  EffectDoes = "delete"
+	EffectDoesReplace EffectDoes = "replace"
+	EffectDoesUpdate  EffectDoes = "update"
+)
+
+// Valid indicates whether the value is a known member of the EffectDoes enum.
+func (e EffectDoes) Valid() bool {
+	switch e {
+	case EffectDoesCreate:
+		return true
+	case EffectDoesDelete:
+		return true
+	case EffectDoesReplace:
+		return true
+	case EffectDoesUpdate:
 		return true
 	default:
 		return false
@@ -137,6 +227,60 @@ func (e EventUndo) Valid() bool {
 	case Done:
 		return true
 	case Possible:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FindingWhat.
+const (
+	NoWayOut       FindingWhat = "no_way_out"
+	OneZone        FindingWhat = "one_zone"
+	PublicDatabase FindingWhat = "public_database"
+	SameAddresses  FindingWhat = "same_addresses"
+)
+
+// Valid indicates whether the value is a known member of the FindingWhat enum.
+func (e FindingWhat) Valid() bool {
+	switch e {
+	case NoWayOut:
+		return true
+	case OneZone:
+		return true
+	case PublicDatabase:
+		return true
+	case SameAddresses:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HitWhat.
+const (
+	Loses       HitWhat = "loses"
+	MayStop     HitWhat = "may_stop"
+	Stops       HitWhat = "stops"
+	Unprotected HitWhat = "unprotected"
+	Unreached   HitWhat = "unreached"
+	Waits       HitWhat = "waits"
+)
+
+// Valid indicates whether the value is a known member of the HitWhat enum.
+func (e HitWhat) Valid() bool {
+	switch e {
+	case Loses:
+		return true
+	case MayStop:
+		return true
+	case Stops:
+		return true
+	case Unprotected:
+		return true
+	case Unreached:
+		return true
+	case Waits:
 		return true
 	default:
 		return false
@@ -218,6 +362,48 @@ func (e NewItemSort) Valid() bool {
 	case NewItemSortPlace:
 		return true
 	case NewItemSortThing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OperationDo.
+const (
+	OperationDoAdd    OperationDo = "add"
+	OperationDoChange OperationDo = "change"
+	OperationDoRemove OperationDo = "remove"
+)
+
+// Valid indicates whether the value is a known member of the OperationDo enum.
+func (e OperationDo) Valid() bool {
+	switch e {
+	case OperationDoAdd:
+		return true
+	case OperationDoChange:
+		return true
+	case OperationDoRemove:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OperationSort.
+const (
+	OperationSortLink  OperationSort = "link"
+	OperationSortPlace OperationSort = "place"
+	OperationSortThing OperationSort = "thing"
+)
+
+// Valid indicates whether the value is a known member of the OperationSort enum.
+func (e OperationSort) Valid() bool {
+	switch e {
+	case OperationSortLink:
+		return true
+	case OperationSortPlace:
+		return true
+	case OperationSortThing:
 		return true
 	default:
 		return false
@@ -326,6 +512,21 @@ func (e Provenance) Valid() bool {
 	case ProvenancePlanned:
 		return true
 	case ProvenanceSimulated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavingWhat.
+const (
+	NewerDisk SavingWhat = "newer_disk"
+)
+
+// Valid indicates whether the value is a known member of the SavingWhat enum.
+func (e SavingWhat) Valid() bool {
+	switch e {
+	case NewerDisk:
 		return true
 	default:
 		return false
@@ -491,6 +692,114 @@ func (e ThingTier) Valid() bool {
 	case ThingTierPublic:
 		return true
 	case ThingTierUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThingCostAssumes.
+const (
+	AllMonth        ThingCostAssumes = "all_month"
+	Free            ThingCostAssumes = "free"
+	Linux           ThingCostAssumes = "linux"
+	Traffic         ThingCostAssumes = "traffic"
+	WithoutBackups  ThingCostAssumes = "without_backups"
+	WithoutDisk     ThingCostAssumes = "without_disk"
+	WithoutRequests ThingCostAssumes = "without_requests"
+	WithoutServers  ThingCostAssumes = "without_servers"
+	WithoutSpeed    ThingCostAssumes = "without_speed"
+	WithoutTraffic  ThingCostAssumes = "without_traffic"
+)
+
+// Valid indicates whether the value is a known member of the ThingCostAssumes enum.
+func (e ThingCostAssumes) Valid() bool {
+	switch e {
+	case AllMonth:
+		return true
+	case Free:
+		return true
+	case Linux:
+		return true
+	case Traffic:
+		return true
+	case WithoutBackups:
+		return true
+	case WithoutDisk:
+		return true
+	case WithoutRequests:
+		return true
+	case WithoutServers:
+		return true
+	case WithoutSpeed:
+		return true
+	case WithoutTraffic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThingCostSource.
+const (
+	None     ThingCostSource = "none"
+	Official ThingCostSource = "official"
+	Own      ThingCostSource = "own"
+)
+
+// Valid indicates whether the value is a known member of the ThingCostSource enum.
+func (e ThingCostSource) Valid() bool {
+	switch e {
+	case None:
+		return true
+	case Official:
+		return true
+	case Own:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThingCostWhy.
+const (
+	ThingCostWhyNoPrice   ThingCostWhy = "no_price"
+	ThingCostWhyNotListed ThingCostWhy = "not_listed"
+	ThingCostWhyRegion    ThingCostWhy = "region"
+	ThingCostWhySize      ThingCostWhy = "size"
+	ThingCostWhyUsage     ThingCostWhy = "usage"
+)
+
+// Valid indicates whether the value is a known member of the ThingCostWhy enum.
+func (e ThingCostWhy) Valid() bool {
+	switch e {
+	case ThingCostWhyNoPrice:
+		return true
+	case ThingCostWhyNotListed:
+		return true
+	case ThingCostWhyRegion:
+		return true
+	case ThingCostWhySize:
+		return true
+	case ThingCostWhyUsage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorldLinkChange.
+const (
+	Added WorldLinkChange = "added"
+	Cut   WorldLinkChange = "cut"
+)
+
+// Valid indicates whether the value is a known member of the WorldLinkChange enum.
+func (e WorldLinkChange) Valid() bool {
+	switch e {
+	case Added:
+		return true
+	case Cut:
 		return true
 	default:
 		return false
@@ -837,10 +1146,79 @@ type Answer struct {
 	Text string `json:"text"`
 }
 
+// Change defines model for Change.
+type Change struct {
+	// Actor Who proposed it. Missing for a compared project
+	Actor     *ChangeActor `json:"actor,omitempty"`
+	AgentName *string      `json:"agentName,omitempty"`
+	At        time.Time    `json:"at"`
+	ID        string       `json:"id"`
+
+	// Project The compared project, when this is what its code would do
+	Project *string `json:"project,omitempty"`
+
+	// State outdated: what it needs is no longer there
+	State ChangeState `json:"state"`
+
+	// Title Of a proposal. For a compared project, its name
+	Title string  `json:"title"`
+	Why   *string `json:"why,omitempty"`
+}
+
+// ChangeActor Who proposed it. Missing for a compared project
+type ChangeActor string
+
+// ChangeState outdated: what it needs is no longer there
+type ChangeState string
+
+// ChangePreview defines model for ChangePreview.
+type ChangePreview struct {
+	// AccessUnclear Access rules change, and what they let in before and after was not compared
+	AccessUnclear bool   `json:"accessUnclear"`
+	Change        Change `json:"change"`
+
+	// CostUnknown Things of the change whose price is not known, before or after
+	CostUnknown int `json:"costUnknown"`
+
+	// Costs Of what changes, before and after
+	Costs       []Total `json:"costs"`
+	DataUnclear bool    `json:"dataUnclear"`
+
+	// Effects In the order they would happen
+	Effects []Effect `json:"effects"`
+
+	// Findings Mistakes that the change would bring
+	Findings []Finding `json:"findings"`
+
+	// Hits The worst first
+	Hits []Hit `json:"hits"`
+
+	// Lost Things whose data goes away
+	Lost []string `json:"lost"`
+
+	// Opens New ways in from the internet
+	Opens []WorldLink `json:"opens"`
+	World World       `json:"world"`
+}
+
 // Connection A sign-in the user already has, by name only
 type Connection struct {
 	Name     string `json:"name"`
 	Provider string `json:"provider"`
+}
+
+// Costs defines model for Costs.
+type Costs struct {
+	// Items The largest first
+	Items   []ThingCost `json:"items"`
+	Savings []Saving    `json:"savings"`
+
+	// Totals One for each currency. They are never added together
+	Totals  []Total `json:"totals"`
+	Traffic float64 `json:"traffic"`
+
+	// Unknown Things whose price is not known. The totals do not count them
+	Unknown int `json:"unknown"`
 }
 
 // DetectRequest defines model for DetectRequest.
@@ -863,6 +1241,20 @@ type Discovery struct {
 	Connections []Connection `json:"connections"`
 	SSHHosts    []string     `json:"sshHosts"`
 }
+
+// Effect defines model for Effect.
+type Effect struct {
+	// Certainty calculated: by the tool that would do it. estimated: from what Infrarium knows
+	Certainty EffectCertainty `json:"certainty"`
+	Does      EffectDoes      `json:"does"`
+	ID        string          `json:"id"`
+}
+
+// EffectCertainty calculated: by the tool that would do it. estimated: from what Infrarium knows
+type EffectCertainty string
+
+// EffectDoes defines model for Effect.Does.
+type EffectDoes string
 
 // Environment defines model for Environment.
 type Environment struct {
@@ -919,6 +1311,27 @@ type Fact struct {
 	Provenance Provenance `json:"provenance"`
 	Value      string     `json:"value"`
 }
+
+// Finding defines model for Finding.
+type Finding struct {
+	About *string     `json:"about,omitempty"`
+	ID    string      `json:"id"`
+	What  FindingWhat `json:"what"`
+}
+
+// FindingWhat defines model for Finding.What.
+type FindingWhat string
+
+// Hit Something the change does beyond itself. Read from the known links: others may exist
+type Hit struct {
+	// About The thing it comes from
+	About *string `json:"about,omitempty"`
+	ID    string  `json:"id"`
+	What  HitWhat `json:"what"`
+}
+
+// HitWhat defines model for Hit.What.
+type HitWhat string
 
 // ImportRequest defines model for ImportRequest.
 type ImportRequest struct {
@@ -998,6 +1411,16 @@ type NewAgent struct {
 	Program *string `json:"program,omitempty"`
 }
 
+// NewChange defines model for NewChange.
+type NewChange struct {
+	Operations []Operation `json:"operations"`
+
+	// Replaces An earlier proposal that this one takes the place of
+	Replaces *string `json:"replaces,omitempty"`
+	Title    string  `json:"title"`
+	Why      *string `json:"why,omitempty"`
+}
+
 // NewItem defines model for NewItem.
 type NewItem struct {
 	// Facts Of a thing: what is known about it, such as its size or its system. Never a secret
@@ -1033,6 +1456,47 @@ type NewWork struct {
 
 	// Title The step, in a few words. Empty when the work is over
 	Title string `json:"title"`
+}
+
+// Operation defines model for Operation.
+type Operation struct {
+	Do OperationDo `json:"do"`
+
+	// Facts With the names used in the world: Size, Engine, Storage (GB), Standby copy, Zone. Never a secret
+	Facts *[]NamedValue `json:"facts,omitempty"`
+	From  *string       `json:"from,omitempty"`
+
+	// ID What is changed or removed. A place or a network goes with all it holds
+	ID *string `json:"id,omitempty"`
+
+	// Kind The same words as in NewItem
+	Kind     *string `json:"kind,omitempty"`
+	Name     *string `json:"name,omitempty"`
+	Parent   *string `json:"parent,omitempty"`
+	Provider *string `json:"provider,omitempty"`
+
+	// Ref A short name for what is added. Later operations can use it as an id
+	Ref *string `json:"ref,omitempty"`
+
+	// Sort Of what is added
+	Sort *OperationSort `json:"sort,omitempty"`
+	To   *string        `json:"to,omitempty"`
+
+	// Type The resource type of the provider in OpenTofu, such as aws_instance. It gives a price and better consequences
+	Type *string `json:"type,omitempty"`
+}
+
+// OperationDo defines model for Operation.Do.
+type OperationDo string
+
+// OperationSort Of what is added
+type OperationSort string
+
+// OwnPrice defines model for OwnPrice.
+type OwnPrice struct {
+	// Currency Three letters, such as EUR
+	Currency string  `json:"currency"`
+	Monthly  float64 `json:"monthly"`
 }
 
 // Place defines model for Place.
@@ -1110,6 +1574,17 @@ type Request struct {
 	ID         string     `json:"id"`
 	Text       string     `json:"text"`
 }
+
+// Saving defines model for Saving.
+type Saving struct {
+	Currency *string    `json:"currency,omitempty"`
+	ID       string     `json:"id"`
+	Monthly  *float64   `json:"monthly,omitempty"`
+	What     SavingWhat `json:"what"`
+}
+
+// SavingWhat defines model for Saving.What.
+type SavingWhat string
 
 // Scene defines model for Scene.
 type Scene struct {
@@ -1202,6 +1677,9 @@ type Thing struct {
 	Tier       *ThingTier      `json:"tier,omitempty"`
 	Type       string          `json:"type"`
 
+	// Was The values that a change replaces
+	Was *[]Fact `json:"was,omitempty"`
+
 	// Zone Availability zone
 	Zone *string `json:"zone,omitempty"`
 }
@@ -1221,11 +1699,45 @@ type ThingProminence string
 // ThingTier defines model for Thing.Tier.
 type ThingTier string
 
+// ThingCost defines model for ThingCost.
+type ThingCost struct {
+	Assumes  []ThingCostAssumes `json:"assumes"`
+	Currency *string            `json:"currency,omitempty"`
+
+	// Date Of the price
+	Date *string `json:"date,omitempty"`
+	ID   string  `json:"id"`
+
+	// Monthly Missing when it is not known
+	Monthly *float64        `json:"monthly,omitempty"`
+	Source  ThingCostSource `json:"source"`
+
+	// Why Why it is not known
+	Why *ThingCostWhy `json:"why,omitempty"`
+}
+
+// ThingCostAssumes defines model for ThingCost.Assumes.
+type ThingCostAssumes string
+
+// ThingCostSource defines model for ThingCost.Source.
+type ThingCostSource string
+
+// ThingCostWhy Why it is not known
+type ThingCostWhy string
+
 // Tool defines model for Tool.
 type Tool struct {
 	Found   bool    `json:"found"`
 	Name    string  `json:"name"`
 	Version *string `json:"version,omitempty"`
+}
+
+// Total defines model for Total.
+type Total struct {
+	// Before In a change: the cost of the same things before it
+	Before   *float64 `json:"before,omitempty"`
+	Currency string   `json:"currency"`
+	Monthly  float64  `json:"monthly"`
 }
 
 // TrustRequest defines model for TrustRequest.
@@ -1281,7 +1793,9 @@ type World struct {
 
 // WorldLink defines model for WorldLink.
 type WorldLink struct {
-	From string `json:"from"`
+	// Change In the preview of a change
+	Change *WorldLinkChange `json:"change,omitempty"`
+	From   string           `json:"from"`
 
 	// ID Of an item declared by hand
 	ID         *string         `json:"id,omitempty"`
@@ -1292,6 +1806,9 @@ type WorldLink struct {
 	Suggested  bool            `json:"suggested"`
 	To         string          `json:"to"`
 }
+
+// WorldLinkChange In the preview of a change
+type WorldLinkChange string
 
 // WorldLinkKind defines model for WorldLink.Kind.
 type WorldLinkKind string
@@ -1336,6 +1853,9 @@ type WorldThing struct {
 	Suggested bool            `json:"suggested"`
 	Tier      *WorldThingTier `json:"tier,omitempty"`
 	Type      string          `json:"type"`
+
+	// Was The values that a change replaces
+	Was *[]Fact `json:"was,omitempty"`
 
 	// Zone Availability zone
 	Zone *string `json:"zone,omitempty"`
@@ -1385,6 +1905,19 @@ type ListActivityParams struct {
 	Target *string `form:"target,omitempty" json:"target,omitempty"`
 }
 
+// CheckDesignParams defines parameters for CheckDesign.
+type CheckDesignParams struct {
+	Within *string `form:"within,omitempty" json:"within,omitempty"`
+}
+
+// GetCostsParams defines parameters for GetCosts.
+type GetCostsParams struct {
+	Within *string `form:"within,omitempty" json:"within,omitempty"`
+
+	// Traffic GB that each public load balancer sends out in a month. 100 when missing
+	Traffic *float64 `form:"traffic,omitempty" json:"traffic,omitempty"`
+}
+
 // StreamEventsParams defines parameters for StreamEvents.
 type StreamEventsParams struct {
 	After *int64 `form:"after,omitempty" json:"after,omitempty"`
@@ -1404,6 +1937,12 @@ type ChangeAgentJSONRequestBody = AgentChange
 
 // ChooseAIJSONRequestBody defines body for ChooseAI for application/json ContentType.
 type ChooseAIJSONRequestBody = NewAIChoice
+
+// ProposeChangeJSONRequestBody defines body for ProposeChange for application/json ContentType.
+type ProposeChangeJSONRequestBody = NewChange
+
+// SetPriceJSONRequestBody defines body for SetPrice for application/json ContentType.
+type SetPriceJSONRequestBody = OwnPrice
 
 // DetectJSONRequestBody defines body for Detect for application/json ContentType.
 type DetectJSONRequestBody = DetectRequest
@@ -1473,6 +2012,30 @@ type ServerInterface interface {
 	// ChooseAI Choose the one family of AI, for the agents that connect and for those inside Infrarium. Refused while an agent of another family has an access
 	// (PUT /v1/ai)
 	ChooseAI(w http.ResponseWriter, r *http.Request)
+	// ListChanges Changes that wait for a decision: what was proposed, and what the code of a compared project would do
+	// (GET /v1/changes)
+	ListChanges(w http.ResponseWriter, r *http.Request)
+	// ProposeChange Propose a change of the real infrastructure, for a human to see and decide. Nothing real changes
+	// (POST /v1/changes)
+	ProposeChange(w http.ResponseWriter, r *http.Request)
+	// CloseChange Refuse a proposal, or withdraw one's own. An agent can only withdraw its own
+	// (DELETE /v1/changes/{changeId})
+	CloseChange(w http.ResponseWriter, r *http.Request, changeID string)
+	// GetChange What a change would do, worked out against the infrastructure of now
+	// (GET /v1/changes/{changeId})
+	GetChange(w http.ResponseWriter, r *http.Request, changeID string)
+	// CheckDesign Known mistakes in how things are laid out. Nothing found does not mean that all is well
+	// (GET /v1/checks)
+	CheckDesign(w http.ResponseWriter, r *http.Request, params CheckDesignParams)
+	// GetCosts What things cost each month, and how that is known. Worked out by the engine, from prices with a date
+	// (GET /v1/costs)
+	GetCosts(w http.ResponseWriter, r *http.Request, params GetCostsParams)
+	// RemovePrice Forget one's own price
+	// (DELETE /v1/costs/{thingId})
+	RemovePrice(w http.ResponseWriter, r *http.Request, thingID string)
+	// SetPrice Say what one thing costs each month. It wins over the public price
+	// (PUT /v1/costs/{thingId})
+	SetPrice(w http.ResponseWriter, r *http.Request, thingID string)
 	// Detect Look for infrastructure projects in a folder, without running anything
 	// (POST /v1/detect)
 	Detect(w http.ResponseWriter, r *http.Request)
@@ -1827,6 +2390,217 @@ func (siw *ServerInterfaceWrapper) ChooseAI(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChooseAI(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListChanges operation middleware
+func (siw *ServerInterfaceWrapper) ListChanges(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListChanges(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ProposeChange operation middleware
+func (siw *ServerInterfaceWrapper) ProposeChange(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ProposeChange(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CloseChange operation middleware
+func (siw *ServerInterfaceWrapper) CloseChange(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "changeId" -------------
+	var changeID string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "changeId", r.PathValue("changeId"), &changeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CloseChange(w, r, changeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetChange operation middleware
+func (siw *ServerInterfaceWrapper) GetChange(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "changeId" -------------
+	var changeID string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "changeId", r.PathValue("changeId"), &changeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetChange(w, r, changeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckDesign operation middleware
+func (siw *ServerInterfaceWrapper) CheckDesign(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CheckDesignParams
+
+	// ------------- Optional query parameter "within" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "within", r.URL.Query(), &params.Within, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "within"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "within", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckDesign(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCosts operation middleware
+func (siw *ServerInterfaceWrapper) GetCosts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCostsParams
+
+	// ------------- Optional query parameter "within" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "within", r.URL.Query(), &params.Within, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "within"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "within", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "traffic" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "traffic", r.URL.Query(), &params.Traffic, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "traffic"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "traffic", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCosts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemovePrice operation middleware
+func (siw *ServerInterfaceWrapper) RemovePrice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "thingId" -------------
+	var thingID string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "thingId", r.PathValue("thingId"), &thingID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "thingId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemovePrice(w, r, thingID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetPrice operation middleware
+func (siw *ServerInterfaceWrapper) SetPrice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "thingId" -------------
+	var thingID string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "thingId", r.PathValue("thingId"), &thingID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "thingId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetPrice(w, r, thingID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2568,6 +3342,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/activity/{seq}/undo", wrapper.UndoChange)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/view", wrapper.GetView)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/view", wrapper.SetView)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/changes", wrapper.ListChanges)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/changes", wrapper.ProposeChange)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/changes/{changeId}", wrapper.CloseChange)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/changes/{changeId}", wrapper.GetChange)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/costs", wrapper.GetCosts)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/costs/{thingId}", wrapper.RemovePrice)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/costs/{thingId}", wrapper.SetPrice)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/checks", wrapper.CheckDesign)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/work", wrapper.ListWork)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/work", wrapper.SayWork)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/events", wrapper.StreamEvents)
@@ -2955,6 +3737,318 @@ type ChooseAIdefaultJSONResponse struct {
 }
 
 func (response ChooseAIdefaultJSONResponse) VisitChooseAIResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListChangesRequestObject struct {
+}
+
+type ListChangesResponseObject interface {
+	VisitListChangesResponse(w http.ResponseWriter) error
+}
+
+type ListChanges200JSONResponse []Change
+
+func (response ListChanges200JSONResponse) VisitListChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListChangesdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListChangesdefaultJSONResponse) VisitListChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProposeChangeRequestObject struct {
+	Body *ProposeChangeJSONRequestBody
+}
+
+type ProposeChangeResponseObject interface {
+	VisitProposeChangeResponse(w http.ResponseWriter) error
+}
+
+type ProposeChange200JSONResponse ChangePreview
+
+func (response ProposeChange200JSONResponse) VisitProposeChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProposeChangedefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ProposeChangedefaultJSONResponse) VisitProposeChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseChangeRequestObject struct {
+	ChangeID string `json:"changeId"`
+}
+
+type CloseChangeResponseObject interface {
+	VisitCloseChangeResponse(w http.ResponseWriter) error
+}
+
+type CloseChange200JSONResponse []Change
+
+func (response CloseChange200JSONResponse) VisitCloseChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseChangedefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CloseChangedefaultJSONResponse) VisitCloseChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetChangeRequestObject struct {
+	ChangeID string `json:"changeId"`
+}
+
+type GetChangeResponseObject interface {
+	VisitGetChangeResponse(w http.ResponseWriter) error
+}
+
+type GetChange200JSONResponse ChangePreview
+
+func (response GetChange200JSONResponse) VisitGetChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetChangedefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetChangedefaultJSONResponse) VisitGetChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckDesignRequestObject struct {
+	Params CheckDesignParams
+}
+
+type CheckDesignResponseObject interface {
+	VisitCheckDesignResponse(w http.ResponseWriter) error
+}
+
+type CheckDesign200JSONResponse []Finding
+
+func (response CheckDesign200JSONResponse) VisitCheckDesignResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckDesigndefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CheckDesigndefaultJSONResponse) VisitCheckDesignResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCostsRequestObject struct {
+	Params GetCostsParams
+}
+
+type GetCostsResponseObject interface {
+	VisitGetCostsResponse(w http.ResponseWriter) error
+}
+
+type GetCosts200JSONResponse Costs
+
+func (response GetCosts200JSONResponse) VisitGetCostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCostsdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetCostsdefaultJSONResponse) VisitGetCostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemovePriceRequestObject struct {
+	ThingID string `json:"thingId"`
+}
+
+type RemovePriceResponseObject interface {
+	VisitRemovePriceResponse(w http.ResponseWriter) error
+}
+
+type RemovePrice200JSONResponse ThingCost
+
+func (response RemovePrice200JSONResponse) VisitRemovePriceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemovePricedefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RemovePricedefaultJSONResponse) VisitRemovePriceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPriceRequestObject struct {
+	ThingID string `json:"thingId"`
+	Body    *SetPriceJSONRequestBody
+}
+
+type SetPriceResponseObject interface {
+	VisitSetPriceResponse(w http.ResponseWriter) error
+}
+
+type SetPrice200JSONResponse ThingCost
+
+func (response SetPrice200JSONResponse) VisitSetPriceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPricedefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetPricedefaultJSONResponse) VisitSetPriceResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -4119,6 +5213,30 @@ type StrictServerInterface interface {
 	// ChooseAI Choose the one family of AI, for the agents that connect and for those inside Infrarium. Refused while an agent of another family has an access
 	// (PUT /v1/ai)
 	ChooseAI(ctx context.Context, request ChooseAIRequestObject) (ChooseAIResponseObject, error)
+	// ListChanges Changes that wait for a decision: what was proposed, and what the code of a compared project would do
+	// (GET /v1/changes)
+	ListChanges(ctx context.Context, request ListChangesRequestObject) (ListChangesResponseObject, error)
+	// ProposeChange Propose a change of the real infrastructure, for a human to see and decide. Nothing real changes
+	// (POST /v1/changes)
+	ProposeChange(ctx context.Context, request ProposeChangeRequestObject) (ProposeChangeResponseObject, error)
+	// CloseChange Refuse a proposal, or withdraw one's own. An agent can only withdraw its own
+	// (DELETE /v1/changes/{changeId})
+	CloseChange(ctx context.Context, request CloseChangeRequestObject) (CloseChangeResponseObject, error)
+	// GetChange What a change would do, worked out against the infrastructure of now
+	// (GET /v1/changes/{changeId})
+	GetChange(ctx context.Context, request GetChangeRequestObject) (GetChangeResponseObject, error)
+	// CheckDesign Known mistakes in how things are laid out. Nothing found does not mean that all is well
+	// (GET /v1/checks)
+	CheckDesign(ctx context.Context, request CheckDesignRequestObject) (CheckDesignResponseObject, error)
+	// GetCosts What things cost each month, and how that is known. Worked out by the engine, from prices with a date
+	// (GET /v1/costs)
+	GetCosts(ctx context.Context, request GetCostsRequestObject) (GetCostsResponseObject, error)
+	// RemovePrice Forget one's own price
+	// (DELETE /v1/costs/{thingId})
+	RemovePrice(ctx context.Context, request RemovePriceRequestObject) (RemovePriceResponseObject, error)
+	// SetPrice Say what one thing costs each month. It wins over the public price
+	// (PUT /v1/costs/{thingId})
+	SetPrice(ctx context.Context, request SetPriceRequestObject) (SetPriceResponseObject, error)
 	// Detect Look for infrastructure projects in a folder, without running anything
 	// (POST /v1/detect)
 	Detect(ctx context.Context, request DetectRequestObject) (DetectResponseObject, error)
@@ -4516,6 +5634,224 @@ func (sh *strictHandler) ChooseAI(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChooseAIResponseObject); ok {
 		if err := validResponse.VisitChooseAIResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListChanges operation middleware
+func (sh *strictHandler) ListChanges(w http.ResponseWriter, r *http.Request) {
+	var request ListChangesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListChanges(ctx, request.(ListChangesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListChanges")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListChangesResponseObject); ok {
+		if err := validResponse.VisitListChangesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ProposeChange operation middleware
+func (sh *strictHandler) ProposeChange(w http.ResponseWriter, r *http.Request) {
+	var request ProposeChangeRequestObject
+
+	var body ProposeChangeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ProposeChange(ctx, request.(ProposeChangeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ProposeChange")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ProposeChangeResponseObject); ok {
+		if err := validResponse.VisitProposeChangeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CloseChange operation middleware
+func (sh *strictHandler) CloseChange(w http.ResponseWriter, r *http.Request, changeID string) {
+	var request CloseChangeRequestObject
+
+	request.ChangeID = changeID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CloseChange(ctx, request.(CloseChangeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CloseChange")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CloseChangeResponseObject); ok {
+		if err := validResponse.VisitCloseChangeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetChange operation middleware
+func (sh *strictHandler) GetChange(w http.ResponseWriter, r *http.Request, changeID string) {
+	var request GetChangeRequestObject
+
+	request.ChangeID = changeID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetChange(ctx, request.(GetChangeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetChange")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetChangeResponseObject); ok {
+		if err := validResponse.VisitGetChangeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CheckDesign operation middleware
+func (sh *strictHandler) CheckDesign(w http.ResponseWriter, r *http.Request, params CheckDesignParams) {
+	var request CheckDesignRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CheckDesign(ctx, request.(CheckDesignRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CheckDesign")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CheckDesignResponseObject); ok {
+		if err := validResponse.VisitCheckDesignResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCosts operation middleware
+func (sh *strictHandler) GetCosts(w http.ResponseWriter, r *http.Request, params GetCostsParams) {
+	var request GetCostsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCosts(ctx, request.(GetCostsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCosts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCostsResponseObject); ok {
+		if err := validResponse.VisitGetCostsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemovePrice operation middleware
+func (sh *strictHandler) RemovePrice(w http.ResponseWriter, r *http.Request, thingID string) {
+	var request RemovePriceRequestObject
+
+	request.ThingID = thingID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemovePrice(ctx, request.(RemovePriceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemovePrice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemovePriceResponseObject); ok {
+		if err := validResponse.VisitRemovePriceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetPrice operation middleware
+func (sh *strictHandler) SetPrice(w http.ResponseWriter, r *http.Request, thingID string) {
+	var request SetPriceRequestObject
+
+	request.ThingID = thingID
+
+	var body SetPriceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetPrice(ctx, request.(SetPriceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetPrice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetPriceResponseObject); ok {
+		if err := validResponse.VisitSetPriceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

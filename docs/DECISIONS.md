@@ -48,20 +48,22 @@
 | D-43 | After Milestone 1b: simulation and cost first, as planned. A more solid agent, with a resource dropped and linked by it, comes next | Order decided by the owner, 2026-12-27. The start of Milestone 2 waits for the approval of 1b |
 | D-44 | Claude, Codex, DeepSeek, Gemini and any compatible AI are offered on equal terms to the built-in agent, in alphabetical order. The model that answers is always shown, under the name its provider gives | Asked by the owner, 2026-12-27 |
 | D-45 | Back to simplicity. Each screen has a budget of words and controls (`desktop/src/ds/README.md`), measured before it is delivered. Activating the agent is three gestures: AI, key, model. "Add" opens its list at once. MCP and rare settings are folded under Advanced | Asked by the owner, 2026-12-27; solution chosen by Claude |
-| D-46 | Real resources are managed **as code or directly** through native tools, chosen by the person. Servers and clouds without code can be managed, not only seen | Asked by the owner, 2026-12-28 |
-| D-47 | Each resource has one manager, never two. Its truth is the code, or the provider itself when managed directly; never Infrarium's record | Proposed |
+| D-46 | **Infrastructure is always managed as code.** The native tools read, help write the code, check, and run operations that change no setting. Replaces the choice between code and direct, made the same day | Decided by the owner, 2026-12-28 17:46; the role of the native tools is how Claude reads it |
+| D-47 | The truth is the code, never Infrarium's record. What has no code is seen only, and is brought into code before it is changed | Follows from D-46 |
 | D-48 | As code means OpenTofu or Terraform, or the provider's own format such as CloudFormation or Bicep. One format per project | Choice asked by the owner, 2026-12-28; "proprietary" read by Claude as the provider's own format |
-| D-49 | A direct change is a known action from a catalogue, whose effect Infrarium estimates, or a free command, whose effect is unknown and which a human approves each time at every level | Proposed |
-| D-50 | An effect is calculated by the tool, estimated by Infrarium, or unknown. The three always look different | Proposed |
-| D-51 | Before approval, each direct action says if it can be undone, undone from a backup, or not undone. An undo is a new change | Proposed |
-| D-52 | What is direct can be turned into code. It is attached only after a proof that nothing real changes, and readings before and after must match | Conversion asked by the owner, 2026-12-28; the proof is proposed |
-| D-53 | The inside of a server becomes an Ansible playbook, called as an external program. On Windows it needs WSL, which the owner will set up later: nothing before that conversion may need it | Accepted by the owner, 2026-12-28 |
+| D-49 | Withdrawn with direct changes: there is no catalogue of actions and no free command | 2026-12-28 |
+| D-50 | An effect is calculated by the tool, estimated by Infrarium, or unknown. The three always look different. An approval for real rests on a calculated effect; an estimate is for choosing | Shown in the prototype the owner validated, 2026-12-28 |
+| D-51 | Undoing is returning to an older commit, as a new change. The preview says when data would not come back | Follows from D-46 |
+| D-52 | What exists is brought into code only after a proof that nothing real changes, and readings before and after must match. It is the way in, in a milestone 3b | Proposed |
+| D-53 | The inside of a server is an Ansible playbook, called as an external program. On Windows it needs WSL. Since D-46 it is needed for the part of milestone 4 that configures servers, not later | Ansible accepted by the owner, 2026-12-28; the date follows from D-46 |
 | D-54 | AWS comes first in the order of work and tests, because the owner mostly uses it. The product stays neutral (rule 4): same words, same rules, no special place | Order decided by the owner, 2026-12-28 |
 | D-55 | Until something is published, nothing keeps working with an earlier version: no conversion, no old format, no old interface. If the way data is stored changes, the earlier data is set aside, not deleted | Asked by the owner, 2026-12-28; setting it aside is chosen by Claude |
 | D-56 | On the owner's computer, the app stays in one folder and opens from one shortcut. A new version is put beside it and takes its place at the next opening. The data is elsewhere, so it stays | Asked by the owner, 2026-12-28; solution chosen by Claude |
-| D-57 | The 24 rules in `CLAUDE.md` win over the brief and older documents. Two rules of the brief change: all management goes through Infrarium, which keeps the history, instead of code being the only truth; and work stops for approval only before a new milestone of the app | Approved by the owner, 2026-12-28 |
+| D-57 | The 24 rules in `CLAUDE.md` win over the brief and older documents. Two rules of the brief change: all management goes through Infrarium, which keeps the history; and work stops for approval only before a new milestone of the app | Approved by the owner, 2026-12-28 |
+| D-58 | Cloudflare is a cloud like the others, read through its own command `cf` when real accounts are read. Its resources are recognized in code from Milestone 2 | Asked by the owner, 2026-12-28 |
+| D-59 | A proposed change is kept apart from the described world, worked out again each time it is opened, and marked outdated when what it needs is gone. New tables are added beside the old ones, so that the owner's data stays (D-55) | Chosen by Claude, 2026-12-28 |
 
-D-46 to D-54 are explained in [As code, or directly](CODE-OR-DIRECT.md).
+D-46 to D-54 and D-58 are explained in [Always as code](AS-CODE.md).
 
 D-12, D-19 and D-20 are slightly **stricter than the brief's table** in Full access. Approving the documents accepts that.
 

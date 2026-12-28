@@ -53,7 +53,7 @@ They are detected on the user's machine and never bundled in v1.
 | OpenTofu | 1.13.13 | MPL-2.0 | Tested here: JSON events, detached runs, stale plans |
 | Terraform | user's | Not open source | Called if the project already uses it. Never distributed |
 | AWS CLI, `ssh`, `git` | user's | | Called as programs |
-| Other clouds' command lines, Bicep, Ansible | user's | | Not used yet. Ansible accepted 2026-12-28 ([D-53](DECISIONS.md)), on Windows through WSL. Versions and licenses to check before use |
+| Other clouds' command lines (Azure's `az`, Cloudflare's `cf`), Bicep, Ansible | user's | | Not used yet. Ansible accepted 2026-12-28 ([D-53](DECISIONS.md)), on Windows through WSL. Versions and licenses to check before use |
 
 ### ! Infracost
 

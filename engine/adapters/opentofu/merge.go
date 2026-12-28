@@ -98,7 +98,12 @@ func merge(static []Resource, plan *tfjson.Plan, now time.Time) ([]Resource, []s
 				r.Attrs[k] = s
 			}
 		}
-		r.Changing = map[string]bool{}
+		r.Changing, r.Before = map[string]bool{}, map[string]any{}
+		for k, v := range before {
+			if shown[k] != "" && v != nil && after != nil && !reflect.DeepEqual(v, after[k]) && !hidden(asMap(c.Change.BeforeSensitive)[k]) && !hidden(asMap(c.Change.AfterSensitive)[k]) {
+				r.Before[k] = v
+			}
+		}
 		for k, v := range values {
 			if hidden(secret[k]) || v == nil {
 				continue
@@ -110,7 +115,7 @@ func merge(static []Resource, plan *tfjson.Plan, now time.Time) ([]Resource, []s
 			switch {
 			case found && len(collected(r.Attrs[k])) == 0:
 				r.Attrs[k] = linked
-			case shown[k] != "" || k == "name" || k == "identifier" || k == "bucket" || k == "function_name":
+			case shown[k] != "" || k == "name" || k == "identifier" || k == "bucket" || k == "function_name" || k == "script_name" || k == "title":
 				if len(collected(r.Attrs[k])) == 0 {
 					r.Attrs[k] = v
 				}

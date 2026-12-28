@@ -1,7 +1,7 @@
 # Architecture
 
 Status: **approved** 2026-12-26 (Milestone 0), then updated with the decisions made since.
-Companions: [data model](DATA-MODEL.md), [threat model](THREAT-MODEL.md), [stack](STACK.md), [stories](STORIES.md), [performance test](PERFORMANCE-TEST.md), [decisions](DECISIONS.md), [as code or directly](CODE-OR-DIRECT.md) (proposed 2026-12-28).
+Companions: [data model](DATA-MODEL.md), [threat model](THREAT-MODEL.md), [stack](STACK.md), [stories](STORIES.md), [performance test](PERFORMANCE-TEST.md), [decisions](DECISIONS.md), [always as code](AS-CODE.md).
 
 ## 1. Shape
 
@@ -84,7 +84,7 @@ type Observer interface { Observe(ctx, Target, EventSink) error }              /
 | Cost | | | estimate | | |
 | Rehearsal | | | rehearse | | |
 
-**Proposed for managing directly** ([design](CODE-OR-DIRECT.md)): each cloud's own command line and SSH gain *read* for resources that have no code, then *plan* and *act* for a catalogue of known actions. CloudFormation, Bicep and Ansible become adapters like the others. The interfaces above do not change: a direct plan is a `Plan` whose effects say whether they are calculated, estimated or unknown.
+**To come** ([always as code](AS-CODE.md)): each cloud's own command line and SSH gain *read* for resources that have no code yet. CloudFormation, Bicep and Ansible become adapters like the others. The interfaces above do not change.
 
 Adapters are compiled in for v1. Out-of-process plugins are left for the marketplace stage.
 
@@ -100,10 +100,9 @@ any state before backing_up → superseded | cancelled | planned (replan, when o
 applying | verifying → failed | needs_reconcile
 ```
 
-1. **Draft.** Two types, and a third proposed:
+1. **Draft.** Two types:
    - *Code change*: a commit on branch `infrarium/<change-id>`.
    - *Operation without code change*: restart, or replace named resources (`-replace`). The addresses are part of the fingerprint and the revision. Without this type, replacing a failed server would produce an empty plan.
-   - *Direct change* (proposed): actions through a provider's tool or SSH, on resources not managed by code. It follows every step below; [what differs](CODE-OR-DIRECT.md#6-recording) is listed apart.
 2. **Plan** in a private copy, producing a saved plan. Differences that existed *before* the change (drift) are shown separately, and are not included silently.
 3. **Simulate.** Cost, design checks and optional rehearsal run on the plan.
 4. **Decide.** Policy classifies each resource change (section 4). Decisions are recorded with the reason.

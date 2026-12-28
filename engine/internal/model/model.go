@@ -48,6 +48,7 @@ type Thing struct {
 	File       string     `json:"file,omitempty"`
 	Line       int        `json:"line,omitempty"`
 	Facts      []Fact     `json:"facts"`
+	Was        []Fact     `json:"was,omitempty"` // the values that a change replaces
 	// Location says where it is, from the widest place to the narrowest.
 	Location []Step `json:"location,omitempty"`
 }

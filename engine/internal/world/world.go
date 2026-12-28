@@ -53,6 +53,7 @@ type Link struct {
 	ID        string `json:"id,omitempty"`
 	Origin    string `json:"origin"`
 	Suggested bool   `json:"suggested"`
+	Change    string `json:"change,omitempty"` // added or cut, in the preview of a change
 }
 
 // Summary counts what is in a place, at every depth.
@@ -225,6 +226,9 @@ func (w *World) Above(x string) []string {
 	}
 	return out
 }
+
+// Recount counts again what each place holds, after places or things were added.
+func (w *World) Recount(sources []Source) { w.summarize(sources) }
 
 func (w *World) summarize(sources []Source) {
 	up := w.parents()

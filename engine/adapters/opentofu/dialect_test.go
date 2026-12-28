@@ -2,6 +2,8 @@ package opentofu
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -243,5 +245,58 @@ func TestLocations(t *testing.T) {
 		if got := at(thing(t, g, id)); got != want {
 			t.Errorf("%s is at %q, want %q", id, got, want)
 		}
+	}
+}
+
+// Cloudflare stands in front of what another cloud runs.
+func TestCloudflareInFrontOfAnotherCloud(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "main.tf"), []byte(`
+resource "aws_lb" "web" { name = "web" }
+resource "cloudflare_zone" "shop" { name = "shop.example" }
+resource "cloudflare_dns_record" "www" {
+  zone_id = cloudflare_zone.shop.id
+  name    = "www.shop.example"
+  type    = "CNAME"
+  content = aws_lb.web.dns_name
+  proxied = true
+}
+resource "cloudflare_dns_record" "direct" {
+  zone_id = cloudflare_zone.shop.id
+  name    = "direct.shop.example"
+  type    = "CNAME"
+  content = aws_lb.web.dns_name
+}
+resource "cloudflare_workers_script" "api" { script_name = "api" }
+resource "cloudflare_workers_route" "api" {
+  zone_id = cloudflare_zone.shop.id
+  pattern = "shop.example/api/*"
+  script  = cloudflare_workers_script.api.script_name
+}
+resource "cloudflare_r2_bucket" "images" {
+  name     = "images"
+  location = "weur"
+}
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, g := read(t, dir, dir, "")
+	zone := "cloudflare_zone.shop"
+	for _, l := range [][4]string{{InternetID, zone, "routes_to", ""}, {zone, "aws_lb.web", "routes_to", "www.shop.example"}, {zone, "cloudflare_workers_script.api", "routes_to", "shop.example/api/*"}} {
+		if !has(g, l[0], l[1], l[2], l[3]) {
+			t.Errorf("missing link: %v", l)
+		}
+	}
+	if has(g, zone, "aws_lb.web", "routes_to", "direct.shop.example") {
+		t.Error("a name that is not proxied carries no traffic")
+	}
+	if x := thing(t, g, "cloudflare_dns_record.www"); x.Owner != zone {
+		t.Errorf("the name belongs to %q", x.Owner)
+	}
+	if x := thing(t, g, "cloudflare_r2_bucket.images"); at(x) != "Cloudflare" || x.Kind != "storage" || x.DataClass != "stateful" || x.Name != "images" {
+		t.Errorf("%+v", x)
+	}
+	if x := thing(t, g, "cloudflare_workers_script.api"); x.Name != "api" || x.Kind != "compute" {
+		t.Errorf("%+v", x)
 	}
 }

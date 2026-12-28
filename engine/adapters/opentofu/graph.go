@@ -40,15 +40,20 @@ func BuildGraph(rs []Resource, notes []string) model.Graph {
 		b.things[a] = b.thing(b.byAddr[a])
 	}
 	for _, d := range dialects {
-		d.zones(b) // before what they contain
+		if d.zones != nil {
+			d.zones(b) // before what they contain
+		}
 	}
 	for _, a := range b.order {
 		b.place(b.byAddr[a])
 	}
 	b.owners()
 	for _, d := range dialects {
-		d.traffic(b)
-		d.access(b)
+		for _, read := range []func(*builder){d.traffic, d.access} {
+			if read != nil {
+				read(b)
+			}
+		}
 	}
 
 	g := model.Graph{Resources: len(rs), Things: []model.Thing{}, Links: []model.Link{}, Notes: slices.AppendSeq([]string{}, maps.Keys(b.notes)), ReadAt: time.Now().UTC()}
@@ -113,6 +118,9 @@ func (b *builder) thing(r *Resource) *model.Thing {
 		t.Provenance = model.Delayed // it was there when the tool last looked
 	}
 	for _, n := range shownOrder {
+		if s, ok := b.text(r.Before[n]); ok && s != "" {
+			t.Was = append(t.Was, model.Fact{Name: shown[n], Value: s, Provenance: model.Delayed, ObservedAt: r.Observed})
+		}
 		if v, has := r.Attrs[n]; has {
 			if s, ok := b.text(v); ok && s != "" {
 				t.Facts = append(t.Facts, model.Fact{Name: shown[n], Value: s, Provenance: r.factProvenance(n), ObservedAt: r.observed(n)})
@@ -137,7 +145,7 @@ func (b *builder) name(r *Resource) string {
 			}
 		}
 	}
-	for _, n := range []string{"name", "identifier", "bucket", "function_name", "cluster_identifier"} {
+	for _, n := range []string{"name", "identifier", "bucket", "function_name", "cluster_identifier", "script_name", "title", "zone"} {
 		if s, known := b.text(r.Attrs[n]); known && s != "" {
 			return s
 		}
@@ -210,7 +218,7 @@ func (b *builder) place(r *Resource) {
 		}
 	}
 	d := dialectOf(r.Type)
-	if t.Prominence != block_ || d == nil {
+	if t.Prominence != block_ || d == nil || d.networkOf == nil {
 		return
 	}
 	subnets, network, expected := d.networkOf(b, r)

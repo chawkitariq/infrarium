@@ -40,6 +40,19 @@ func lookup(typ string) entry {
 	return entry{"other", human(name, ""), "unknown", block_, nil}
 }
 
+// About says what a type of resource is, in the words shared by all providers.
+// known is false when only its name is understood.
+func About(typ string) (t model.Thing, known bool) {
+	e := lookup(typ)
+	t = model.Thing{Type: typ, Kind: e.kind, Label: e.label, DataClass: e.data, Prominence: e.prominence}
+	if d := dialectOf(typ); d != nil {
+		t.Provider = d.id
+	} else {
+		t.Provider, _, _ = strings.Cut(typ, "_")
+	}
+	return t, e.kind != "other" || e.data != "unknown"
+}
+
 func human(s, prefix string) string {
 	s = prefix + strings.ReplaceAll(s, "_", " ")
 	if s == "" {
@@ -60,11 +73,11 @@ var shown = map[string]string{
 	"max_size": "Maximum", "desired_count": "Wanted", "runtime": "Runtime", "memory_size": "Memory (MB)",
 	"timeout": "Timeout (s)", "launch_type": "Runs on", "billing_mode": "Billing", "deletion_protection": "Deletion protection",
 	"backup_retention_period": "Backups kept (days)", "skip_final_snapshot": "Skips final backup",
-	"destination_cidr_block": "Destination", "type": "Type", "force_destroy": "Can be destroyed with its content",
+	"destination_cidr_block": "Destination", "type": "Type", "storage_type": "Disk type", "num_cache_nodes": "Nodes", "num_cache_clusters": "Nodes", "proxied": "Goes through the proxy", "force_destroy": "Can be destroyed with its content",
 }
 
 var shownOrder = []string{"engine", "engine_version", "instance_type", "instance_class", "node_type", "type",
 	"load_balancer_type", "internal", "desired_capacity", "min_size", "max_size", "desired_count", "launch_type", "runtime",
-	"memory_size", "timeout", "allocated_storage", "size", "billing_mode", "multi_az", "storage_encrypted", "encrypted",
-	"publicly_accessible", "deletion_protection", "backup_retention_period", "skip_final_snapshot", "force_destroy",
+	"memory_size", "timeout", "num_cache_nodes", "num_cache_clusters", "allocated_storage", "storage_type", "size", "billing_mode", "multi_az", "storage_encrypted", "encrypted",
+	"publicly_accessible", "proxied", "deletion_protection", "backup_retention_period", "skip_final_snapshot", "force_destroy",
 	"cidr_block", "destination_cidr_block", "availability_zone", "protocol", "ip_protocol", "port", "from_port", "to_port"}

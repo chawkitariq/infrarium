@@ -123,6 +123,15 @@ CREATE TABLE request (
 CREATE TABLE setting (name TEXT PRIMARY KEY, value TEXT NOT NULL);
 `
 
+// more holds tables that came after the schema above. Adding one sets nothing aside.
+const more = `
+CREATE TABLE IF NOT EXISTS change (
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, why TEXT NOT NULL, person_id TEXT NOT NULL REFERENCES person(id), agent TEXT NOT NULL,
+  proposed_at INTEGER NOT NULL, state TEXT NOT NULL, operations TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS price (
+  thing TEXT PRIMARY KEY, monthly REAL NOT NULL, currency TEXT NOT NULL, person_id TEXT NOT NULL REFERENCES person(id), set_at INTEGER NOT NULL);
+`
+
 // Open opens the data in dir. The second answer is where data of another
 // schema was set aside, if there was any.
 func Open(dir string) (*Store, string, error) {
@@ -153,6 +162,10 @@ func Open(dir string) (*Store, string, error) {
 			db.Close()
 			return nil, "", err
 		}
+	}
+	if _, err := db.Exec(more); err != nil {
+		db.Close()
+		return nil, "", err
 	}
 	_ = os.Chmod(path, 0o600)
 	return &Store{db: db, subs: map[chan struct{}]bool{}}, aside, nil

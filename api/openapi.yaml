@@ -327,6 +327,76 @@ paths:
       responses:
         "200": { description: Noted, content: { application/json: { schema: { $ref: "#/components/schemas/View" } } } }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/changes:
+    get:
+      operationId: listChanges
+      summary: "Changes that wait for a decision: what was proposed, and what the code of a compared project would do"
+      responses:
+        "200": { description: The newest first, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Change" } } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: proposeChange
+      summary: Propose a change of the real infrastructure, for a human to see and decide. Nothing real changes
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NewChange" } } }
+      responses:
+        "200": { description: What it would do, content: { application/json: { schema: { $ref: "#/components/schemas/ChangePreview" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/changes/{changeId}:
+    parameters:
+      - { name: changeId, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getChange
+      summary: What a change would do, worked out against the infrastructure of now
+      responses:
+        "200": { description: What it would do, content: { application/json: { schema: { $ref: "#/components/schemas/ChangePreview" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: closeChange
+      summary: Refuse a proposal, or withdraw one's own. An agent can only withdraw its own
+      responses:
+        "200": { description: The changes that still wait, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Change" } } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/costs:
+    get:
+      operationId: getCosts
+      summary: What things cost each month, and how that is known. Worked out by the engine, from prices with a date
+      parameters:
+        - { name: within, in: query, required: false, schema: { type: string } }
+        - { name: traffic, in: query, required: false, schema: { type: number, format: double, minimum: 0, maximum: 100000000 }, description: "GB that each public load balancer sends out in a month. 100 when missing" }
+      responses:
+        "200": { description: Costs, content: { application/json: { schema: { $ref: "#/components/schemas/Costs" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/costs/{thingId}:
+    parameters:
+      - { name: thingId, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: setPrice
+      x-human-only: true
+      summary: Say what one thing costs each month. It wins over the public price
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/OwnPrice" } } }
+      responses:
+        "200": { description: Its cost, content: { application/json: { schema: { $ref: "#/components/schemas/ThingCost" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: removePrice
+      x-human-only: true
+      summary: Forget one's own price
+      responses:
+        "200": { description: Its cost, content: { application/json: { schema: { $ref: "#/components/schemas/ThingCost" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/checks:
+    get:
+      operationId: checkDesign
+      summary: Known mistakes in how things are laid out. Nothing found does not mean that all is well
+      parameters:
+        - { name: within, in: query, required: false, schema: { type: string } }
+      responses:
+        "200": { description: What was found, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Finding" } } } } }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/work:
     get:
       operationId: listWork
@@ -478,6 +548,7 @@ components:
         file: { type: string }
         line: { type: integer }
         facts: { type: array, items: { $ref: "#/components/schemas/Fact" } }
+        was: { type: array, items: { $ref: "#/components/schemas/Fact" }, description: The values that a change replaces }
     Link:
       type: object
       required: [from, to, kind, provenance]
@@ -592,6 +663,7 @@ components:
             id: { type: string, description: Of an item declared by hand }
             origin: { type: string, enum: [code, hand] }
             suggested: { type: boolean }
+            change: { type: string, enum: [added, cut], description: In the preview of a change }
     World:
       type: object
       required: [places, things, links, sources, summary, crossing]
@@ -631,6 +703,120 @@ components:
         steps: { type: array, items: { $ref: "#/components/schemas/WorldLink" }, description: "The shortest way, in order" }
         direct: { type: array, items: { $ref: "#/components/schemas/WorldLink" }, description: "Everything that can reach the target directly" }
         notes: { type: array, items: { type: string }, description: What the reading could not work out }
+    Operation:
+      type: object
+      required: [do]
+      properties:
+        do: { type: string, enum: [add, change, remove] }
+        ref: { type: string, description: "A short name for what is added. Later operations can use it as an id" }
+        id: { type: string, description: "What is changed or removed. A place or a network goes with all it holds" }
+        sort: { type: string, enum: [place, thing, link], description: Of what is added }
+        kind: { type: string, description: The same words as in NewItem }
+        type: { type: string, description: "The resource type of the provider in OpenTofu, such as aws_instance. It gives a price and better consequences" }
+        name: { type: string }
+        provider: { type: string }
+        parent: { type: string }
+        from: { type: string }
+        to: { type: string }
+        facts: { type: array, maxItems: 30, items: { $ref: "#/components/schemas/NamedValue" }, description: "With the names used in the world: Size, Engine, Storage (GB), Standby copy, Zone. Never a secret" }
+    NewChange:
+      type: object
+      required: [title, operations]
+      properties:
+        title: { type: string }
+        why: { type: string }
+        replaces: { type: string, description: An earlier proposal that this one takes the place of }
+        operations: { type: array, minItems: 1, maxItems: 100, items: { $ref: "#/components/schemas/Operation" } }
+    Change:
+      type: object
+      required: [id, title, at, state]
+      properties:
+        id: { type: string }
+        title: { type: string, description: "Of a proposal. For a compared project, its name" }
+        why: { type: string }
+        at: { type: string, format: date-time }
+        actor: { type: string, enum: [human, agent], description: "Who proposed it. Missing for a compared project" }
+        agentName: { type: string }
+        project: { type: string, description: "The compared project, when this is what its code would do" }
+        state: { type: string, enum: [ready, outdated, refused, withdrawn, replaced], description: "outdated: what it needs is no longer there" }
+    Effect:
+      type: object
+      required: [id, does, certainty]
+      properties:
+        id: { type: string }
+        does: { type: string, enum: [create, update, replace, delete] }
+        certainty: { type: string, enum: [calculated, estimated, unknown], description: "calculated: by the tool that would do it. estimated: from what Infrarium knows" }
+    Hit:
+      type: object
+      required: [id, what]
+      description: "Something the change does beyond itself. Read from the known links: others may exist"
+      properties:
+        id: { type: string }
+        what: { type: string, enum: [loses, stops, unreached, unprotected, waits, may_stop] }
+        about: { type: string, description: The thing it comes from }
+    Finding:
+      type: object
+      required: [id, what]
+      properties:
+        id: { type: string }
+        what: { type: string, enum: [one_zone, public_database, no_way_out, same_addresses] }
+        about: { type: string }
+    Total:
+      type: object
+      required: [currency, monthly]
+      properties:
+        currency: { type: string }
+        monthly: { type: number, format: double }
+        before: { type: number, format: double, description: "In a change: the cost of the same things before it" }
+    ThingCost:
+      type: object
+      required: [id, source, assumes]
+      properties:
+        id: { type: string }
+        monthly: { type: number, format: double, description: Missing when it is not known }
+        currency: { type: string }
+        source: { type: string, enum: [official, own, none] }
+        date: { type: string, description: Of the price }
+        assumes: { type: array, items: { type: string, enum: [all_month, linux, without_disk, without_speed, without_backups, traffic, without_traffic, without_servers, without_requests, free] } }
+        why: { type: string, enum: [no_price, usage, size, region, not_listed], description: Why it is not known }
+    Saving:
+      type: object
+      required: [id, what]
+      properties:
+        id: { type: string }
+        what: { type: string, enum: [newer_disk] }
+        monthly: { type: number, format: double }
+        currency: { type: string }
+    Costs:
+      type: object
+      required: [totals, unknown, traffic, items, savings]
+      properties:
+        totals: { type: array, items: { $ref: "#/components/schemas/Total" }, description: One for each currency. They are never added together }
+        unknown: { type: integer, description: Things whose price is not known. The totals do not count them }
+        traffic: { type: number, format: double }
+        items: { type: array, items: { $ref: "#/components/schemas/ThingCost" }, description: The largest first }
+        savings: { type: array, items: { $ref: "#/components/schemas/Saving" } }
+    OwnPrice:
+      type: object
+      required: [monthly, currency]
+      properties:
+        monthly: { type: number, format: double, minimum: 0 }
+        currency: { type: string, description: "Three letters, such as EUR" }
+    ChangePreview:
+      type: object
+      required: [change, effects, hits, opens, accessUnclear, lost, dataUnclear, costs, costUnknown, findings, world]
+      properties:
+        change: { $ref: "#/components/schemas/Change" }
+        effects: { type: array, items: { $ref: "#/components/schemas/Effect" }, description: In the order they would happen }
+        hits: { type: array, items: { $ref: "#/components/schemas/Hit" }, description: The worst first }
+        opens: { type: array, items: { $ref: "#/components/schemas/WorldLink" }, description: New ways in from the internet }
+        accessUnclear: { type: boolean, description: "Access rules change, and what they let in before and after was not compared" }
+        lost: { type: array, items: { type: string }, description: Things whose data goes away }
+        dataUnclear: { type: boolean }
+        costs: { type: array, items: { $ref: "#/components/schemas/Total" }, description: "Of what changes, before and after" }
+        costUnknown: { type: integer, description: "Things of the change whose price is not known, before or after" }
+        findings: { type: array, items: { $ref: "#/components/schemas/Finding" }, description: Mistakes that the change would bring }
+        world: { $ref: "#/components/schemas/World" }
     View:
       type: object
       properties:

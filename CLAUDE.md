@@ -1,7 +1,7 @@
 # Infrarium
 
 AI agents create and run infrastructure through existing tools; people watch in a 3D/2D world.
-**Start with [docs/PROGRESS.md](docs/PROGRESS.md).** Full brief: [docs/BRIEF.md](docs/BRIEF.md). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/CODE-OR-DIRECT.md](docs/CODE-OR-DIRECT.md).
+**Start with [docs/PROGRESS.md](docs/PROGRESS.md).** Full brief: [docs/BRIEF.md](docs/BRIEF.md). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/AS-CODE.md](docs/AS-CODE.md).
 
 ## Safety rule
 
@@ -35,7 +35,7 @@ They win over the original brief and every older document.
 
 **Infrastructure**
 
-15. As code (the provider's own format or a third party's) or on the fly, which can be turned into code.
+15. Always as code, in the provider's own format or a third party's (changed by the owner, 2026-12-28 17:46).
 16. Removing Infrarium breaks nothing: services never depend on it.
 17. No secret in code, logs or conversations. Keys stay in the system's store.
 
@@ -52,7 +52,7 @@ They win over the original brief and every older document.
 ## How the engine keeps them
 
 - Every capability is in the API, MCP and CLI, not only the UI. Human-only operations are the listed exception.
-- Each resource has one manager. What it should be is in the code, or at the provider when managed directly; Infrarium keeps the history, never the only copy (D-47).
+- What a resource should be is in the code. Infrarium keeps the history, never the only copy (D-47).
 - Store only profile names, host aliases and a reference to the AI key.
 - Idempotent operations, immutable revisions, extra care for databases and disks.
 - One writer per environment; outdated plans are rejected. After a crash, inspect reality and make a new plan. Never replay.
