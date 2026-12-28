@@ -159,11 +159,11 @@ export const Line = ({ title, text, start, end, ...rest }: Omit<ButtonHTMLAttrib
 );
 export const More = ({ title, children }: { title: string; children: ReactNode }) => <details><summary><ChevronRight aria-hidden />{title}</summary>{children}</details>;
 
-export interface Step { id: string; title: string; text?: string; state: "todo" | "now" | "done"; onSelect?(): void }
+export interface Step { id: string; title: string; text?: string; state: "todo" | "now" | "done" | "failed"; onSelect?(): void }
 export const Steps = ({ steps }: { steps: Step[] }) => (
   <ol className="steps">{steps.map((s, i) => (
-    <li key={s.id} className={s.state} aria-current={s.state === "now" ? "step" : undefined}>
-      <button type="button" onClick={s.onSelect}><span className="dot">{s.state === "done" ? <Check aria-label="Fait" /> : i + 1}</span><span className="grow" style={{ textAlign: "left" }}><b>{s.title}</b>{s.text && <small>{s.text}</small>}</span></button>
+    <li key={s.id} className={s.state} aria-current={s.state === "now" || s.state === "failed" ? "step" : undefined}>
+      <button type="button" onClick={s.onSelect}><span className="dot">{s.state === "done" ? <Check aria-label="Fait" /> : s.state === "failed" ? <X aria-label="Arrêté ici" /> : i + 1}</span><span className="grow" style={{ textAlign: "left" }}><b>{s.title}</b>{s.text && <small>{s.text}</small>}</span></button>
     </li>
   ))}</ol>
 );

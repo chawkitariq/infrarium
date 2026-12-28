@@ -2,8 +2,10 @@
 import type { ShapeKind } from "./shapes";
 
 export interface WPlace { id: string; name: string; parent: string }
-export interface WThing { id: string; name: string; kind: ShapeKind; place: string; change?: "add" | "remove" | "edit"; tone?: "warn" | "danger" }
-export interface WLink { from: string; to: string; tone?: "warn" | "agent" }
+export interface WThing { id: string; name: string; kind: ShapeKind; place: string; change?: "add" | "remove" | "edit"; /** How well the effect of the change is known */ sure?: Sure; tone?: "warn" | "danger" }
+export interface WLink { from: string; to: string; tone?: "warn" | "agent" | "plan" | "cut" }
+/** Calculated by the tool itself, estimated by Infrarium, or known by nobody. */
+export type Sure = "calculated" | "estimated" | "unknown";
 export interface Box { x: number; z: number; w: number; d: number; y: number; depth: number }
 export interface WorldLayout { places: Map<string, Box>; things: Map<string, Box> }
 

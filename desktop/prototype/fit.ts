@@ -14,10 +14,10 @@ export interface Fit { id: string; kind: ShapeKind; have?: Found; place: string;
 export interface Wire { from: string; to: string; title: string; why: string; /** It is already so */ seen?: boolean }
 export interface Design { name: string; place: string; ask?: { text: string; options: { value: string; label: string; hint?: string }[]; value: string }; wires: Wire[]; cost?: number; open: boolean; data: boolean; env: string }
 
-/** Places whose code Infrarium has. Elsewhere it can show, not create. */
-const CODED = ["pub", "pri", "fra", "cb"];
+/** Places where something can be made, as code or directly. A rented server or an office has no tool for that. */
+const OPEN = ["pub", "pri", "fra", "cb"];
 export const canDrop = (place: string, have?: Found): string | undefined =>
-  !place ? "Dépose-le dans un lieu" : !have && !CODED.includes(place) && !["ca", "par"].includes(place) ? "Visible seulement, rien ne peut y être créé" : undefined;
+  !place ? "Dépose-le dans un lieu" : !have && !OPEN.includes(place) && !["ca", "par"].includes(place) ? "Rien ne peut être créé ici à distance" : undefined;
 
 export function integrate(f: Fit, things: Thing[]): Design {
   const x = f.id, wide = ["ca", "par"].includes(f.place) && !f.have, place = wide ? (f.kind === "balancer" ? "pub" : "pri") : f.place, shop = place === "pri" || place === "pub";
@@ -52,7 +52,8 @@ export function integrate(f: Fit, things: Thing[]): Design {
   let name = f.name || f.have?.name || first;
   if (!f.name && !f.have) for (let n = 2; [...taken].some((t) => t === name || (n === 2 && t.startsWith(`${first} `))) || taken.has(name); n++) name = `${first} ${n}`;
   const cost = f.have ? undefined : KINDS[f.kind].cost?.[f.size];
+  const real = wires.filter((w) => [w.from, w.to].every((id) => id === x || things.some((t) => t.id === id)));
   return {
-    name, place, ask, wires, cost, open, data, env: place === "fra" ? "Test" : "Production",
+    name, place, ask, wires: real, cost, open, data, env: place === "fra" ? "Test" : "Production",
   };
 }
