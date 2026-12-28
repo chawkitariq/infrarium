@@ -192,7 +192,10 @@ func changes(ctx context.Context, call Call, _ noneIn) (string, error) {
 		if c.Project != nil {
 			by = "from the code of this project"
 		} else if c.Actor != nil && *c.Actor == api.ChangeActorAgent {
-			by = "proposed by agent " + line(val(c.AgentName))
+			by = "proposed from the command line"
+			if c.AgentName != nil {
+				by = "proposed by agent " + line(*c.AgentName)
+			}
 		}
 		x := fmt.Sprintf("- %s (id %s), %s, %s", line(c.Title), c.ID, by, ago(c.At))
 		if c.State == api.Outdated {

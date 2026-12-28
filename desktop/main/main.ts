@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, session, shell, type IpcMainInvokeEvent } from "electron";
 import { readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { extname, join, normalize, sep } from "node:path";
 import { Agents, Agreed, type Refusal } from "./ai";
 import { BUTTONS, LOOK } from "./look";
@@ -24,7 +25,7 @@ let agents: Agents | undefined;
 
 const refuse = (status: number, message: string) => Response.json({ code: "app", message }, { status });
 
-const ID = "prj_[0-9a-f]{16}", ITEM = "(plc|thg|lnk)_[0-9a-f]{16}";
+const ID = "prj_[0-9a-f]{16}", ITEM = "(plc|thg|lnk)_[0-9a-f]{16}", THING = "[\\w%:.~!'()*-]{1,900}"; // any thing, encoded, so never a slash
 // Everything the page may ask for. Trusting a project and connecting to a server are not here: see below.
 const ROUTES = ["GET /status", "GET /discover", "POST /detect", "GET /projects", "POST /projects",
   `GET /projects/${ID}/scene`, `POST /projects/${ID}/refresh`, `POST /projects/${ID}/compare`,
@@ -32,6 +33,8 @@ const ROUTES = ["GET /status", "GET /discover", "POST /detect", "GET /projects",
   "GET /world", `DELETE /projects/${ID}`, `PUT /projects/${ID}/place`, "POST /world/items", `(PATCH|DELETE) /world/items/${ITEM}`, `POST /world/items/${ITEM}/confirm`,
   // An agent only reads. What it was given can be taken back at any time.
   "GET /activity", "GET /shown", "GET /requests", "POST /requests/req_[0-9a-f]{16}/answer", "(GET|POST) /agents", "(PATCH|DELETE) /agents/agt_[0-9a-f]{16}", "POST /agents/agt_[0-9a-f]{16}/key", "(GET|PUT) /ai",
+  // A proposal is only drawn. A price is a number the person knows.
+  "(GET|POST) /changes", "(GET|DELETE) /changes/(chg|prj)_[0-9a-f]{16}", "GET /costs", `(PUT|DELETE) /costs/${THING}`, "GET /checks",
   "PUT /view", "GET /work", "POST /activity/[0-9]{1,15}/undo"].map((r) => new RegExp(`^${r}$`));
 
 const ask = (method: string, path: string, body?: string) => fetch(`${engine!.url}/v1${path}`, {
@@ -183,6 +186,16 @@ async function page(url: URL): Promise<Response> {
   }
 }
 
+/** A new version was put beside this one. scripts/start.cjs takes it at the next start. */
+const nextVersion = () => existsSync(join(app.getAppPath(), "next.ready"));
+async function restart() {
+  if (!nextVersion()) return;
+  agents?.endAll();
+  await engine?.stop(); // Windows moves no program that still runs
+  app.relaunch();
+  app.quit();
+}
+
 const ours = (e: IpcMainInvokeEvent) => e.senderFrame?.origin === ORIGIN && e.senderFrame.parent === null;
 
 function open() {
@@ -242,6 +255,8 @@ else {
     ipcMain.handle("look", (e, theme) => {
       if (ours(e) && (theme === "light" || theme === "dark") && process.platform !== "darwin") window?.setTitleBarOverlay({ ...LOOK[theme as keyof typeof LOOK], height: BUTTONS });
     });
+    ipcMain.handle("next-version", (e) => ours(e) && nextVersion());
+    ipcMain.handle("restart", (e) => (ours(e) ? restart() : undefined));
     ipcMain.handle("pick-folder", async (e) => {
       if (!ours(e)) return undefined;
       const { filePaths } = await dialog.showOpenDialog(window!, { properties: ["openDirectory"] });
@@ -274,6 +289,6 @@ else {
   app.on("window-all-closed", () => app.quit());
   app.on("quit", () => {
     agents?.endAll();
-    engine?.stop();
+    void engine?.stop();
   });
 }

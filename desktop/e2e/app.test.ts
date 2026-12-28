@@ -1,6 +1,6 @@
 import { _electron, expect, test, type ElectronApplication, type Locator, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { standIn } from "./ai";
@@ -184,7 +184,7 @@ test("the page has no Node, no token and no way out", async () => {
     });
     return { node: typeof (globalThis as { require?: unknown }).require + typeof (globalThis as { process?: unknown }).process, bridge: Object.keys(window.infrarium), outside, inline, opened: window.open("https://example.com") };
   });
-  expect(seen).toEqual({ node: "undefinedundefined", bridge: ["look", "pickFolder", "trust", "ask", "aiModels", "aiModelsOf", "aiKey", "aiAsk", "aiStop", "aiReset", "onAgent", "onEvent"], outside: "blocked", inline: false, opened: null });
+  expect(seen).toEqual({ node: "undefinedundefined", bridge: ["look", "nextVersion", "restart", "pickFolder", "trust", "ask", "aiModels", "aiModelsOf", "aiKey", "aiAsk", "aiStop", "aiReset", "onAgent", "onEvent"], outside: "blocked", inline: false, opened: null });
   const ways = await page.evaluate(async () => {
     const [{ id }] = await (await fetch("/api/v1/projects")).json();
     const paths = [`/projects/${id}/trust`, `/projects/${id}/%74rust`, `/projects//${id}/trust`, `/projects/${id}/trust/`, `/projects/${id}/x/../trust`];
@@ -211,7 +211,7 @@ test("trust needs the person, and comparing changes nothing", async () => {
   await button("Choose a folder").click();
   await button("Add, read only").click();
   await expect(page.getByText("small-project / default: added.")).toBeVisible();
-  await page.getByRole("banner").getByRole("button", { name: /elements$/ }).click();
+  await page.getByRole("banner").getByRole("button", { name: /\d elements/ }).click();
   await panel().getByRole("button", { name: /small-project/ }).click();
   const compare = button("I trust this project, compare");
   await compare.click();
@@ -277,13 +277,101 @@ test("many places make one world, one level at a time", async () => {
   await page.keyboard.press("Enter");
   await expect(crumbs()).toContainText("Paris office");
   await expect(page.getByText("Only Azure")).toHaveCount(0);
-  await page.getByRole("banner").getByRole("button", { name: /elements?$/ }).click();
+  await page.getByRole("banner").getByRole("button", { name: /\d elements?/ }).click();
   await crumbs().getByRole("button", { name: "Everything" }).click();
   await button("Simple view").click();
   await page.getByRole("menuitem", { name: "Azure" }).click();
   await expect(spot("Azure")).toBeVisible();
   await button("Show everything").click();
   await expect(spot("AWS")).toBeVisible();
+});
+
+test("a change is seen now and after, with its cost, and refused", async () => {
+  const bin = join(root, "out", "bin", process.platform === "win32" ? "infrarium.exe" : "infrarium");
+  const use = (tool: string, args: object) => execFileSync(bin, ["--data-dir", join(data, "engine"), "call", tool, JSON.stringify(args)], { encoding: "utf8" });
+  const web = /id (prj_[^,)]*aws_instance\.web\[0\])/.exec(use("world_search", { text: "web server 1" }))![1]!;
+  use("change_propose", { title: "One bigger server", why: "Two small ones cost more to look after.", operations: [
+    { do: "add", ref: "big", sort: "thing", type: "aws_instance", name: "Big server", parent: web.replace(/aws_instance.*/, "module.network.aws_vpc.main"), facts: [{ name: "Size", value: "t3.large" }] },
+    { do: "remove", id: web }] });
+  const now = page.getByRole("region", { name: "Right now" });
+  await now.getByRole("button", { name: /One bigger server/ }).click();
+  // It opens where it happens, at what it would give.
+  await expect(crumbs()).toContainText("shop-production");
+  await expect(block("Big server")).toContainText("≈ not created yet");
+  await expect(block("Web server 1")).toContainText("≈ will be removed");
+  await expect(panel()).toContainText(/≈ \+\$\d+ a month/);
+  await expect(panel()).toContainText("Loses its link to");
+  await expect(panel()).toContainText("It cannot carry it out yet.");
+  await still();
+  await page.screenshot({ path: join(shots, "change-after.png") });
+  await button("Now", true).click();
+  await expect(block("Big server")).toHaveCount(0);
+  await expect(block("Web server 1")).not.toContainText("will be removed");
+  await still();
+  await page.screenshot({ path: join(shots, "change-now.png") });
+  await button("After", true).click();
+  await block("Web server 1").click(); // a thing opens over the change, which stays in the world
+  await expect(panel()).toContainText("≈ $17 a month");
+  await expect(block("Big server")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await button("Refuse", true).click();
+  await expect(panel()).toHaveCount(0);
+  await expect(block("Big server")).toHaveCount(0);
+  await expect(now).toContainText("Refused: One bigger server");
+
+  // Creating by hand goes through the same view.
+  await adding(/^Server /);
+  await page.getByRole("textbox", { name: "Name" }).fill("Test server");
+  await page.getByRole("textbox", { name: "Size" }).fill("t3.small");
+  await page.screenshot({ path: join(shots, "create.png") });
+  await button("See what will change").click();
+  await expect(panel()).toContainText("Create Test server");
+  await expect(panel()).toContainText("≈ +$17 a month");
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: /^Changes/ }).click();
+  await page.getByRole("main").getByRole("button", { name: /Create Test server/ }).click();
+  await button("Refuse", true).click();
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: /^Changes/ }).click();
+  await expect(page.getByText("Refused: Create Test server")).toBeVisible();
+
+  // What the code of a compared project would do is a change too, worked out by the tool.
+  await page.getByRole("main").getByRole("button", { name: /small-project/ }).first().click();
+  await expect(page.getByText("Calculated by the tool")).toBeVisible();
+  await expect(button("Refuse", true)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+});
+
+test("costs are shown in the world, and a person gives the price they pay", async () => {
+  await crumbs().getByRole("button", { name: "Everything" }).click();
+  await button("Simple view").click();
+  await page.getByRole("menuitem", { name: "Cost" }).click();
+  await expect(spot("AWS")).toContainText("≈ $");
+  await expect(spot("Rented servers")).toContainText("price unknown");
+  await still();
+  await page.screenshot({ path: join(shots, "cost.png") });
+  await spot("Rented servers").click();
+  await block("Company website").click();
+  await button("Give its price").click();
+  await page.getByLabel("Price a month").fill("12,50");
+  await button("Save").click();
+  await expect(panel()).toContainText("€12.50 a month, your price");
+  await expect(block("Company website")).toContainText("≈ €13");
+  await page.keyboard.press("Escape");
+  await button("Leave").click();
+  await crumbs().getByRole("button", { name: "Everything" }).click();
+});
+
+test("a new version says so, and waits for the person", async () => {
+  const ready = join(root, "next.ready");
+  writeFileSync(ready, "");
+  try {
+    await page.reload();
+    await expect(page.getByText("A new version is ready")).toBeVisible();
+    await expect(button("Restart")).toBeVisible();
+  } finally {
+    rmSync(ready);
+  }
+  await page.reload();
+  await expect(page.getByText("A new version is ready")).toHaveCount(0);
 });
 
 test("a person adds, files and links things by hand, and a server is only asked after the system's question", async () => {
@@ -326,6 +414,7 @@ test("a person adds, files and links things by hand, and a server is only asked 
 
   // A thing is seen in its place while it is being named.
   await adding();
+  await button(/^Something else/).click();
   await button(/^Storage /).click();
   await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Storage"); // a name to start from
   await page.getByRole("textbox", { name: "Name" }).fill("Backup box");

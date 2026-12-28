@@ -1,6 +1,7 @@
 // What waits for the person, and who did what. Each line opens what it is about.
 import { ChevronRight, TriangleAlert, Undo2 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { byWhom, titleOf } from "./Change";
 import { call, type Schemas } from "./client";
 import { useAll, useAttempt } from "./common";
 import { Avatar, Badge, Button, Line, More } from "./ds";
@@ -20,13 +21,13 @@ export function together(events: Event[]): Event[][] {
   return out;
 }
 
-export function Changes({ suggested, onQuestion, onVisit, onSource, onAgent }: { /** Ids of what agents suggest */ suggested: string[]; onQuestion(id: string): void; onVisit(id: string): void; onSource(id: string): void; onAgent(id: string): void }) {
-  const { atlas, agents, requests, world, events } = useAll(), waiting = requests.filter((r) => !r.answeredAt), answered = requests.filter((r) => r.answeredAt), ids = [...new Set(suggested)];
-  const done = useMemo(() => together(events.filter(did)), [events]), [open, setOpen] = useState<number>(), [undoing, setUndoing] = useState<number>(), { busy, attempt, said } = useAttempt();
+export function Changes({ onChange, suggested, onQuestion, onVisit, onSource, onAgent }: { onChange(id: string): void; /** Ids of what agents suggest */ suggested: string[]; onQuestion(id: string): void; onVisit(id: string): void; onSource(id: string): void; onAgent(id: string): void }) {
+  const { atlas, agents, requests, world, events, changes } = useAll(), waiting = requests.filter((r) => !r.answeredAt), answered = requests.filter((r) => r.answeredAt), ids = [...new Set(suggested)];
+  const done = useMemo(() => together(events.filter((e) => did(e) && !(e.type === "change.proposed" && changes.some((c) => c.id === e.target)))), [events, changes]), [open, setOpen] = useState<number>(), [undoing, setUndoing] = useState<number>(), { busy, attempt, said } = useAttempt();
   // The newest first: what was put in a place goes before the place.
   const undo = (l: Event[]) => { setUndoing(l[0]!.seq); void attempt(async () => { for (const e of l) await call("POST", `/activity/${e.seq}/undo`); }); };
   /** Nothing opens for what is gone since. */
-  const way = (id?: string) => (!id ? undefined : atlas.has(id) ? () => onVisit(id) : world.sources.some((s) => s.id === id) ? () => onSource(id) : agents.some((a) => a.id === id) ? () => onAgent(id) : requests.some((r) => r.id === id && !r.answeredAt) ? () => onQuestion(id) : undefined);
+  const way = (id?: string) => (!id ? undefined : changes.some((c) => c.id === id && !c.project) ? () => onChange(id) : atlas.has(id) ? () => onVisit(id) : world.sources.some((s) => s.id === id) ? () => onSource(id) : agents.some((a) => a.id === id) ? () => onAgent(id) : requests.some((r) => r.id === id && !r.answeredAt) ? () => onQuestion(id) : undefined);
   const one = (e: Event) => {
     const go = way(e.target), start = <Avatar name={who(e)} person={e.actor === "human"} />, text = [who(e), e.type.startsWith("agent.") && e.targetName !== who(e) && e.targetName, ago(e.time)].filter(Boolean).join(" · ");
     return go ? <Line start={start} title={did(e)} text={text} onClick={go} /> : <div className="line still">{start}<span className="grow"><b>{did(e)}</b><small>{text}</small></span></div>;
@@ -36,8 +37,9 @@ export function Changes({ suggested, onQuestion, onVisit, onSource, onAgent }: {
       <div><h1 className="h-page">{T.changes}</h1><p className="muted">{T.changesText}</p></div>
       <section className="stack tight"><h2 className="h-section">{T.toDecide}</h2><div className="card rows">
         {waiting.map((r) => <Line key={r.id} start={<Avatar name={r.agent ?? T.commandLine} />} title={r.text} text={`${r.agent ?? T.commandLine} · ${ago(r.askedAt)}`} end={<Badge tone="warn" icon={TriangleAlert}>{T.toAnswer}</Badge>} onClick={() => onQuestion(r.id)} />)}
+        {changes.map((c) => <Line key={c.id} start={<Avatar name={c.project ? "Infrarium" : byWhom(c)} person={c.actor === "human"} />} title={titleOf(c)} text={`${byWhom(c)} · ${ago(c.at)}`} end={<Badge tone={c.state === "ready" ? undefined : "warn"}>{c.state === "ready" ? T.toDecideOne : T.tooOld}</Badge>} onClick={() => onChange(c.id)} />)}
         {ids.map((id) => <Line key={id} start={<span className="mark"><TriangleAlert aria-hidden /></span>} title={T.addIt(atlas.name(id))} text={[T.suggestion, atlas.where(id)].filter(Boolean).join(" · ")} end={<Badge tone="warn" icon={TriangleAlert}>{T.toConfirm}</Badge>} onClick={() => onVisit(id)} />)}
-        {!waiting.length && !ids.length && <p className="muted pad">{T.nothingToDecide}</p>}
+        {!waiting.length && !ids.length && !changes.length && <p className="muted pad">{T.nothingToDecide}</p>}
       </div></section>
       <section className="stack tight"><h2 className="h-section">{T.finished}</h2><div className="card rows">
         {done.map((l) => {

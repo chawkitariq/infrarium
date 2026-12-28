@@ -24,7 +24,7 @@ Put `Providers` once around the app. Theme: `data-theme="light" | "dark"` on `<h
 ## Rules
 
 1. One thing at a time. The world names only the level one is in. Detail comes on touch.
-2. See before you accept. A change is shown in the world, then in words.
+2. See before you accept. A change is shown in the world, then in words, and one goes back and forth between "Now" and "After". It says who is hurt by it, not only what is made.
 3. Always say who does what: the agent's name stands next to the action.
 4. What is normal stays quiet. Only what needs attention gets a color.
 5. One primary action per screen or panel. A button starts with a verb.
@@ -47,16 +47,26 @@ Put `Providers` once around the app. Theme: `data-theme="light" | "dark"` on `<h
 | Main action | 1 per screen |
 | Help under a field | 1 sentence, only where one would go wrong without it |
 
+16. How sure an effect is always shows, in the drawing and in words, never by color alone: calculated by the tool, estimated by Infrarium, or unknown. A script is read whole before it is approved.
+17. The infrastructure is always as code. Turning what exists into code shows its proof, 0 created, 0 changed, 0 destroyed, before the button.
+18. A failure stops the work where it is, says what exists and what does not, and offers one correction and one way back.
+19. The world moves only when something real happens, and says how old what it shows is.
+
 ## The world
 
 `World` takes places (any depth), things, links and the current `level`. Clicking a place, or zooming into it, calls `onLevel`. Clicking a thing calls `onSelect`. Links are summed up to the level. It draws only when something changes.
 
 | Look | Prop | Meaning |
 |---|---|---|
-| Blue hatching, dashed links | `change: "add"`, link `tone: "agent"` | Simulated, does not exist |
+| Clear blue, unbroken ring and links | `change: "add"`, `sure: "calculated"`, link `tone: "plan"` | Does not exist yet, or will change, calculated by the tool |
+| Blue hatching, dashed ring and links, "≈" | `sure: "estimated"`, link `tone: "agent"` | Proposed before its code is written, or something else that will feel the change: estimated |
+| Hatched patch around the thing | `sure: "unknown"` | Everything a script could reach |
+| Short red dashes, "coupé" | link `tone: "cut"` | Will no longer pass |
 | Wide red bands | `change: "remove"` | Will be removed |
 | Orange tint, ring and sign | `tone: "warn"` | Needs attention |
 | Faded, no name | outside `level` | Elsewhere |
+
+`eye.at(x, y)` gives the deepest place under a point of the window, to drop something there.
 
 The wheel zooms wherever the pointer is, also over what floats in the same holder as the world, unless that scrolls. The callbacks given to `MapControls` must never change: if they do between press and release, the controls stay deaf to the wheel.
 

@@ -33,7 +33,7 @@ export function Welcome({ step, theme, onStep, onExample, onDone, children }: { 
 /** A look at a made-up world, beside the first words. It is a picture: nothing in it answers. */
 function Glimpse({ theme }: { theme: string }) {
   const [world, setWorld] = useState<Whole>(), atlas = useMemo(() => world && new Atlas(world), [world]);
-  useEffect(() => void (canDraw() && import("./example.json").then((x) => setWorld(x.default as unknown as Whole))), []);
+  useEffect(() => void (canDraw() && import("./example.json").then((x) => setWorld((x.default as unknown as { world: Whole }).world))), []);
   const scene = useMemo(() => atlas && picture(atlas, "simple"), [atlas]);
   return <div className="view" aria-hidden inert>{scene && atlas && <World {...scene} level="" onLevel={() => undefined} onSelect={() => undefined} theme={theme} placeLabel={(id) => ({ icon: atlas.spots.get(id)?.icon ?? Boxes })} />}</div>;
 }

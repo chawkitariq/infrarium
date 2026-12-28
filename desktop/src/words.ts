@@ -19,6 +19,7 @@ export const WORDS: Record<string, string> = {
   "From port": "Depuis le port", "To port": "Jusqu’au port", Type: "Type", "Internal only": "Interne seulement", Wanted: "Voulu", Minimum: "Minimum", Maximum: "Maximum", Runtime: "Environnement d’exécution", "Memory (MB)": "Mémoire (Mo)", "Timeout (s)": "Délai (s)",
   "Runs on": "Tourne sur", Billing: "Facturation", "Deletion protection": "Protégé contre la suppression", "Backups kept (days)": "Sauvegardes gardées (jours)", "Skips final backup": "Sans dernière sauvegarde", Destination: "Destination",
   "Can be destroyed with its content": "Peut être supprimé avec son contenu", yes: "oui", no: "non", true: "oui", false: "non", Yes: "Oui", No: "Non",
+  "Domain setting": "Réglage du domaine", "Tunnel setting": "Réglage du tunnel", "Function setting": "Réglage de la fonction", "Load balancer setting": "Réglage du répartiteur", "Private tunnel": "Tunnel privé", "Queue reader": "Lecteur de la file", "Disk type": "Type de disque", Nodes: "Machines", "Goes through the proxy": "Passe par le proxy",
   "Also open to": "Ouvert aussi à", "Known when it runs": "Connu à l’exécution", "Only in the code": "Seulement dans le code", "Everyone outside": "Tout l’extérieur",
 };
 
@@ -45,6 +46,7 @@ const PROBLEMS: Record<string, string> = {
   ai_busy: "Le fournisseur d’IA dit que trop de choses ont été demandées, ou que le compte n’a plus de crédit.", ai_down: "Le fournisseur d’IA a un problème. Réessaie plus tard.", ai_empty: "L’IA n’a rien répondu. Demande autrement.", too_many_steps: "L’agent a regardé beaucoup de choses sans arriver à une réponse. Pose une question plus précise.", stopped: "Arrêté.",
   same_name: "Un élément du même type porte déjà ce nom ici.", cannot_undo: "Cela ne peut pas être annulé.", already_undone: "C’est déjà annulé.", changed_since: "Quelque chose a changé depuis. Annule d’abord les changements plus récents.", unknown_kind: "Ce type n’est pas connu.",
   other_ai: "Infrarium travaille avec une seule IA, et une autre est choisie. Change-la d’abord.", choose_ai: "Des agents de plusieurs IA ont un accès. Choisis d’abord une seule IA pour Infrarium.", other_agents: "Des agents qui utilisent une autre IA ont encore un accès. Reprends-le d’abord.",
+  already_closed: "Ce changement n’attend plus de décision.", from_code: "C’est ce que ferait le code. Change le code, ou relis-le.",
   no_agent: "Cet agent est introuvable.", too_many_agents: "Trop d’agents. Retires-en un d’abord.", too_many_questions: "Trop de questions attendent déjà une réponse.", answered: "Une réponse a déjà été donnée.", invalid_text: "Écris un texte plus court, sans caractères spéciaux.",
   ssh_time: "Le serveur n’a pas répondu à temps.", ssh_no_answer: "Le serveur est injoignable.", ssh_answer: "Le serveur a répondu, mais pas d’une façon qu’Infrarium comprend.", invalid_name: "Il faut un nom de 120 caractères au plus.", unknown_end: "Un lien a besoin de deux bouts différents.", too_many: "Trop d’éléments ont été ajoutés à la main.", unknown_place: "Ce lieu est introuvable.", inside_itself: "Un lieu ne peut pas être placé dans lui-même.",
 };

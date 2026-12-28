@@ -22,6 +22,9 @@ func (s *Server) proposal(c store.Change) Change {
 	actor := ChangeActorHuman
 	if c.Agent != "" || c.Person == "" {
 		actor, out.AgentName = ChangeActorAgent, s.name(c.Agent)
+		if text(out.AgentName) == "" { // the command line, which has no name of its own
+			out.AgentName = nil
+		}
 	}
 	out.Actor = &actor
 	return out
@@ -304,7 +307,10 @@ func (s *Server) ProposeChange(ctx context.Context, r ProposeChangeRequestObject
 	if err != nil {
 		return nil, err
 	}
-	for _, o := range x.Operations {
+	for i, o := range x.Operations {
+		if o.Do == "add" && o.Sort == "thing" && o.Type == "" { // the provider is known from the place
+			x.Operations[i].Type = opentofu.Usual(providerOf(w, o), o.Kind)
+		}
 		if o.Parent != "" && o.Parent != "top" && !refs[o.Parent] && !holds(w, o.Parent) {
 			return nil, problem{400, "unknown_place", "The place that should hold it was not found: " + o.Parent}
 		}
@@ -342,6 +348,19 @@ func (s *Server) ProposeChange(ctx context.Context, r ProposeChangeRequestObject
 	}
 	out, err := s.preview(ctx, w, s.proposal(x), p)
 	return ProposeChange200JSONResponse(out), err
+}
+
+// providerOf is the one said, or that of the nearest place that has one.
+func providerOf(w world.World, o change.Operation) string {
+	if o.Provider != "" {
+		return o.Provider
+	}
+	for _, x := range append([]string{o.Parent}, w.Above(o.Parent)...) {
+		if i := slices.IndexFunc(w.Places, func(p world.Place) bool { return p.ID == x }); i >= 0 && w.Places[i].Provider != "" {
+			return w.Places[i].Provider
+		}
+	}
+	return ""
 }
 
 // closing ends a proposal. An agent ends only its own, except to answer a human

@@ -263,6 +263,26 @@ func TestCosts(t *testing.T) {
 	}
 }
 
+// A person only says "a server, here": the place says which provider makes it.
+func TestAPlainWishHasAPrice(t *testing.T) {
+	r := start(t)
+	shop := r.importProject(copyOf(t, "shop-website"), "env/production.tfvars")
+	net := shop.ID + ":module.network.aws_vpc.main"
+	wish := adding(OperationSortThing, Operation{Kind: p("compute"), Name: p("Web server 3"), Parent: &net, Facts: &[]NamedValue{{Name: "Size", Value: "t3.small"}}})
+	got := get[ChangePreview](r, r.human, "POST", "/v1/changes", ops(wish))
+	if len(got.Costs) != 1 || got.Costs[0].Monthly != 17.23 || got.CostUnknown != 0 {
+		t.Errorf("cost: %+v, %d unknown", got.Costs, got.CostUnknown)
+	}
+	if e := got.Effects[0]; e.Certainty != EffectCertaintyEstimated {
+		t.Errorf("effect: %+v", e)
+	}
+	// Where no provider is known, nothing is guessed.
+	wish.Parent = nil
+	if got := get[ChangePreview](r, r.human, "POST", "/v1/changes", ops(wish)); got.CostUnknown != 1 {
+		t.Errorf("a price from nowhere: %+v", got.Costs)
+	}
+}
+
 // What the code of a compared project would do is a change too, worked out by
 // the tool.
 func TestTheCodeOfAComparedProjectIsAChange(t *testing.T) {

@@ -5,7 +5,7 @@ import { createInterface } from "node:readline";
 
 export const ORIGIN = "app://infrarium";
 
-export interface Engine { url: string; token: string; stop(): void }
+export interface Engine { url: string; token: string; /** Settles once its program is gone, or does not want to go. */ stop(): Promise<void> }
 
 /** Starts the engine, or uses the one already running for this data folder. */
 export async function startEngine(binary: string, dataDir: string): Promise<Engine> {
@@ -21,7 +21,13 @@ export async function startEngine(binary: string, dataDir: string): Promise<Engi
   if (!line && !errors.includes("already running")) throw new Error(errors.trim() || "The engine did not start.");
   const { url } = JSON.parse(line ?? (await readFile(join(dataDir, "engine.json"), "utf8"))) as { url: string };
   const token = await readFile(join(dataDir, "human.token"), "utf8");
-  return { url, token, stop: () => child.stdin.end() };
+  const stop = () => new Promise<void>((done) => {
+    if (child.exitCode !== null || child.signalCode !== null) return done();
+    child.once("exit", () => done());
+    setTimeout(done, 5000);
+    child.stdin.end();
+  });
+  return { url, token, stop };
 }
 
 /** Follows the engine's events, and catches up after a lost connection. */

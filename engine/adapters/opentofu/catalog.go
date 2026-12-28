@@ -53,6 +53,16 @@ func About(typ string) (t model.Thing, known bool) {
 	return t, e.kind != "other" || e.data != "unknown"
 }
 
+// usual is the resource that a person means when they only say what they want.
+var usual = map[string]map[string]string{
+	"aws":        {"compute": "aws_instance", "database": "aws_db_instance", "storage": "aws_s3_bucket", "balancer": "aws_lb"},
+	"azure":      {"compute": "azurerm_linux_virtual_machine", "database": "azurerm_postgresql_flexible_server", "storage": "azurerm_storage_account", "balancer": "azurerm_lb"},
+	"cloudflare": {"compute": "cloudflare_workers_script", "database": "cloudflare_d1_database", "storage": "cloudflare_r2_bucket", "balancer": "cloudflare_load_balancer"},
+}
+
+// Usual gives that type of resource, or nothing when no choice is obvious.
+func Usual(provider, kind string) string { return usual[provider][kind] }
+
 func human(s, prefix string) string {
 	s = prefix + strings.ReplaceAll(s, "_", " ")
 	if s == "" {

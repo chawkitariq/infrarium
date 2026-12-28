@@ -1,2124 +1,2252 @@
 {
- "crossing": 0,
- "links": [
-  {
-   "from": "prj_0000000000000000:aws_db_instance.main",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_db_subnet_group.main"
-  },
-  {
-   "from": "prj_0000000000000000:aws_db_instance.main",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_security_group.db"
-  },
-  {
-   "from": "prj_0000000000000000:aws_db_instance.main",
-   "kind": "attached_to",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.data[\"eu-west-3a\"]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_db_instance.main",
-   "kind": "attached_to",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.data[\"eu-west-3b\"]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_db_subnet_group.main",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.data[\"eu-west-3a\"]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_db_subnet_group.main",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.data[\"eu-west-3b\"]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_instance.web[0]",
-   "kind": "allows",
-   "label": "5432",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_db_instance.main"
-  },
-  {
-   "from": "prj_0000000000000000:aws_instance.web[0]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_security_group.web"
-  },
-  {
-   "from": "prj_0000000000000000:aws_instance.web[0]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.private[0]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_instance.web[1]",
-   "kind": "allows",
-   "label": "5432",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_db_instance.main"
-  },
-  {
-   "from": "prj_0000000000000000:aws_instance.web[1]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_security_group.web"
-  },
-  {
-   "from": "prj_0000000000000000:aws_instance.web[1]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.private[1]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb.main",
-   "kind": "allows",
-   "label": "3000",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_instance.web[0]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb.main",
-   "kind": "routes_to",
-   "label": "3000",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_instance.web[0]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb.main",
-   "kind": "allows",
-   "label": "3000",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_instance.web[1]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb.main",
-   "kind": "routes_to",
-   "label": "3000",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_instance.web[1]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb.main",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_security_group.lb"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb.main",
-   "kind": "attached_to",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.public[0]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb.main",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.public[0]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb.main",
-   "kind": "attached_to",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.public[1]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb.main",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.public[1]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb_listener.http",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_lb.main"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb_listener.http",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_lb_target_group.web"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb_target_group.web",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_vpc.main"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb_target_group_attachment.web[0]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_instance.web[0]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb_target_group_attachment.web[0]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_instance.web[1]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb_target_group_attachment.web[0]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_lb_target_group.web"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb_target_group_attachment.web[1]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_instance.web[0]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb_target_group_attachment.web[1]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_instance.web[1]"
-  },
-  {
-   "from": "prj_0000000000000000:aws_lb_target_group_attachment.web[1]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_lb_target_group.web"
-  },
-  {
-   "from": "prj_0000000000000000:aws_route53_record.www",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_lb.main"
-  },
-  {
-   "from": "prj_0000000000000000:aws_route53_record.www",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_route53_zone.main"
-  },
-  {
-   "from": "prj_0000000000000000:aws_security_group.db",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_security_group.web"
-  },
-  {
-   "from": "prj_0000000000000000:aws_security_group.db",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_vpc.main"
-  },
-  {
-   "from": "prj_0000000000000000:aws_security_group.lb",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_vpc.main"
-  },
-  {
-   "from": "prj_0000000000000000:aws_security_group.web",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_vpc.main"
-  },
-  {
-   "from": "prj_0000000000000000:aws_vpc_security_group_ingress_rule.web_from_lb",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_security_group.lb"
-  },
-  {
-   "from": "prj_0000000000000000:aws_vpc_security_group_ingress_rule.web_from_lb",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_security_group.web"
-  },
-  {
-   "from": "internet",
-   "kind": "allows",
-   "label": "80",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_lb.main"
-  },
-  {
-   "from": "internet",
-   "kind": "routes_to",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_lb.main"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_internet_gateway.main",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_vpc.main"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_nat_gateway.main",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_eip.nat"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_nat_gateway.main",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.public[0]"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_nat_gateway.main",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.public[1]"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_route.private_out",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_nat_gateway.main"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_route.private_out",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_route_table.private"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_route_table.private",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_vpc.main"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_route_table.public",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_internet_gateway.main"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_route_table.public",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_vpc.main"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_route_table_association.private[0]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_route_table.private"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_route_table_association.private[0]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.private[0]"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_route_table_association.private[0]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.private[1]"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_route_table_association.private[1]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_route_table.private"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_route_table_association.private[1]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.private[0]"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_route_table_association.private[1]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.private[1]"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_route_table_association.public[0]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_route_table.public"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_route_table_association.public[0]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.public[0]"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_route_table_association.public[0]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.public[1]"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_route_table_association.public[1]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_route_table.public"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_route_table_association.public[1]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.public[0]"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_route_table_association.public[1]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_subnet.public[1]"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_subnet.data[\"eu-west-3a\"]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_vpc.main"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_subnet.data[\"eu-west-3b\"]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_vpc.main"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_subnet.private[0]",
-   "kind": "contains",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_instance.web[0]"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_subnet.private[0]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_vpc.main"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_subnet.private[1]",
-   "kind": "contains",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_instance.web[1]"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_subnet.private[1]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_vpc.main"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_subnet.public[0]",
-   "kind": "contains",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_nat_gateway.main"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_subnet.public[0]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_vpc.main"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_subnet.public[1]",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:module.network.aws_vpc.main"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_vpc.main",
-   "kind": "contains",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_db_instance.main"
-  },
-  {
-   "from": "prj_0000000000000000:module.network.aws_vpc.main",
-   "kind": "contains",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000000:aws_lb.main"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_network_interface.app"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_resource_group.main"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_network_interface.app",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_public_ip.app"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_network_interface.app",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_resource_group.main"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_network_interface.app",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_subnet.app"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_network_interface_security_group_association.app",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_network_interface.app"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_network_interface_security_group_association.app",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_network_security_group.app"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_network_security_group.app",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_resource_group.main"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_network_security_rule.ssh",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_network_security_group.app"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_network_security_rule.ssh",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_resource_group.main"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_postgresql_flexible_server.main",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_private_dns_zone.db"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_postgresql_flexible_server.main",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_resource_group.main"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_postgresql_flexible_server.main",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_subnet.data"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_private_dns_zone.db",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_resource_group.main"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_public_ip.app",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_resource_group.main"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_subnet.app",
-   "kind": "contains",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_linux_virtual_machine.app"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_subnet.app",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_resource_group.main"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_subnet.app",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_virtual_network.main"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_subnet.data",
-   "kind": "contains",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_postgresql_flexible_server.main"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_subnet.data",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_resource_group.main"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_subnet.data",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_virtual_network.main"
-  },
-  {
-   "from": "prj_0000000000000001:azurerm_virtual_network.main",
-   "kind": "depends_on",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_resource_group.main"
-  },
-  {
-   "from": "internet",
-   "kind": "allows",
-   "label": "443",
-   "origin": "code",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "prj_0000000000000001:azurerm_linux_virtual_machine.app"
-  },
-  {
-   "from": "plc_0000000000000003",
-   "id": "lnk_0000000000000006",
-   "kind": "connects",
-   "label": "VPN",
-   "origin": "hand",
-   "provenance": "declared",
-   "suggested": false,
-   "to": "thg_0000000000000000"
-  }
- ],
- "places": [
-  {
-   "id": "plc_dcc98723c2f51383",
-   "kind": "cloud",
-   "name": "AWS",
-   "origin": "code",
-   "provider": "aws",
-   "suggested": false,
-   "summary": {
-    "places": 1,
-    "resources": 33,
-    "suggested": 0,
-    "things": 7,
-    "unreadable": 0
+ "world": {
+  "crossing": 0,
+  "links": [
+   {
+    "from": "prj_0000000000000000:aws_db_instance.main",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_db_subnet_group.main"
+   },
+   {
+    "from": "prj_0000000000000000:aws_db_instance.main",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_security_group.db"
+   },
+   {
+    "from": "prj_0000000000000000:aws_db_instance.main",
+    "kind": "attached_to",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.data[\"eu-west-3a\"]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_db_instance.main",
+    "kind": "attached_to",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.data[\"eu-west-3b\"]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_db_subnet_group.main",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.data[\"eu-west-3a\"]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_db_subnet_group.main",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.data[\"eu-west-3b\"]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_instance.web[0]",
+    "kind": "allows",
+    "label": "5432",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_db_instance.main"
+   },
+   {
+    "from": "prj_0000000000000000:aws_instance.web[0]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_security_group.web"
+   },
+   {
+    "from": "prj_0000000000000000:aws_instance.web[0]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.private[0]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_instance.web[1]",
+    "kind": "allows",
+    "label": "5432",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_db_instance.main"
+   },
+   {
+    "from": "prj_0000000000000000:aws_instance.web[1]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_security_group.web"
+   },
+   {
+    "from": "prj_0000000000000000:aws_instance.web[1]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.private[1]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb.main",
+    "kind": "allows",
+    "label": "3000",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_instance.web[0]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb.main",
+    "kind": "routes_to",
+    "label": "3000",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_instance.web[0]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb.main",
+    "kind": "allows",
+    "label": "3000",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_instance.web[1]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb.main",
+    "kind": "routes_to",
+    "label": "3000",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_instance.web[1]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb.main",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_security_group.lb"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb.main",
+    "kind": "attached_to",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.public[0]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb.main",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.public[0]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb.main",
+    "kind": "attached_to",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.public[1]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb.main",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.public[1]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb_listener.http",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_lb.main"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb_listener.http",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_lb_target_group.web"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb_target_group.web",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_vpc.main"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb_target_group_attachment.web[0]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_instance.web[0]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb_target_group_attachment.web[0]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_instance.web[1]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb_target_group_attachment.web[0]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_lb_target_group.web"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb_target_group_attachment.web[1]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_instance.web[0]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb_target_group_attachment.web[1]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_instance.web[1]"
+   },
+   {
+    "from": "prj_0000000000000000:aws_lb_target_group_attachment.web[1]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_lb_target_group.web"
+   },
+   {
+    "from": "prj_0000000000000000:aws_route53_record.www",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_lb.main"
+   },
+   {
+    "from": "prj_0000000000000000:aws_route53_record.www",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_route53_zone.main"
+   },
+   {
+    "from": "prj_0000000000000000:aws_security_group.db",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_security_group.web"
+   },
+   {
+    "from": "prj_0000000000000000:aws_security_group.db",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_vpc.main"
+   },
+   {
+    "from": "prj_0000000000000000:aws_security_group.lb",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_vpc.main"
+   },
+   {
+    "from": "prj_0000000000000000:aws_security_group.web",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_vpc.main"
+   },
+   {
+    "from": "prj_0000000000000000:aws_vpc_security_group_ingress_rule.web_from_lb",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_security_group.lb"
+   },
+   {
+    "from": "prj_0000000000000000:aws_vpc_security_group_ingress_rule.web_from_lb",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_security_group.web"
+   },
+   {
+    "from": "internet",
+    "kind": "allows",
+    "label": "80",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_lb.main"
+   },
+   {
+    "from": "internet",
+    "kind": "routes_to",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_lb.main"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_internet_gateway.main",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_vpc.main"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_nat_gateway.main",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_eip.nat"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_nat_gateway.main",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.public[0]"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_nat_gateway.main",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.public[1]"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_route.private_out",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_nat_gateway.main"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_route.private_out",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_route_table.private"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_route_table.private",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_vpc.main"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_route_table.public",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_internet_gateway.main"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_route_table.public",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_vpc.main"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_route_table_association.private[0]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_route_table.private"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_route_table_association.private[0]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.private[0]"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_route_table_association.private[0]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.private[1]"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_route_table_association.private[1]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_route_table.private"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_route_table_association.private[1]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.private[0]"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_route_table_association.private[1]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.private[1]"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_route_table_association.public[0]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_route_table.public"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_route_table_association.public[0]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.public[0]"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_route_table_association.public[0]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.public[1]"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_route_table_association.public[1]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_route_table.public"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_route_table_association.public[1]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.public[0]"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_route_table_association.public[1]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_subnet.public[1]"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_subnet.data[\"eu-west-3a\"]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_vpc.main"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_subnet.data[\"eu-west-3b\"]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_vpc.main"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_subnet.private[0]",
+    "kind": "contains",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_instance.web[0]"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_subnet.private[0]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_vpc.main"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_subnet.private[1]",
+    "kind": "contains",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_instance.web[1]"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_subnet.private[1]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_vpc.main"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_subnet.public[0]",
+    "kind": "contains",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_nat_gateway.main"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_subnet.public[0]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_vpc.main"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_subnet.public[1]",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:module.network.aws_vpc.main"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_vpc.main",
+    "kind": "contains",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_db_instance.main"
+   },
+   {
+    "from": "prj_0000000000000000:module.network.aws_vpc.main",
+    "kind": "contains",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000000:aws_lb.main"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_network_interface.app"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_resource_group.main"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_network_interface.app",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_public_ip.app"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_network_interface.app",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_resource_group.main"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_network_interface.app",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_subnet.app"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_network_interface_security_group_association.app",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_network_interface.app"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_network_interface_security_group_association.app",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_network_security_group.app"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_network_security_group.app",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_resource_group.main"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_network_security_rule.ssh",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_network_security_group.app"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_network_security_rule.ssh",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_resource_group.main"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_postgresql_flexible_server.main",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_private_dns_zone.db"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_postgresql_flexible_server.main",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_resource_group.main"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_postgresql_flexible_server.main",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_subnet.data"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_private_dns_zone.db",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_resource_group.main"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_public_ip.app",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_resource_group.main"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_subnet.app",
+    "kind": "contains",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_linux_virtual_machine.app"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_subnet.app",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_resource_group.main"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_subnet.app",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_virtual_network.main"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_subnet.data",
+    "kind": "contains",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_postgresql_flexible_server.main"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_subnet.data",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_resource_group.main"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_subnet.data",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_virtual_network.main"
+   },
+   {
+    "from": "prj_0000000000000001:azurerm_virtual_network.main",
+    "kind": "depends_on",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_resource_group.main"
+   },
+   {
+    "from": "internet",
+    "kind": "allows",
+    "label": "443",
+    "origin": "code",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "prj_0000000000000001:azurerm_linux_virtual_machine.app"
+   },
+   {
+    "from": "plc_0000000000000003",
+    "id": "lnk_0000000000000006",
+    "kind": "connects",
+    "label": "VPN",
+    "origin": "hand",
+    "provenance": "declared",
+    "suggested": false,
+    "to": "thg_0000000000000000"
    }
-  },
-  {
-   "id": "plc_7b9e8eecf7de499b",
-   "kind": "cloud",
-   "name": "Azure",
-   "origin": "code",
-   "provider": "azure",
-   "suggested": false,
-   "summary": {
-    "places": 1,
-    "resources": 12,
-    "suggested": 0,
-    "things": 2,
-    "unreadable": 0
+  ],
+  "places": [
+   {
+    "id": "plc_dcc98723c2f51383",
+    "kind": "cloud",
+    "name": "AWS",
+    "origin": "code",
+    "provider": "aws",
+    "suggested": false,
+    "summary": {
+     "places": 1,
+     "resources": 33,
+     "suggested": 0,
+     "things": 7,
+     "unreadable": 0
+    }
+   },
+   {
+    "id": "plc_7b9e8eecf7de499b",
+    "kind": "cloud",
+    "name": "Azure",
+    "origin": "code",
+    "provider": "azure",
+    "suggested": false,
+    "summary": {
+     "places": 1,
+     "resources": 12,
+     "suggested": 0,
+     "things": 2,
+     "unreadable": 0
+    }
+   },
+   {
+    "id": "plc_7cef152c7e51e0cc",
+    "kind": "region",
+    "name": "eu-west-3",
+    "origin": "code",
+    "parent": "plc_dcc98723c2f51383",
+    "provider": "aws",
+    "suggested": false,
+    "summary": {
+     "places": 0,
+     "resources": 31,
+     "suggested": 0,
+     "things": 6,
+     "unreadable": 0
+    }
+   },
+   {
+    "id": "plc_5e257544e3c5c188",
+    "kind": "region",
+    "name": "francecentral",
+    "origin": "code",
+    "parent": "plc_7b9e8eecf7de499b",
+    "provider": "azure",
+    "suggested": false,
+    "summary": {
+     "places": 0,
+     "resources": 9,
+     "suggested": 0,
+     "things": 2,
+     "unreadable": 0
+    }
+   },
+   {
+    "id": "plc_0000000000000003",
+    "kind": "site",
+    "name": "Paris office",
+    "origin": "hand",
+    "suggested": false,
+    "summary": {
+     "places": 1,
+     "resources": 0,
+     "suggested": 0,
+     "things": 2,
+     "unreadable": 0
+    }
+   },
+   {
+    "id": "plc_0000000000000004",
+    "kind": "host",
+    "name": "Rented servers",
+    "origin": "hand",
+    "suggested": false,
+    "summary": {
+     "places": 0,
+     "resources": 0,
+     "suggested": 0,
+     "things": 1,
+     "unreadable": 0
+    }
+   },
+   {
+    "id": "plc_0000000000000005",
+    "kind": "group",
+    "name": "Server room",
+    "origin": "hand",
+    "parent": "plc_0000000000000003",
+    "suggested": false,
+    "summary": {
+     "places": 0,
+     "resources": 0,
+     "suggested": 0,
+     "things": 1,
+     "unreadable": 0
+    }
    }
-  },
-  {
-   "id": "plc_7cef152c7e51e0cc",
-   "kind": "region",
-   "name": "eu-west-3",
-   "origin": "code",
-   "parent": "plc_dcc98723c2f51383",
-   "provider": "aws",
-   "suggested": false,
-   "summary": {
-    "places": 0,
-    "resources": 31,
-    "suggested": 0,
-    "things": 6,
-    "unreadable": 0
+  ],
+  "sources": [
+   {
+    "connections": [],
+    "directory": ".",
+    "environment": "production",
+    "id": "prj_0000000000000000",
+    "importedAt": "2026-01-01T00:00:00Z",
+    "name": "shop-website",
+    "path": "shop-website",
+    "tool": "unknown",
+    "trusted": false,
+    "varFile": "env/production.tfvars"
+   },
+   {
+    "connections": [],
+    "directory": ".",
+    "environment": "default",
+    "id": "prj_0000000000000001",
+    "importedAt": "2026-01-01T00:00:00Z",
+    "name": "back-office",
+    "path": "back-office",
+    "tool": "unknown",
+    "trusted": false
    }
+  ],
+  "summary": {
+   "places": 7,
+   "resources": 45,
+   "suggested": 0,
+   "things": 12,
+   "unreadable": 0
   },
-  {
-   "id": "plc_5e257544e3c5c188",
-   "kind": "region",
-   "name": "francecentral",
-   "origin": "code",
-   "parent": "plc_7b9e8eecf7de499b",
-   "provider": "azure",
-   "suggested": false,
-   "summary": {
-    "places": 0,
-    "resources": 9,
-    "suggested": 0,
-    "things": 2,
-    "unreadable": 0
+  "things": [
+   {
+    "address": "",
+    "dataClass": "stateless",
+    "facts": [],
+    "id": "internet",
+    "kind": "network",
+    "label": "Everyone outside",
+    "lifecycle": "declared",
+    "name": "Internet",
+    "origin": "code",
+    "prominence": "block",
+    "provenance": "declared",
+    "provider": "",
+    "suggested": false,
+    "type": ""
+   },
+   {
+    "address": "aws_db_instance.main",
+    "dataClass": "stateful",
+    "facts": [
+     {
+      "name": "Engine",
+      "provenance": "declared",
+      "value": "postgres"
+     },
+     {
+      "name": "Version",
+      "provenance": "declared",
+      "value": "17"
+     },
+     {
+      "name": "Size",
+      "provenance": "declared",
+      "value": "db.t4g.small"
+     },
+     {
+      "name": "Storage (GB)",
+      "provenance": "declared",
+      "value": "20"
+     },
+     {
+      "name": "Standby copy",
+      "provenance": "declared",
+      "value": "Yes"
+     },
+     {
+      "name": "Encrypted",
+      "provenance": "declared",
+      "value": "Yes"
+     },
+     {
+      "name": "Skips final backup",
+      "provenance": "declared",
+      "value": "No"
+     }
+    ],
+    "file": "main.tf",
+    "id": "prj_0000000000000000:aws_db_instance.main",
+    "kind": "database",
+    "label": "Database",
+    "lifecycle": "declared",
+    "line": 94,
+    "name": "shop-production",
+    "origin": "code",
+    "parent": "prj_0000000000000000:module.network.aws_vpc.main",
+    "prominence": "block",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_db_instance"
+   },
+   {
+    "address": "aws_db_subnet_group.main",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000000:aws_db_subnet_group.main",
+    "kind": "network",
+    "label": "Database subnets",
+    "lifecycle": "declared",
+    "line": 89,
+    "name": "shop-production",
+    "origin": "code",
+    "owner": "prj_0000000000000000:aws_db_instance.main",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_db_subnet_group"
+   },
+   {
+    "address": "aws_instance.web[0]",
+    "dataClass": "stateless",
+    "facts": [
+     {
+      "name": "Size",
+      "provenance": "declared",
+      "value": "t3.small"
+     }
+    ],
+    "file": "main.tf",
+    "id": "prj_0000000000000000:aws_instance.web[0]",
+    "kind": "compute",
+    "label": "Server",
+    "lifecycle": "declared",
+    "line": 73,
+    "name": "Web server 1",
+    "origin": "code",
+    "parent": "prj_0000000000000000:module.network.aws_subnet.private[0]",
+    "prominence": "block",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_instance"
+   },
+   {
+    "address": "aws_instance.web[1]",
+    "dataClass": "stateless",
+    "facts": [
+     {
+      "name": "Size",
+      "provenance": "declared",
+      "value": "t3.small"
+     }
+    ],
+    "file": "main.tf",
+    "id": "prj_0000000000000000:aws_instance.web[1]",
+    "kind": "compute",
+    "label": "Server",
+    "lifecycle": "declared",
+    "line": 73,
+    "name": "Web server 2",
+    "origin": "code",
+    "parent": "prj_0000000000000000:module.network.aws_subnet.private[1]",
+    "prominence": "block",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_instance"
+   },
+   {
+    "address": "aws_lb.main",
+    "dataClass": "stateless",
+    "facts": [
+     {
+      "name": "Type",
+      "provenance": "declared",
+      "value": "application"
+     }
+    ],
+    "file": "main.tf",
+    "id": "prj_0000000000000000:aws_lb.main",
+    "kind": "balancer",
+    "label": "Load balancer",
+    "lifecycle": "declared",
+    "line": 48,
+    "name": "shop-production",
+    "origin": "code",
+    "parent": "prj_0000000000000000:module.network.aws_vpc.main",
+    "prominence": "block",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_lb"
+   },
+   {
+    "address": "aws_lb_listener.http",
+    "dataClass": "stateless",
+    "facts": [
+     {
+      "name": "Protocol",
+      "provenance": "declared",
+      "value": "HTTP"
+     },
+     {
+      "name": "Port",
+      "provenance": "declared",
+      "value": "80"
+     }
+    ],
+    "file": "main.tf",
+    "id": "prj_0000000000000000:aws_lb_listener.http",
+    "kind": "network",
+    "label": "Listener",
+    "lifecycle": "declared",
+    "line": 62,
+    "name": "Http",
+    "origin": "code",
+    "owner": "prj_0000000000000000:aws_lb.main",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_lb_listener"
+   },
+   {
+    "address": "aws_lb_target_group.web",
+    "dataClass": "stateless",
+    "facts": [
+     {
+      "name": "Protocol",
+      "provenance": "declared",
+      "value": "HTTP"
+     },
+     {
+      "name": "Port",
+      "provenance": "declared",
+      "value": "3000"
+     }
+    ],
+    "file": "main.tf",
+    "id": "prj_0000000000000000:aws_lb_target_group.web",
+    "kind": "network",
+    "label": "Target group",
+    "lifecycle": "declared",
+    "line": 55,
+    "name": "shop-production-web",
+    "origin": "code",
+    "owner": "prj_0000000000000000:module.network.aws_vpc.main",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_lb_target_group"
+   },
+   {
+    "address": "aws_lb_target_group_attachment.web[0]",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000000:aws_lb_target_group_attachment.web[0]",
+    "kind": "network",
+    "label": "Target",
+    "lifecycle": "declared",
+    "line": 83,
+    "name": "Web 1",
+    "origin": "code",
+    "owner": "prj_0000000000000000:module.network.aws_vpc.main",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_lb_target_group_attachment"
+   },
+   {
+    "address": "aws_lb_target_group_attachment.web[1]",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000000:aws_lb_target_group_attachment.web[1]",
+    "kind": "network",
+    "label": "Target",
+    "lifecycle": "declared",
+    "line": 83,
+    "name": "Web 2",
+    "origin": "code",
+    "owner": "prj_0000000000000000:module.network.aws_vpc.main",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_lb_target_group_attachment"
+   },
+   {
+    "address": "aws_route53_record.www",
+    "dataClass": "stateless",
+    "facts": [
+     {
+      "name": "Type",
+      "provenance": "declared",
+      "value": "A"
+     }
+    ],
+    "file": "main.tf",
+    "id": "prj_0000000000000000:aws_route53_record.www",
+    "kind": "network",
+    "label": "Name",
+    "lifecycle": "declared",
+    "line": 117,
+    "name": "www",
+    "origin": "code",
+    "owner": "prj_0000000000000000:aws_route53_zone.main",
+    "parent": "plc_dcc98723c2f51383",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_route53_record"
+   },
+   {
+    "address": "aws_route53_zone.main",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000000:aws_route53_zone.main",
+    "kind": "network",
+    "label": "Domain name",
+    "lifecycle": "declared",
+    "line": 113,
+    "name": "shop-production.example",
+    "origin": "code",
+    "parent": "plc_dcc98723c2f51383",
+    "prominence": "block",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_route53_zone"
+   },
+   {
+    "address": "aws_s3_bucket.images",
+    "dataClass": "stateful",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000000:aws_s3_bucket.images",
+    "kind": "storage",
+    "label": "Bucket",
+    "lifecycle": "declared",
+    "line": 109,
+    "name": "shop-production-images",
+    "origin": "code",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "block",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_s3_bucket"
+   },
+   {
+    "address": "aws_security_group.db",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000000:aws_security_group.db",
+    "kind": "policy",
+    "label": "Security group",
+    "lifecycle": "declared",
+    "line": 33,
+    "name": "shop-production-db",
+    "origin": "code",
+    "owner": "prj_0000000000000000:module.network.aws_vpc.main",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_security_group"
+   },
+   {
+    "address": "aws_security_group.lb",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000000:aws_security_group.lb",
+    "kind": "policy",
+    "label": "Security group",
+    "lifecycle": "declared",
+    "line": 8,
+    "name": "shop-production-lb",
+    "origin": "code",
+    "owner": "prj_0000000000000000:module.network.aws_vpc.main",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_security_group"
+   },
+   {
+    "address": "aws_security_group.web",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000000:aws_security_group.web",
+    "kind": "policy",
+    "label": "Security group",
+    "lifecycle": "declared",
+    "line": 20,
+    "name": "shop-production-web",
+    "origin": "code",
+    "owner": "prj_0000000000000000:module.network.aws_vpc.main",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_security_group"
+   },
+   {
+    "address": "aws_vpc_security_group_ingress_rule.web_from_lb",
+    "dataClass": "stateless",
+    "facts": [
+     {
+      "name": "Protocol",
+      "provenance": "declared",
+      "value": "tcp"
+     },
+     {
+      "name": "From port",
+      "provenance": "declared",
+      "value": "3000"
+     },
+     {
+      "name": "To port",
+      "provenance": "declared",
+      "value": "3000"
+     }
+    ],
+    "file": "main.tf",
+    "id": "prj_0000000000000000:aws_vpc_security_group_ingress_rule.web_from_lb",
+    "kind": "policy",
+    "label": "Security rule (in)",
+    "lifecycle": "declared",
+    "line": 25,
+    "name": "Web from lb",
+    "origin": "code",
+    "owner": "prj_0000000000000000:module.network.aws_vpc.main",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_vpc_security_group_ingress_rule"
+   },
+   {
+    "address": "module.network.aws_eip.nat",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "modules/network/main.tf",
+    "id": "prj_0000000000000000:module.network.aws_eip.nat",
+    "kind": "network",
+    "label": "Public address",
+    "lifecycle": "declared",
+    "line": 35,
+    "name": "Nat",
+    "origin": "code",
+    "owner": "prj_0000000000000000:module.network.aws_nat_gateway.main",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_eip"
+   },
+   {
+    "address": "module.network.aws_internet_gateway.main",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "modules/network/main.tf",
+    "id": "prj_0000000000000000:module.network.aws_internet_gateway.main",
+    "kind": "gateway",
+    "label": "Internet gateway",
+    "lifecycle": "declared",
+    "line": 10,
+    "name": "Internet gateway",
+    "origin": "code",
+    "owner": "prj_0000000000000000:module.network.aws_vpc.main",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_internet_gateway"
+   },
+   {
+    "address": "module.network.aws_nat_gateway.main",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "modules/network/main.tf",
+    "id": "prj_0000000000000000:module.network.aws_nat_gateway.main",
+    "kind": "gateway",
+    "label": "NAT gateway",
+    "lifecycle": "declared",
+    "line": 39,
+    "name": "NAT gateway",
+    "origin": "code",
+    "parent": "prj_0000000000000000:module.network.aws_subnet.public[0]",
+    "prominence": "block",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_nat_gateway"
+   },
+   {
+    "address": "module.network.aws_route.private_out",
+    "dataClass": "stateless",
+    "facts": [
+     {
+      "name": "Destination",
+      "provenance": "declared",
+      "value": "0.0.0.0/0"
+     }
+    ],
+    "file": "modules/network/main.tf",
+    "id": "prj_0000000000000000:module.network.aws_route.private_out",
+    "kind": "network",
+    "label": "Route",
+    "lifecycle": "declared",
+    "line": 57,
+    "name": "Private out",
+    "origin": "code",
+    "owner": "prj_0000000000000000:module.network.aws_vpc.main",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_route"
+   },
+   {
+    "address": "module.network.aws_route_table.private",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "modules/network/main.tf",
+    "id": "prj_0000000000000000:module.network.aws_route_table.private",
+    "kind": "network",
+    "label": "Route table",
+    "lifecycle": "declared",
+    "line": 53,
+    "name": "Private",
+    "origin": "code",
+    "owner": "prj_0000000000000000:module.network.aws_vpc.main",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_route_table"
+   },
+   {
+    "address": "module.network.aws_route_table.public",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "modules/network/main.tf",
+    "id": "prj_0000000000000000:module.network.aws_route_table.public",
+    "kind": "network",
+    "label": "Route table",
+    "lifecycle": "declared",
+    "line": 45,
+    "name": "Public",
+    "origin": "code",
+    "owner": "prj_0000000000000000:module.network.aws_vpc.main",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_route_table"
+   },
+   {
+    "address": "module.network.aws_route_table_association.private[0]",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "modules/network/main.tf",
+    "id": "prj_0000000000000000:module.network.aws_route_table_association.private[0]",
+    "kind": "network",
+    "label": "Route table link",
+    "lifecycle": "declared",
+    "line": 69,
+    "name": "Private 1",
+    "origin": "code",
+    "owner": "prj_0000000000000000:module.network.aws_subnet.private[0]",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_route_table_association"
+   },
+   {
+    "address": "module.network.aws_route_table_association.private[1]",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "modules/network/main.tf",
+    "id": "prj_0000000000000000:module.network.aws_route_table_association.private[1]",
+    "kind": "network",
+    "label": "Route table link",
+    "lifecycle": "declared",
+    "line": 69,
+    "name": "Private 2",
+    "origin": "code",
+    "owner": "prj_0000000000000000:module.network.aws_subnet.private[1]",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_route_table_association"
+   },
+   {
+    "address": "module.network.aws_route_table_association.public[0]",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "modules/network/main.tf",
+    "id": "prj_0000000000000000:module.network.aws_route_table_association.public[0]",
+    "kind": "network",
+    "label": "Route table link",
+    "lifecycle": "declared",
+    "line": 63,
+    "name": "Public 1",
+    "origin": "code",
+    "owner": "prj_0000000000000000:module.network.aws_subnet.public[0]",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_route_table_association"
+   },
+   {
+    "address": "module.network.aws_route_table_association.public[1]",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "modules/network/main.tf",
+    "id": "prj_0000000000000000:module.network.aws_route_table_association.public[1]",
+    "kind": "network",
+    "label": "Route table link",
+    "lifecycle": "declared",
+    "line": 63,
+    "name": "Public 2",
+    "origin": "code",
+    "owner": "prj_0000000000000000:module.network.aws_subnet.public[1]",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_route_table_association"
+   },
+   {
+    "address": "module.network.aws_subnet.data[\"eu-west-3a\"]",
+    "dataClass": "stateless",
+    "facts": [
+     {
+      "name": "Addresses",
+      "provenance": "declared",
+      "value": "10.0.20.0/24"
+     },
+     {
+      "name": "Zone",
+      "provenance": "declared",
+      "value": "eu-west-3a"
+     }
+    ],
+    "file": "modules/network/main.tf",
+    "id": "prj_0000000000000000:module.network.aws_subnet.data[\"eu-west-3a\"]",
+    "kind": "zone",
+    "label": "Subnet",
+    "lifecycle": "declared",
+    "line": 28,
+    "name": "Data eu-west-3a",
+    "origin": "code",
+    "parent": "prj_0000000000000000:module.network.aws_vpc.main",
+    "prominence": "zone",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "tier": "unknown",
+    "type": "aws_subnet",
+    "zone": "eu-west-3a"
+   },
+   {
+    "address": "module.network.aws_subnet.data[\"eu-west-3b\"]",
+    "dataClass": "stateless",
+    "facts": [
+     {
+      "name": "Addresses",
+      "provenance": "declared",
+      "value": "10.0.21.0/24"
+     },
+     {
+      "name": "Zone",
+      "provenance": "declared",
+      "value": "eu-west-3b"
+     }
+    ],
+    "file": "modules/network/main.tf",
+    "id": "prj_0000000000000000:module.network.aws_subnet.data[\"eu-west-3b\"]",
+    "kind": "zone",
+    "label": "Subnet",
+    "lifecycle": "declared",
+    "line": 28,
+    "name": "Data eu-west-3b",
+    "origin": "code",
+    "parent": "prj_0000000000000000:module.network.aws_vpc.main",
+    "prominence": "zone",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "tier": "unknown",
+    "type": "aws_subnet",
+    "zone": "eu-west-3b"
+   },
+   {
+    "address": "module.network.aws_subnet.private[0]",
+    "dataClass": "stateless",
+    "facts": [
+     {
+      "name": "Addresses",
+      "provenance": "declared",
+      "value": "10.0.10.0/24"
+     },
+     {
+      "name": "Zone",
+      "provenance": "declared",
+      "value": "eu-west-3a"
+     }
+    ],
+    "file": "modules/network/main.tf",
+    "id": "prj_0000000000000000:module.network.aws_subnet.private[0]",
+    "kind": "zone",
+    "label": "Private subnet",
+    "lifecycle": "declared",
+    "line": 21,
+    "name": "Private 1",
+    "origin": "code",
+    "parent": "prj_0000000000000000:module.network.aws_vpc.main",
+    "prominence": "zone",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "tier": "private",
+    "type": "aws_subnet",
+    "zone": "eu-west-3a"
+   },
+   {
+    "address": "module.network.aws_subnet.private[1]",
+    "dataClass": "stateless",
+    "facts": [
+     {
+      "name": "Addresses",
+      "provenance": "declared",
+      "value": "10.0.11.0/24"
+     },
+     {
+      "name": "Zone",
+      "provenance": "declared",
+      "value": "eu-west-3b"
+     }
+    ],
+    "file": "modules/network/main.tf",
+    "id": "prj_0000000000000000:module.network.aws_subnet.private[1]",
+    "kind": "zone",
+    "label": "Private subnet",
+    "lifecycle": "declared",
+    "line": 21,
+    "name": "Private 2",
+    "origin": "code",
+    "parent": "prj_0000000000000000:module.network.aws_vpc.main",
+    "prominence": "zone",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "tier": "private",
+    "type": "aws_subnet",
+    "zone": "eu-west-3b"
+   },
+   {
+    "address": "module.network.aws_subnet.public[0]",
+    "dataClass": "stateless",
+    "facts": [
+     {
+      "name": "Addresses",
+      "provenance": "declared",
+      "value": "10.0.0.0/24"
+     },
+     {
+      "name": "Zone",
+      "provenance": "declared",
+      "value": "eu-west-3a"
+     }
+    ],
+    "file": "modules/network/main.tf",
+    "id": "prj_0000000000000000:module.network.aws_subnet.public[0]",
+    "kind": "zone",
+    "label": "Public subnet",
+    "lifecycle": "declared",
+    "line": 14,
+    "name": "Public 1",
+    "origin": "code",
+    "parent": "prj_0000000000000000:module.network.aws_vpc.main",
+    "prominence": "zone",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "tier": "public",
+    "type": "aws_subnet",
+    "zone": "eu-west-3a"
+   },
+   {
+    "address": "module.network.aws_subnet.public[1]",
+    "dataClass": "stateless",
+    "facts": [
+     {
+      "name": "Addresses",
+      "provenance": "declared",
+      "value": "10.0.1.0/24"
+     },
+     {
+      "name": "Zone",
+      "provenance": "declared",
+      "value": "eu-west-3b"
+     }
+    ],
+    "file": "modules/network/main.tf",
+    "id": "prj_0000000000000000:module.network.aws_subnet.public[1]",
+    "kind": "zone",
+    "label": "Public subnet",
+    "lifecycle": "declared",
+    "line": 14,
+    "name": "Public 2",
+    "origin": "code",
+    "parent": "prj_0000000000000000:module.network.aws_vpc.main",
+    "prominence": "zone",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "tier": "public",
+    "type": "aws_subnet",
+    "zone": "eu-west-3b"
+   },
+   {
+    "address": "module.network.aws_vpc.main",
+    "dataClass": "stateless",
+    "facts": [
+     {
+      "name": "Addresses",
+      "provenance": "declared",
+      "value": "10.0.0.0/16"
+     }
+    ],
+    "file": "modules/network/main.tf",
+    "id": "prj_0000000000000000:module.network.aws_vpc.main",
+    "kind": "zone",
+    "label": "Private network (VPC)",
+    "lifecycle": "declared",
+    "line": 5,
+    "name": "shop-production",
+    "origin": "code",
+    "parent": "plc_7cef152c7e51e0cc",
+    "prominence": "zone",
+    "provenance": "declared",
+    "provider": "aws",
+    "source": "prj_0000000000000000",
+    "suggested": false,
+    "type": "aws_vpc"
+   },
+   {
+    "address": "azurerm_linux_virtual_machine.app",
+    "dataClass": "stateless",
+    "facts": [
+     {
+      "name": "Size",
+      "provenance": "declared",
+      "value": "Standard_B2s"
+     },
+     {
+      "name": "Also open to",
+      "provenance": "declared",
+      "value": "203.0.113.10/32 on port 22"
+     }
+    ],
+    "file": "main.tf",
+    "id": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
+    "kind": "compute",
+    "label": "Server",
+    "lifecycle": "declared",
+    "line": 116,
+    "name": "back-office-app",
+    "origin": "code",
+    "parent": "prj_0000000000000001:azurerm_subnet.app",
+    "prominence": "block",
+    "provenance": "declared",
+    "provider": "azure",
+    "source": "prj_0000000000000001",
+    "suggested": false,
+    "type": "azurerm_linux_virtual_machine"
+   },
+   {
+    "address": "azurerm_network_interface.app",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000001:azurerm_network_interface.app",
+    "kind": "network",
+    "label": "Network card",
+    "lifecycle": "declared",
+    "line": 65,
+    "name": "back-office-app",
+    "origin": "code",
+    "owner": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
+    "parent": "plc_5e257544e3c5c188",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "azure",
+    "source": "prj_0000000000000001",
+    "suggested": false,
+    "type": "azurerm_network_interface"
+   },
+   {
+    "address": "azurerm_network_interface_security_group_association.app",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000001:azurerm_network_interface_security_group_association.app",
+    "kind": "policy",
+    "label": "Security group link",
+    "lifecycle": "declared",
+    "line": 111,
+    "name": "App",
+    "origin": "code",
+    "owner": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
+    "parent": "plc_7b9e8eecf7de499b",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "azure",
+    "source": "prj_0000000000000001",
+    "suggested": false,
+    "type": "azurerm_network_interface_security_group_association"
+   },
+   {
+    "address": "azurerm_network_security_group.app",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000001:azurerm_network_security_group.app",
+    "kind": "policy",
+    "label": "Security group",
+    "lifecycle": "declared",
+    "line": 78,
+    "name": "back-office-app",
+    "origin": "code",
+    "owner": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
+    "parent": "plc_5e257544e3c5c188",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "azure",
+    "source": "prj_0000000000000001",
+    "suggested": false,
+    "type": "azurerm_network_security_group"
+   },
+   {
+    "address": "azurerm_network_security_rule.ssh",
+    "dataClass": "stateless",
+    "facts": [
+     {
+      "name": "Protocol",
+      "provenance": "declared",
+      "value": "Tcp"
+     }
+    ],
+    "file": "main.tf",
+    "id": "prj_0000000000000001:azurerm_network_security_rule.ssh",
+    "kind": "policy",
+    "label": "Security rule",
+    "lifecycle": "declared",
+    "line": 97,
+    "name": "ssh",
+    "origin": "code",
+    "owner": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
+    "parent": "plc_7b9e8eecf7de499b",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "azure",
+    "source": "prj_0000000000000001",
+    "suggested": false,
+    "type": "azurerm_network_security_rule"
+   },
+   {
+    "address": "azurerm_postgresql_flexible_server.main",
+    "dataClass": "stateful",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000001:azurerm_postgresql_flexible_server.main",
+    "kind": "database",
+    "label": "Database",
+    "lifecycle": "declared",
+    "line": 145,
+    "name": "back-office-db",
+    "origin": "code",
+    "parent": "prj_0000000000000001:azurerm_subnet.data",
+    "prominence": "block",
+    "provenance": "declared",
+    "provider": "azure",
+    "source": "prj_0000000000000001",
+    "suggested": false,
+    "type": "azurerm_postgresql_flexible_server"
+   },
+   {
+    "address": "azurerm_private_dns_zone.db",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000001:azurerm_private_dns_zone.db",
+    "kind": "network",
+    "label": "Private name",
+    "lifecycle": "declared",
+    "line": 140,
+    "name": "back-office.postgres.database.azure.com",
+    "origin": "code",
+    "owner": "prj_0000000000000001:azurerm_postgresql_flexible_server.main",
+    "parent": "plc_7b9e8eecf7de499b",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "azure",
+    "source": "prj_0000000000000001",
+    "suggested": false,
+    "type": "azurerm_private_dns_zone"
+   },
+   {
+    "address": "azurerm_public_ip.app",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000001:azurerm_public_ip.app",
+    "kind": "network",
+    "label": "Public address",
+    "lifecycle": "declared",
+    "line": 58,
+    "name": "back-office-app",
+    "origin": "code",
+    "owner": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
+    "parent": "plc_5e257544e3c5c188",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "azure",
+    "source": "prj_0000000000000001",
+    "suggested": false,
+    "type": "azurerm_public_ip"
+   },
+   {
+    "address": "azurerm_resource_group.main",
+    "dataClass": "unknown",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000001:azurerm_resource_group.main",
+    "kind": "other",
+    "label": "Resource group",
+    "lifecycle": "declared",
+    "line": 25,
+    "name": "back-office",
+    "origin": "code",
+    "owner": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
+    "parent": "plc_5e257544e3c5c188",
+    "prominence": "detail",
+    "provenance": "declared",
+    "provider": "azure",
+    "source": "prj_0000000000000001",
+    "suggested": false,
+    "type": "azurerm_resource_group"
+   },
+   {
+    "address": "azurerm_subnet.app",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000001:azurerm_subnet.app",
+    "kind": "zone",
+    "label": "Subnet",
+    "lifecycle": "declared",
+    "line": 37,
+    "name": "app",
+    "origin": "code",
+    "parent": "prj_0000000000000001:azurerm_virtual_network.main",
+    "prominence": "zone",
+    "provenance": "declared",
+    "provider": "azure",
+    "source": "prj_0000000000000001",
+    "suggested": false,
+    "tier": "unknown",
+    "type": "azurerm_subnet"
+   },
+   {
+    "address": "azurerm_subnet.data",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000001:azurerm_subnet.data",
+    "kind": "zone",
+    "label": "Subnet",
+    "lifecycle": "declared",
+    "line": 44,
+    "name": "data",
+    "origin": "code",
+    "parent": "prj_0000000000000001:azurerm_virtual_network.main",
+    "prominence": "zone",
+    "provenance": "declared",
+    "provider": "azure",
+    "source": "prj_0000000000000001",
+    "suggested": false,
+    "tier": "unknown",
+    "type": "azurerm_subnet"
+   },
+   {
+    "address": "azurerm_virtual_network.main",
+    "dataClass": "stateless",
+    "facts": [],
+    "file": "main.tf",
+    "id": "prj_0000000000000001:azurerm_virtual_network.main",
+    "kind": "zone",
+    "label": "Private network",
+    "lifecycle": "declared",
+    "line": 30,
+    "name": "back-office",
+    "origin": "code",
+    "parent": "plc_5e257544e3c5c188",
+    "prominence": "zone",
+    "provenance": "declared",
+    "provider": "azure",
+    "source": "prj_0000000000000001",
+    "suggested": false,
+    "type": "azurerm_virtual_network"
+   },
+   {
+    "address": "",
+    "dataClass": "unknown",
+    "facts": [],
+    "id": "thg_0000000000000001",
+    "kind": "storage",
+    "label": "Storage",
+    "lifecycle": "declared",
+    "name": "File server",
+    "origin": "hand",
+    "parent": "plc_0000000000000005",
+    "prominence": "block",
+    "provenance": "declared",
+    "provider": "",
+    "suggested": false,
+    "type": ""
+   },
+   {
+    "address": "",
+    "dataClass": "unknown",
+    "facts": [],
+    "id": "thg_0000000000000002",
+    "kind": "gateway",
+    "label": "Gateway",
+    "lifecycle": "declared",
+    "name": "Firewall",
+    "origin": "hand",
+    "parent": "plc_0000000000000003",
+    "prominence": "block",
+    "provenance": "declared",
+    "provider": "",
+    "suggested": false,
+    "type": ""
+   },
+   {
+    "address": "",
+    "dataClass": "unknown",
+    "facts": [],
+    "id": "thg_0000000000000000",
+    "kind": "compute",
+    "label": "Server",
+    "lifecycle": "declared",
+    "name": "Company website",
+    "origin": "hand",
+    "parent": "plc_0000000000000004",
+    "prominence": "block",
+    "provenance": "declared",
+    "provider": "",
+    "suggested": false,
+    "type": ""
    }
-  },
-  {
-   "id": "plc_0000000000000003",
-   "kind": "site",
-   "name": "Paris office",
-   "origin": "hand",
-   "suggested": false,
-   "summary": {
-    "places": 1,
-    "resources": 0,
-    "suggested": 0,
-    "things": 2,
-    "unreadable": 0
-   }
-  },
-  {
-   "id": "plc_0000000000000004",
-   "kind": "host",
-   "name": "Rented servers",
-   "origin": "hand",
-   "suggested": false,
-   "summary": {
-    "places": 0,
-    "resources": 0,
-    "suggested": 0,
-    "things": 1,
-    "unreadable": 0
-   }
-  },
-  {
-   "id": "plc_0000000000000005",
-   "kind": "group",
-   "name": "Server room",
-   "origin": "hand",
-   "parent": "plc_0000000000000003",
-   "suggested": false,
-   "summary": {
-    "places": 0,
-    "resources": 0,
-    "suggested": 0,
-    "things": 1,
-    "unreadable": 0
-   }
-  }
- ],
- "sources": [
-  {
-   "connections": [],
-   "directory": ".",
-   "environment": "production",
-   "id": "prj_0000000000000000",
-   "importedAt": "2026-01-01T00:00:00Z",
-   "name": "shop-website",
-   "path": "shop-website",
-   "tool": "unknown",
-   "trusted": false,
-   "varFile": "env/production.tfvars"
-  },
-  {
-   "connections": [],
-   "directory": ".",
-   "environment": "default",
-   "id": "prj_0000000000000001",
-   "importedAt": "2026-01-01T00:00:00Z",
-   "name": "back-office",
-   "path": "back-office",
-   "tool": "unknown",
-   "trusted": false
-  }
- ],
- "summary": {
-  "places": 7,
-  "resources": 45,
-  "suggested": 0,
-  "things": 12,
-  "unreadable": 0
+  ]
  },
- "things": [
-  {
-   "address": "",
-   "dataClass": "stateless",
-   "facts": [],
-   "id": "internet",
-   "kind": "network",
-   "label": "Everyone outside",
-   "lifecycle": "declared",
-   "name": "Internet",
-   "origin": "code",
-   "prominence": "block",
-   "provenance": "declared",
-   "provider": "",
-   "suggested": false,
-   "type": ""
-  },
-  {
-   "address": "aws_db_instance.main",
-   "dataClass": "stateful",
-   "facts": [
-    {
-     "name": "Engine",
-     "provenance": "declared",
-     "value": "postgres"
-    },
-    {
-     "name": "Version",
-     "provenance": "declared",
-     "value": "17"
-    },
-    {
-     "name": "Size",
-     "provenance": "declared",
-     "value": "db.t4g.small"
-    },
-    {
-     "name": "Storage (GB)",
-     "provenance": "declared",
-     "value": "20"
-    },
-    {
-     "name": "Standby copy",
-     "provenance": "declared",
-     "value": "Yes"
-    },
-    {
-     "name": "Encrypted",
-     "provenance": "declared",
-     "value": "Yes"
-    },
-    {
-     "name": "Skips final backup",
-     "provenance": "declared",
-     "value": "No"
-    }
-   ],
-   "file": "main.tf",
-   "id": "prj_0000000000000000:aws_db_instance.main",
-   "kind": "database",
-   "label": "Database",
-   "lifecycle": "declared",
-   "line": 94,
-   "name": "shop-production",
-   "origin": "code",
-   "parent": "prj_0000000000000000:module.network.aws_vpc.main",
-   "prominence": "block",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_db_instance"
-  },
-  {
-   "address": "aws_db_subnet_group.main",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000000:aws_db_subnet_group.main",
-   "kind": "network",
-   "label": "Database subnets",
-   "lifecycle": "declared",
-   "line": 89,
-   "name": "shop-production",
-   "origin": "code",
-   "owner": "prj_0000000000000000:aws_db_instance.main",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_db_subnet_group"
-  },
-  {
-   "address": "aws_instance.web[0]",
-   "dataClass": "stateless",
-   "facts": [
-    {
-     "name": "Size",
-     "provenance": "declared",
-     "value": "t3.small"
-    }
-   ],
-   "file": "main.tf",
-   "id": "prj_0000000000000000:aws_instance.web[0]",
-   "kind": "compute",
-   "label": "Server",
-   "lifecycle": "declared",
-   "line": 73,
-   "name": "Web server 1",
-   "origin": "code",
-   "parent": "prj_0000000000000000:module.network.aws_subnet.private[0]",
-   "prominence": "block",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_instance"
-  },
-  {
-   "address": "aws_instance.web[1]",
-   "dataClass": "stateless",
-   "facts": [
-    {
-     "name": "Size",
-     "provenance": "declared",
-     "value": "t3.small"
-    }
-   ],
-   "file": "main.tf",
-   "id": "prj_0000000000000000:aws_instance.web[1]",
-   "kind": "compute",
-   "label": "Server",
-   "lifecycle": "declared",
-   "line": 73,
-   "name": "Web server 2",
-   "origin": "code",
-   "parent": "prj_0000000000000000:module.network.aws_subnet.private[1]",
-   "prominence": "block",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_instance"
-  },
-  {
-   "address": "aws_lb.main",
-   "dataClass": "stateless",
-   "facts": [
-    {
-     "name": "Type",
-     "provenance": "declared",
-     "value": "application"
-    }
-   ],
-   "file": "main.tf",
-   "id": "prj_0000000000000000:aws_lb.main",
-   "kind": "balancer",
-   "label": "Load balancer",
-   "lifecycle": "declared",
-   "line": 48,
-   "name": "shop-production",
-   "origin": "code",
-   "parent": "prj_0000000000000000:module.network.aws_vpc.main",
-   "prominence": "block",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_lb"
-  },
-  {
-   "address": "aws_lb_listener.http",
-   "dataClass": "stateless",
-   "facts": [
-    {
-     "name": "Protocol",
-     "provenance": "declared",
-     "value": "HTTP"
-    },
-    {
-     "name": "Port",
-     "provenance": "declared",
-     "value": "80"
-    }
-   ],
-   "file": "main.tf",
-   "id": "prj_0000000000000000:aws_lb_listener.http",
-   "kind": "network",
-   "label": "Listener",
-   "lifecycle": "declared",
-   "line": 62,
-   "name": "Http",
-   "origin": "code",
-   "owner": "prj_0000000000000000:aws_lb.main",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_lb_listener"
-  },
-  {
-   "address": "aws_lb_target_group.web",
-   "dataClass": "stateless",
-   "facts": [
-    {
-     "name": "Protocol",
-     "provenance": "declared",
-     "value": "HTTP"
-    },
-    {
-     "name": "Port",
-     "provenance": "declared",
-     "value": "3000"
-    }
-   ],
-   "file": "main.tf",
-   "id": "prj_0000000000000000:aws_lb_target_group.web",
-   "kind": "network",
-   "label": "Target group",
-   "lifecycle": "declared",
-   "line": 55,
-   "name": "shop-production-web",
-   "origin": "code",
-   "owner": "prj_0000000000000000:module.network.aws_vpc.main",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_lb_target_group"
-  },
-  {
-   "address": "aws_lb_target_group_attachment.web[0]",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000000:aws_lb_target_group_attachment.web[0]",
-   "kind": "network",
-   "label": "Target",
-   "lifecycle": "declared",
-   "line": 83,
-   "name": "Web 1",
-   "origin": "code",
-   "owner": "prj_0000000000000000:module.network.aws_vpc.main",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_lb_target_group_attachment"
-  },
-  {
-   "address": "aws_lb_target_group_attachment.web[1]",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000000:aws_lb_target_group_attachment.web[1]",
-   "kind": "network",
-   "label": "Target",
-   "lifecycle": "declared",
-   "line": 83,
-   "name": "Web 2",
-   "origin": "code",
-   "owner": "prj_0000000000000000:module.network.aws_vpc.main",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_lb_target_group_attachment"
-  },
-  {
-   "address": "aws_route53_record.www",
-   "dataClass": "stateless",
-   "facts": [
-    {
-     "name": "Type",
-     "provenance": "declared",
-     "value": "A"
-    }
-   ],
-   "file": "main.tf",
-   "id": "prj_0000000000000000:aws_route53_record.www",
-   "kind": "network",
-   "label": "Name",
-   "lifecycle": "declared",
-   "line": 117,
-   "name": "www",
-   "origin": "code",
-   "owner": "prj_0000000000000000:aws_route53_zone.main",
-   "parent": "plc_dcc98723c2f51383",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_route53_record"
-  },
-  {
-   "address": "aws_route53_zone.main",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000000:aws_route53_zone.main",
-   "kind": "network",
-   "label": "Domain name",
-   "lifecycle": "declared",
-   "line": 113,
-   "name": "shop-production.example",
-   "origin": "code",
-   "parent": "plc_dcc98723c2f51383",
-   "prominence": "block",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_route53_zone"
-  },
-  {
-   "address": "aws_s3_bucket.images",
-   "dataClass": "stateful",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000000:aws_s3_bucket.images",
-   "kind": "storage",
-   "label": "Bucket",
-   "lifecycle": "declared",
-   "line": 109,
-   "name": "shop-production-images",
-   "origin": "code",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "block",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_s3_bucket"
-  },
-  {
-   "address": "aws_security_group.db",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000000:aws_security_group.db",
-   "kind": "policy",
-   "label": "Security group",
-   "lifecycle": "declared",
-   "line": 33,
-   "name": "shop-production-db",
-   "origin": "code",
-   "owner": "prj_0000000000000000:module.network.aws_vpc.main",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_security_group"
-  },
-  {
-   "address": "aws_security_group.lb",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000000:aws_security_group.lb",
-   "kind": "policy",
-   "label": "Security group",
-   "lifecycle": "declared",
-   "line": 8,
-   "name": "shop-production-lb",
-   "origin": "code",
-   "owner": "prj_0000000000000000:module.network.aws_vpc.main",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_security_group"
-  },
-  {
-   "address": "aws_security_group.web",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000000:aws_security_group.web",
-   "kind": "policy",
-   "label": "Security group",
-   "lifecycle": "declared",
-   "line": 20,
-   "name": "shop-production-web",
-   "origin": "code",
-   "owner": "prj_0000000000000000:module.network.aws_vpc.main",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_security_group"
-  },
-  {
-   "address": "aws_vpc_security_group_ingress_rule.web_from_lb",
-   "dataClass": "stateless",
-   "facts": [
-    {
-     "name": "Protocol",
-     "provenance": "declared",
-     "value": "tcp"
-    },
-    {
-     "name": "From port",
-     "provenance": "declared",
-     "value": "3000"
-    },
-    {
-     "name": "To port",
-     "provenance": "declared",
-     "value": "3000"
-    }
-   ],
-   "file": "main.tf",
-   "id": "prj_0000000000000000:aws_vpc_security_group_ingress_rule.web_from_lb",
-   "kind": "policy",
-   "label": "Security rule (in)",
-   "lifecycle": "declared",
-   "line": 25,
-   "name": "Web from lb",
-   "origin": "code",
-   "owner": "prj_0000000000000000:module.network.aws_vpc.main",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_vpc_security_group_ingress_rule"
-  },
-  {
-   "address": "module.network.aws_eip.nat",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "modules/network/main.tf",
-   "id": "prj_0000000000000000:module.network.aws_eip.nat",
-   "kind": "network",
-   "label": "Public address",
-   "lifecycle": "declared",
-   "line": 35,
-   "name": "Nat",
-   "origin": "code",
-   "owner": "prj_0000000000000000:module.network.aws_nat_gateway.main",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_eip"
-  },
-  {
-   "address": "module.network.aws_internet_gateway.main",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "modules/network/main.tf",
-   "id": "prj_0000000000000000:module.network.aws_internet_gateway.main",
-   "kind": "gateway",
-   "label": "Internet gateway",
-   "lifecycle": "declared",
-   "line": 10,
-   "name": "Internet gateway",
-   "origin": "code",
-   "owner": "prj_0000000000000000:module.network.aws_vpc.main",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_internet_gateway"
-  },
-  {
-   "address": "module.network.aws_nat_gateway.main",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "modules/network/main.tf",
-   "id": "prj_0000000000000000:module.network.aws_nat_gateway.main",
-   "kind": "gateway",
-   "label": "NAT gateway",
-   "lifecycle": "declared",
-   "line": 39,
-   "name": "NAT gateway",
-   "origin": "code",
-   "parent": "prj_0000000000000000:module.network.aws_subnet.public[0]",
-   "prominence": "block",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_nat_gateway"
-  },
-  {
-   "address": "module.network.aws_route.private_out",
-   "dataClass": "stateless",
-   "facts": [
-    {
-     "name": "Destination",
-     "provenance": "declared",
-     "value": "0.0.0.0/0"
-    }
-   ],
-   "file": "modules/network/main.tf",
-   "id": "prj_0000000000000000:module.network.aws_route.private_out",
-   "kind": "network",
-   "label": "Route",
-   "lifecycle": "declared",
-   "line": 57,
-   "name": "Private out",
-   "origin": "code",
-   "owner": "prj_0000000000000000:module.network.aws_vpc.main",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_route"
-  },
-  {
-   "address": "module.network.aws_route_table.private",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "modules/network/main.tf",
-   "id": "prj_0000000000000000:module.network.aws_route_table.private",
-   "kind": "network",
-   "label": "Route table",
-   "lifecycle": "declared",
-   "line": 53,
-   "name": "Private",
-   "origin": "code",
-   "owner": "prj_0000000000000000:module.network.aws_vpc.main",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_route_table"
-  },
-  {
-   "address": "module.network.aws_route_table.public",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "modules/network/main.tf",
-   "id": "prj_0000000000000000:module.network.aws_route_table.public",
-   "kind": "network",
-   "label": "Route table",
-   "lifecycle": "declared",
-   "line": 45,
-   "name": "Public",
-   "origin": "code",
-   "owner": "prj_0000000000000000:module.network.aws_vpc.main",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_route_table"
-  },
-  {
-   "address": "module.network.aws_route_table_association.private[0]",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "modules/network/main.tf",
-   "id": "prj_0000000000000000:module.network.aws_route_table_association.private[0]",
-   "kind": "network",
-   "label": "Route table link",
-   "lifecycle": "declared",
-   "line": 69,
-   "name": "Private 1",
-   "origin": "code",
-   "owner": "prj_0000000000000000:module.network.aws_subnet.private[0]",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_route_table_association"
-  },
-  {
-   "address": "module.network.aws_route_table_association.private[1]",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "modules/network/main.tf",
-   "id": "prj_0000000000000000:module.network.aws_route_table_association.private[1]",
-   "kind": "network",
-   "label": "Route table link",
-   "lifecycle": "declared",
-   "line": 69,
-   "name": "Private 2",
-   "origin": "code",
-   "owner": "prj_0000000000000000:module.network.aws_subnet.private[1]",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_route_table_association"
-  },
-  {
-   "address": "module.network.aws_route_table_association.public[0]",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "modules/network/main.tf",
-   "id": "prj_0000000000000000:module.network.aws_route_table_association.public[0]",
-   "kind": "network",
-   "label": "Route table link",
-   "lifecycle": "declared",
-   "line": 63,
-   "name": "Public 1",
-   "origin": "code",
-   "owner": "prj_0000000000000000:module.network.aws_subnet.public[0]",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_route_table_association"
-  },
-  {
-   "address": "module.network.aws_route_table_association.public[1]",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "modules/network/main.tf",
-   "id": "prj_0000000000000000:module.network.aws_route_table_association.public[1]",
-   "kind": "network",
-   "label": "Route table link",
-   "lifecycle": "declared",
-   "line": 63,
-   "name": "Public 2",
-   "origin": "code",
-   "owner": "prj_0000000000000000:module.network.aws_subnet.public[1]",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_route_table_association"
-  },
-  {
-   "address": "module.network.aws_subnet.data[\"eu-west-3a\"]",
-   "dataClass": "stateless",
-   "facts": [
-    {
-     "name": "Addresses",
-     "provenance": "declared",
-     "value": "10.0.20.0/24"
-    },
-    {
-     "name": "Zone",
-     "provenance": "declared",
-     "value": "eu-west-3a"
-    }
-   ],
-   "file": "modules/network/main.tf",
-   "id": "prj_0000000000000000:module.network.aws_subnet.data[\"eu-west-3a\"]",
-   "kind": "zone",
-   "label": "Subnet",
-   "lifecycle": "declared",
-   "line": 28,
-   "name": "Data eu-west-3a",
-   "origin": "code",
-   "parent": "prj_0000000000000000:module.network.aws_vpc.main",
-   "prominence": "zone",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "tier": "unknown",
-   "type": "aws_subnet",
-   "zone": "eu-west-3a"
-  },
-  {
-   "address": "module.network.aws_subnet.data[\"eu-west-3b\"]",
-   "dataClass": "stateless",
-   "facts": [
-    {
-     "name": "Addresses",
-     "provenance": "declared",
-     "value": "10.0.21.0/24"
-    },
-    {
-     "name": "Zone",
-     "provenance": "declared",
-     "value": "eu-west-3b"
-    }
-   ],
-   "file": "modules/network/main.tf",
-   "id": "prj_0000000000000000:module.network.aws_subnet.data[\"eu-west-3b\"]",
-   "kind": "zone",
-   "label": "Subnet",
-   "lifecycle": "declared",
-   "line": 28,
-   "name": "Data eu-west-3b",
-   "origin": "code",
-   "parent": "prj_0000000000000000:module.network.aws_vpc.main",
-   "prominence": "zone",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "tier": "unknown",
-   "type": "aws_subnet",
-   "zone": "eu-west-3b"
-  },
-  {
-   "address": "module.network.aws_subnet.private[0]",
-   "dataClass": "stateless",
-   "facts": [
-    {
-     "name": "Addresses",
-     "provenance": "declared",
-     "value": "10.0.10.0/24"
-    },
-    {
-     "name": "Zone",
-     "provenance": "declared",
-     "value": "eu-west-3a"
-    }
-   ],
-   "file": "modules/network/main.tf",
-   "id": "prj_0000000000000000:module.network.aws_subnet.private[0]",
-   "kind": "zone",
-   "label": "Private subnet",
-   "lifecycle": "declared",
-   "line": 21,
-   "name": "Private 1",
-   "origin": "code",
-   "parent": "prj_0000000000000000:module.network.aws_vpc.main",
-   "prominence": "zone",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "tier": "private",
-   "type": "aws_subnet",
-   "zone": "eu-west-3a"
-  },
-  {
-   "address": "module.network.aws_subnet.private[1]",
-   "dataClass": "stateless",
-   "facts": [
-    {
-     "name": "Addresses",
-     "provenance": "declared",
-     "value": "10.0.11.0/24"
-    },
-    {
-     "name": "Zone",
-     "provenance": "declared",
-     "value": "eu-west-3b"
-    }
-   ],
-   "file": "modules/network/main.tf",
-   "id": "prj_0000000000000000:module.network.aws_subnet.private[1]",
-   "kind": "zone",
-   "label": "Private subnet",
-   "lifecycle": "declared",
-   "line": 21,
-   "name": "Private 2",
-   "origin": "code",
-   "parent": "prj_0000000000000000:module.network.aws_vpc.main",
-   "prominence": "zone",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "tier": "private",
-   "type": "aws_subnet",
-   "zone": "eu-west-3b"
-  },
-  {
-   "address": "module.network.aws_subnet.public[0]",
-   "dataClass": "stateless",
-   "facts": [
-    {
-     "name": "Addresses",
-     "provenance": "declared",
-     "value": "10.0.0.0/24"
-    },
-    {
-     "name": "Zone",
-     "provenance": "declared",
-     "value": "eu-west-3a"
-    }
-   ],
-   "file": "modules/network/main.tf",
-   "id": "prj_0000000000000000:module.network.aws_subnet.public[0]",
-   "kind": "zone",
-   "label": "Public subnet",
-   "lifecycle": "declared",
-   "line": 14,
-   "name": "Public 1",
-   "origin": "code",
-   "parent": "prj_0000000000000000:module.network.aws_vpc.main",
-   "prominence": "zone",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "tier": "public",
-   "type": "aws_subnet",
-   "zone": "eu-west-3a"
-  },
-  {
-   "address": "module.network.aws_subnet.public[1]",
-   "dataClass": "stateless",
-   "facts": [
-    {
-     "name": "Addresses",
-     "provenance": "declared",
-     "value": "10.0.1.0/24"
-    },
-    {
-     "name": "Zone",
-     "provenance": "declared",
-     "value": "eu-west-3b"
-    }
-   ],
-   "file": "modules/network/main.tf",
-   "id": "prj_0000000000000000:module.network.aws_subnet.public[1]",
-   "kind": "zone",
-   "label": "Public subnet",
-   "lifecycle": "declared",
-   "line": 14,
-   "name": "Public 2",
-   "origin": "code",
-   "parent": "prj_0000000000000000:module.network.aws_vpc.main",
-   "prominence": "zone",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "tier": "public",
-   "type": "aws_subnet",
-   "zone": "eu-west-3b"
-  },
-  {
-   "address": "module.network.aws_vpc.main",
-   "dataClass": "stateless",
-   "facts": [
-    {
-     "name": "Addresses",
-     "provenance": "declared",
-     "value": "10.0.0.0/16"
-    }
-   ],
-   "file": "modules/network/main.tf",
-   "id": "prj_0000000000000000:module.network.aws_vpc.main",
-   "kind": "zone",
-   "label": "Private network (VPC)",
-   "lifecycle": "declared",
-   "line": 5,
-   "name": "shop-production",
-   "origin": "code",
-   "parent": "plc_7cef152c7e51e0cc",
-   "prominence": "zone",
-   "provenance": "declared",
-   "provider": "aws",
-   "source": "prj_0000000000000000",
-   "suggested": false,
-   "type": "aws_vpc"
-  },
-  {
-   "address": "azurerm_linux_virtual_machine.app",
-   "dataClass": "stateless",
-   "facts": [
-    {
-     "name": "Size",
-     "provenance": "declared",
-     "value": "Standard_B2s"
-    },
-    {
-     "name": "Also open to",
-     "provenance": "declared",
-     "value": "203.0.113.10/32 on port 22"
-    }
-   ],
-   "file": "main.tf",
-   "id": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
-   "kind": "compute",
-   "label": "Server",
-   "lifecycle": "declared",
-   "line": 116,
-   "name": "back-office-app",
-   "origin": "code",
-   "parent": "prj_0000000000000001:azurerm_subnet.app",
-   "prominence": "block",
-   "provenance": "declared",
-   "provider": "azure",
-   "source": "prj_0000000000000001",
-   "suggested": false,
-   "type": "azurerm_linux_virtual_machine"
-  },
-  {
-   "address": "azurerm_network_interface.app",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000001:azurerm_network_interface.app",
-   "kind": "network",
-   "label": "Network card",
-   "lifecycle": "declared",
-   "line": 65,
-   "name": "back-office-app",
-   "origin": "code",
-   "owner": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
-   "parent": "plc_5e257544e3c5c188",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "azure",
-   "source": "prj_0000000000000001",
-   "suggested": false,
-   "type": "azurerm_network_interface"
-  },
-  {
-   "address": "azurerm_network_interface_security_group_association.app",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000001:azurerm_network_interface_security_group_association.app",
-   "kind": "policy",
-   "label": "Security group link",
-   "lifecycle": "declared",
-   "line": 111,
-   "name": "App",
-   "origin": "code",
-   "owner": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
-   "parent": "plc_7b9e8eecf7de499b",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "azure",
-   "source": "prj_0000000000000001",
-   "suggested": false,
-   "type": "azurerm_network_interface_security_group_association"
-  },
-  {
-   "address": "azurerm_network_security_group.app",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000001:azurerm_network_security_group.app",
-   "kind": "policy",
-   "label": "Security group",
-   "lifecycle": "declared",
-   "line": 78,
-   "name": "back-office-app",
-   "origin": "code",
-   "owner": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
-   "parent": "plc_5e257544e3c5c188",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "azure",
-   "source": "prj_0000000000000001",
-   "suggested": false,
-   "type": "azurerm_network_security_group"
-  },
-  {
-   "address": "azurerm_network_security_rule.ssh",
-   "dataClass": "stateless",
-   "facts": [
-    {
-     "name": "Protocol",
-     "provenance": "declared",
-     "value": "Tcp"
-    }
-   ],
-   "file": "main.tf",
-   "id": "prj_0000000000000001:azurerm_network_security_rule.ssh",
-   "kind": "policy",
-   "label": "Security rule",
-   "lifecycle": "declared",
-   "line": 97,
-   "name": "ssh",
-   "origin": "code",
-   "owner": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
-   "parent": "plc_7b9e8eecf7de499b",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "azure",
-   "source": "prj_0000000000000001",
-   "suggested": false,
-   "type": "azurerm_network_security_rule"
-  },
-  {
-   "address": "azurerm_postgresql_flexible_server.main",
-   "dataClass": "stateful",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000001:azurerm_postgresql_flexible_server.main",
-   "kind": "database",
-   "label": "Database",
-   "lifecycle": "declared",
-   "line": 145,
-   "name": "back-office-db",
-   "origin": "code",
-   "parent": "prj_0000000000000001:azurerm_subnet.data",
-   "prominence": "block",
-   "provenance": "declared",
-   "provider": "azure",
-   "source": "prj_0000000000000001",
-   "suggested": false,
-   "type": "azurerm_postgresql_flexible_server"
-  },
-  {
-   "address": "azurerm_private_dns_zone.db",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000001:azurerm_private_dns_zone.db",
-   "kind": "network",
-   "label": "Private name",
-   "lifecycle": "declared",
-   "line": 140,
-   "name": "back-office.postgres.database.azure.com",
-   "origin": "code",
-   "owner": "prj_0000000000000001:azurerm_postgresql_flexible_server.main",
-   "parent": "plc_7b9e8eecf7de499b",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "azure",
-   "source": "prj_0000000000000001",
-   "suggested": false,
-   "type": "azurerm_private_dns_zone"
-  },
-  {
-   "address": "azurerm_public_ip.app",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000001:azurerm_public_ip.app",
-   "kind": "network",
-   "label": "Public address",
-   "lifecycle": "declared",
-   "line": 58,
-   "name": "back-office-app",
-   "origin": "code",
-   "owner": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
-   "parent": "plc_5e257544e3c5c188",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "azure",
-   "source": "prj_0000000000000001",
-   "suggested": false,
-   "type": "azurerm_public_ip"
-  },
-  {
-   "address": "azurerm_resource_group.main",
-   "dataClass": "unknown",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000001:azurerm_resource_group.main",
-   "kind": "other",
-   "label": "Resource group",
-   "lifecycle": "declared",
-   "line": 25,
-   "name": "back-office",
-   "origin": "code",
-   "owner": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
-   "parent": "plc_5e257544e3c5c188",
-   "prominence": "detail",
-   "provenance": "declared",
-   "provider": "azure",
-   "source": "prj_0000000000000001",
-   "suggested": false,
-   "type": "azurerm_resource_group"
-  },
-  {
-   "address": "azurerm_subnet.app",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000001:azurerm_subnet.app",
-   "kind": "zone",
-   "label": "Subnet",
-   "lifecycle": "declared",
-   "line": 37,
-   "name": "app",
-   "origin": "code",
-   "parent": "prj_0000000000000001:azurerm_virtual_network.main",
-   "prominence": "zone",
-   "provenance": "declared",
-   "provider": "azure",
-   "source": "prj_0000000000000001",
-   "suggested": false,
-   "tier": "unknown",
-   "type": "azurerm_subnet"
-  },
-  {
-   "address": "azurerm_subnet.data",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000001:azurerm_subnet.data",
-   "kind": "zone",
-   "label": "Subnet",
-   "lifecycle": "declared",
-   "line": 44,
-   "name": "data",
-   "origin": "code",
-   "parent": "prj_0000000000000001:azurerm_virtual_network.main",
-   "prominence": "zone",
-   "provenance": "declared",
-   "provider": "azure",
-   "source": "prj_0000000000000001",
-   "suggested": false,
-   "tier": "unknown",
-   "type": "azurerm_subnet"
-  },
-  {
-   "address": "azurerm_virtual_network.main",
-   "dataClass": "stateless",
-   "facts": [],
-   "file": "main.tf",
-   "id": "prj_0000000000000001:azurerm_virtual_network.main",
-   "kind": "zone",
-   "label": "Private network",
-   "lifecycle": "declared",
-   "line": 30,
-   "name": "back-office",
-   "origin": "code",
-   "parent": "plc_5e257544e3c5c188",
-   "prominence": "zone",
-   "provenance": "declared",
-   "provider": "azure",
-   "source": "prj_0000000000000001",
-   "suggested": false,
-   "type": "azurerm_virtual_network"
-  },
-  {
-   "address": "",
-   "dataClass": "unknown",
-   "facts": [],
-   "id": "thg_0000000000000001",
-   "kind": "storage",
-   "label": "Storage",
-   "lifecycle": "declared",
-   "name": "File server",
-   "origin": "hand",
-   "parent": "plc_0000000000000005",
-   "prominence": "block",
-   "provenance": "declared",
-   "provider": "",
-   "suggested": false,
-   "type": ""
-  },
-  {
-   "address": "",
-   "dataClass": "unknown",
-   "facts": [],
-   "id": "thg_0000000000000002",
-   "kind": "gateway",
-   "label": "Gateway",
-   "lifecycle": "declared",
-   "name": "Firewall",
-   "origin": "hand",
-   "parent": "plc_0000000000000003",
-   "prominence": "block",
-   "provenance": "declared",
-   "provider": "",
-   "suggested": false,
-   "type": ""
-  },
-  {
-   "address": "",
-   "dataClass": "unknown",
-   "facts": [],
-   "id": "thg_0000000000000000",
-   "kind": "compute",
-   "label": "Server",
-   "lifecycle": "declared",
-   "name": "Company website",
-   "origin": "hand",
-   "parent": "plc_0000000000000004",
-   "prominence": "block",
-   "provenance": "declared",
-   "provider": "",
-   "suggested": false,
-   "type": ""
-  }
- ]
+ "costs": {
+  "items": [
+   {
+    "assumes": [
+     "all_month",
+     "without_backups"
+    ],
+    "currency": "USD",
+    "date": "2026-12-24",
+    "id": "prj_0000000000000000:aws_db_instance.main",
+    "monthly": 57.88,
+    "source": "official"
+   },
+   {
+    "assumes": [
+     "without_traffic",
+     "all_month"
+    ],
+    "currency": "USD",
+    "date": "2026-12-24",
+    "id": "prj_0000000000000000:module.network.aws_nat_gateway.main",
+    "monthly": 36.5,
+    "source": "official"
+   },
+   {
+    "assumes": [
+     "all_month",
+     "traffic"
+    ],
+    "currency": "USD",
+    "date": "2026-12-24",
+    "id": "prj_0000000000000000:aws_lb.main",
+    "monthly": 27.46,
+    "source": "official"
+   },
+   {
+    "assumes": [
+     "linux",
+     "without_disk",
+     "all_month"
+    ],
+    "currency": "USD",
+    "date": "2026-12-24",
+    "id": "prj_0000000000000000:aws_instance.web[0]",
+    "monthly": 17.23,
+    "source": "official"
+   },
+   {
+    "assumes": [
+     "linux",
+     "without_disk",
+     "all_month"
+    ],
+    "currency": "USD",
+    "date": "2026-12-24",
+    "id": "prj_0000000000000000:aws_instance.web[1]",
+    "monthly": 17.23,
+    "source": "official"
+   },
+   {
+    "assumes": [
+     "all_month"
+    ],
+    "currency": "USD",
+    "date": "2026-12-24",
+    "id": "prj_0000000000000000:module.network.aws_eip.nat",
+    "monthly": 3.65,
+    "source": "official"
+   },
+   {
+    "assumes": [
+     "without_requests"
+    ],
+    "currency": "USD",
+    "date": "2026-12-24",
+    "id": "prj_0000000000000000:aws_route53_zone.main",
+    "monthly": 0.5,
+    "source": "official"
+   },
+   {
+    "assumes": [],
+    "id": "prj_0000000000000000:aws_s3_bucket.images",
+    "source": "none",
+    "why": "usage"
+   },
+   {
+    "assumes": [],
+    "id": "prj_0000000000000001:azurerm_linux_virtual_machine.app",
+    "source": "none",
+    "why": "no_price"
+   },
+   {
+    "assumes": [],
+    "id": "prj_0000000000000001:azurerm_postgresql_flexible_server.main",
+    "source": "none",
+    "why": "no_price"
+   },
+   {
+    "assumes": [],
+    "id": "thg_0000000000000001",
+    "source": "none",
+    "why": "no_price"
+   },
+   {
+    "assumes": [],
+    "id": "thg_0000000000000002",
+    "source": "none",
+    "why": "no_price"
+   },
+   {
+    "assumes": [],
+    "id": "thg_0000000000000000",
+    "source": "none",
+    "why": "no_price"
+   }
+  ],
+  "savings": [],
+  "totals": [
+   {
+    "currency": "USD",
+    "monthly": 160.44
+   }
+  ],
+  "traffic": 100,
+  "unknown": 6
+ }
 }

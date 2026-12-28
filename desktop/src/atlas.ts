@@ -2,12 +2,13 @@
 import { AppWindow, Archive, Box, Boxes, Briefcase, Building2, Cloud, Database, FileCode2, Folder, Globe, KeyRound, MapPin, Network, Router, Server, Shield, Split, type LucideIcon } from "lucide-react";
 import type { WLink, WPlace, WThing } from "./ds/world/layout";
 import type { ShapeKind } from "./ds/world/shapes";
+import type { Simulation } from "./simulation";
 import { INTERNET, titles, Tree, type Place, type World, type WorldThing } from "./nest";
 import { placeName } from "./regions";
 import { T } from "./text";
 import { word } from "./words";
 
-export type Lens = "simple" | "access" | "state";
+export type Lens = "simple" | "access" | "cost" | "state";
 export interface Spot extends WPlace { icon: LucideIcon; what: string; /** Things inside, at any depth */ count: number; open: number; alert?: string; /** In the code only: it does not exist yet */ planned?: boolean }
 
 const ICON: Record<Place["kind"], LucideIcon> = { cloud: Cloud, account: Briefcase, region: MapPin, site: Building2, host: Server, network: Network, group: Folder, service: Boxes, code: FileCode2 };
@@ -134,11 +135,14 @@ export class Atlas {
 }
 
 /** Things and links of the world for one way of looking at it. */
-export function picture(atlas: Atlas, lens: Lens, draft?: WThing): { places: WPlace[]; things: WThing[]; links: WLink[] } {
+export function picture(atlas: Atlas, lens: Lens, draft?: WThing, sim?: Simulation): { places: WPlace[]; things: WThing[]; links: WLink[] } {
   const things: WThing[] = atlas.blocks.map((t) => ({
     id: t.id, name: atlas.name(t.id), kind: shapeOfThing(t), place: atlas.place(t.id),
+    // While a change is looked at, its own marks are the only ones.
+    ...(sim ? { change: sim.marks.get(t.id)?.change, sure: sim.marks.get(t.id)?.sure, tone: sim.marks.get(t.id)?.hit && "warn" as const } : {
     change: t.suggested || t.lifecycle === "create" ? "add" : undefined,
-    tone: lens === "access" ? (atlas.open.has(t.id) ? "warn" : undefined) : atlas.why.has(t.id) ? "warn" : undefined,
+    tone: lens === "access" ? (atlas.open.has(t.id) ? "warn" : undefined) : lens === "cost" ? undefined : atlas.why.has(t.id) ? "warn" : undefined,
+    }),
   }));
   const links = new Map<string, WLink>(), blocks = new Set(atlas.blocks.map((t) => t.id)), reach: [string, string][] = [];
   for (const l of atlas.tree.world.links) {
@@ -147,11 +151,10 @@ export function picture(atlas: Atlas, lens: Lens, draft?: WThing): { places: WPl
     if (!from || !to || from === to) continue;
     // Who may reach what completes the picture, such as the servers that use a database.
     if (l.kind === "allows" && lens !== "access") {
-      if (blocks.has(from) && blocks.has(to)) reach.push([from, to]);
-      continue;
+      if (!sim?.tone(l)) { if (blocks.has(from) && blocks.has(to)) reach.push([from, to]); continue; }
     }
-    const tone = l.suggested ? "agent" : lens === "access" && l.from === INTERNET ? "warn" : undefined, key = `${from}\n${to}`;
-    if (!links.has(key) || tone === "warn") links.set(key, { from, to, tone });
+    const tone = sim ? sim.tone(l) : l.suggested ? "agent" : lens === "access" && l.from === INTERNET ? "warn" : undefined, key = `${from}\n${to}`;
+    if (!links.has(key) || tone === "warn" || (sim && links.get(key)!.tone && !tone)) links.set(key, { from, to, tone });
   }
   for (const [from, to] of reach) if (!links.has(`${from}\n${to}`) && !links.has(`${to}\n${from}`)) links.set(`${from}\n${to}`, { from, to });
   return { places: [...atlas.spots.values()].map(({ id, name, parent }) => ({ id, name, parent })), things: draft ? [...things, draft] : things, links: [...links.values()] };

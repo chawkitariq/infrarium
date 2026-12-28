@@ -3,6 +3,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 import type { Atlas } from "./atlas";
 import type { Talks } from "./Ask";
 import type { Schemas } from "./client";
+import type { Bill } from "./costs";
 import { Banner, Field, Select } from "./ds";
 import type { Tree, World } from "./nest";
 import { placeName } from "./regions";
@@ -16,7 +17,7 @@ export type Kind = "ai" | "program";
 export const programName = (ai: Schemas["AIChoice"]) => { const l = ai.families.find((f) => f.id === ai.family)?.programs ?? []; return l.length === 1 ? l[0]!.name : undefined; };
 export interface Shared {
   world: World; atlas: Atlas; tree: Tree; theme: string; status?: Schemas["Status"];
-  agents: Agent[]; /** The one family of AI in use, and those that can be chosen. */ ai: Schemas["AIChoice"]; requests: Schemas["Request"][]; talks: Talks; /** What agents say they do now. */ work: Schemas["Work"][]; /** Who did what, the newest first. */ events: Schemas["Event"][];
+  agents: Agent[]; /** The one family of AI in use, and those that can be chosen. */ ai: Schemas["AIChoice"]; /** What waits for a decision: proposals, and what compared code would do. */ changes: Schemas["Change"][]; bill?: Bill; requests: Schemas["Request"][]; talks: Talks; /** What agents say they do now. */ work: Schemas["Work"][]; /** Who did what, the newest first. */ events: Schemas["Event"][];
   /** The made-up company: everything can be looked at, and nothing changed. */
   example: boolean;
   reload(): Promise<void>;
