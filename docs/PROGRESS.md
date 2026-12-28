@@ -24,8 +24,7 @@
 1. Try the app on the Windows computer (shortcut "Infrarium" on the desktop), and `Performance test.cmd` in its folder.
 2. Approve Milestone 1b, or say what to change. Milestone 2 waits for that.
 3. Then yes or no to one GitHub Actions run, for Milestones 1 and 1b together.
-4. Ansible for the inside of servers, yes or no (D-53).
-5. Which providers and servers they really use, to choose what comes first (D-54).
+4. Later, before turning the inside of a server into code: WSL on their Windows computer (D-53).
 
 ## What works today
 

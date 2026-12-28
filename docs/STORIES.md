@@ -55,8 +55,8 @@ Status: **approved** 2026-12-26 (Milestone 0), then updated. Each story reads "A
 | 34 | Change a cloud or server directly | Must | 4 | A small catalogue, plus any other command with my approval each time |
 | 35 | Know before approving if I can go back | Must | 4 | Yes, from a backup, or no, for each action |
 | 36 | Turn what is direct into code | Must | 4b | OpenTofu first; imports only, and the same readings before and after |
-| 37 | Choose the provider's own format | Should | 4b | One provider first |
-| 38 | Turn the inside of a server into code | Should | 4b | Ansible playbook, if D-53 is accepted; what is not in it is listed |
+| 37 | Choose the provider's own format | Should | 4b | CloudFormation first |
+| 38 | Turn the inside of a server into code | Should | 4b | Ansible playbook, once WSL or the runner is there; what is not in it is listed |
 
 **Story 33 to 36, as lived.** Sara asks for a test server for the shop. A ghost appears in her cloud with its price, its links and "≈ estimated by Infrarium". One line says "Direct"; she leaves it. She approves, and the ghost turns solid. Two weeks later the test has become useful. She selects the server and chooses **Turn into code**. Infrarium answers: "1 server and 1 access rule move to your shop project. Nothing real changes. 1 value could not be verified: the start-up script." She approves. The world stays the same; only the manager in the panel does not. **It works when** she never needed to know the name of a tool, and the server did not notice anything.
 

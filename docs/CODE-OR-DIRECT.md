@@ -159,7 +159,7 @@ A server is three things, and only two can become code.
 |---|---|
 | **The machine**, when a provider with an API rents it | A resource, as in section 8 |
 | **The machine**, when it is physical or has no API | One line in an inventory. It cannot be created by code |
-| **What is installed and configured** | An **Ansible** playbook, proposed. Standard, readable, usable without Infrarium |
+| **What is installed and configured** | An **Ansible** playbook. Standard, readable, usable without Infrarium |
 | **The data** | Never code. A backup |
 
 **How the playbook is made.** From the known actions Infrarium did there and what it reads now: packages, services and the files it manages. It is never presented as complete. The rest is listed under "Not in the code", including what came from free scripts.
@@ -168,7 +168,7 @@ A server is three things, and only two can become code.
 
 **Why not the others.** A first-boot script (cloud-init) prepares a new server but does not describe one that already runs; it suits servers that are replaced rather than repaired, and stays an option for those. A saved shell script cannot be compared with reality. A format of our own would break the rule on standard formats.
 
-**Cost of this choice.** Ansible is a new tool in the stack, called as an external program. It [does not run on Windows without WSL](https://docs.ansible.com/projects/ansible/latest/installation_guide/intro_installation.html), so on Windows the proof needs WSL or the runner. Servers also need Python. **The owner decides.** Without Ansible, a server stays direct: managed, recorded, undone where possible, but not convertible inside.
+**Cost of this choice.** Ansible is a new tool in the stack, called as an external program. It [does not run on Windows without WSL](https://docs.ansible.com/projects/ansible/latest/installation_guide/intro_installation.html), so on Windows the proof needs WSL or the runner. Servers also need Python. The owner accepted it on 2026-12-28 and will set up WSL later. Until then, a server stays direct: managed, recorded, undone where possible, but not convertible inside. Infrarium says so instead of failing.
 
 ## 10. What each milestone would carry
 
@@ -176,10 +176,10 @@ Proposed. The order of D-43 is kept.
 
 | Milestone | Added by this design | Touches the real |
 |---|---|---|
-| 2 Simulate, with cost | Read an existing cloud or server through its own tool. The three kinds of effect, for code and for the first known actions | Reads only |
+| 2 Simulate, with cost | Read an existing cloud, AWS first, or a server through its own tool. The three kinds of effect, for code and for the first known actions | Reads only |
 | 3 A solid agent | The agent proposes *as code* or *direct*, and explains why | No |
 | 4 Act with approval | Both managers, a first catalogue, undo. Every action approved by a human | Yes, each time |
-| 4b Turn into code (new) | OpenTofu first, then a provider's own format, then the inside of servers | Attaches only |
+| 4b Turn into code (new) | OpenTofu first, then CloudFormation, then the inside of servers, last because it needs WSL or the runner | Attaches only |
 | 5 and after | The rules may allow known actions alone. Free commands never | Within the rules |
 
 ## 11. Tests that would prove it
@@ -193,7 +193,7 @@ Proposed. The order of D-43 is kept.
 - Same readings before and after each conversion.
 - The three kinds of effect remain distinct without color.
 
-## 12. For the owner to decide
+## 12. Decided by the owner on 2026-12-28
 
-1. **Ansible for the inside of servers**: yes (recommended), or leave servers direct.
-2. **Which provider and which servers first.** All have the same rights in the design, but each needs its own reading, catalogue and format. The order should follow what the owner really uses.
+1. **Ansible for the inside of servers**: yes. WSL comes later, so no step before that conversion may need it.
+2. **AWS first**, in the order of work and tests only. Every other provider keeps the same place in the design and the interface.

@@ -55,8 +55,8 @@
 | D-50 | An effect is calculated by the tool, estimated by Infrarium, or unknown. The three always look different | Proposed |
 | D-51 | Before approval, each direct action says if it can be undone, undone from a backup, or not undone. An undo is a new change | Proposed |
 | D-52 | What is direct can be turned into code. It is attached only after a proof that nothing real changes, and readings before and after must match | Conversion asked by the owner, 2026-12-28; the proof is proposed |
-| D-53 | The inside of a server becomes an Ansible playbook. Adds a tool to the stack, and needs WSL or the runner on Windows | **Open**, recommended |
-| D-54 | Which provider and servers come first: what the owner really uses | **Open** |
+| D-53 | The inside of a server becomes an Ansible playbook, called as an external program. On Windows it needs WSL, which the owner will set up later: nothing before that conversion may need it | Accepted by the owner, 2026-12-28 |
+| D-54 | AWS comes first in the order of work and tests, because the owner mostly uses it. The product stays neutral (rule 4): same words, same rules, no special place | Order decided by the owner, 2026-12-28 |
 | D-55 | Until something is published, nothing keeps working with an earlier version: no conversion, no old format, no old interface. If the way data is stored changes, the earlier data is set aside, not deleted | Asked by the owner, 2026-12-28; setting it aside is chosen by Claude |
 | D-56 | On the owner's computer, the app stays in one folder and opens from one shortcut. A new version is put beside it and takes its place at the next opening. The data is elsewhere, so it stays | Asked by the owner, 2026-12-28; solution chosen by Claude |
 | D-57 | The 24 rules in `CLAUDE.md` win over the brief and older documents. Two rules of the brief change: all management goes through Infrarium, which keeps the history, instead of code being the only truth; and work stops for approval only before a new milestone of the app | Approved by the owner, 2026-12-28 |
