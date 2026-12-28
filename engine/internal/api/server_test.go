@@ -28,6 +28,7 @@ import (
 
 func TestMain(m *testing.M) {
 	opentofu.RunChild()
+	standIn()
 	os.Exit(m.Run())
 }
 

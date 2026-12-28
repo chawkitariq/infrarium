@@ -316,9 +316,12 @@ func (s *Server) ProposeChange(ctx context.Context, r ProposeChangeRequestObject
 	if err != nil {
 		return nil, err
 	}
-	whole, _, _, err := s.everything()
+	whole, _, projects, err := s.everything()
 	if err != nil {
 		return nil, err
+	}
+	if len(spaces(whole, projects, x.Operations)) > 1 {
+		return nil, problem{400, "two_spaces", "A change stays in one space. Make one for each."}
 	}
 	for i, o := range x.Operations {
 		if o.Do == "add" && o.Sort == "thing" && o.Type == "" { // the provider is known from the place
@@ -363,6 +366,32 @@ func (s *Server) ProposeChange(ctx context.Context, r ProposeChangeRequestObject
 		return nil, err
 	}
 	return ProposeChange200JSONResponse(out), s.record(ctx, "change.proposed", x.ID, x.Title)
+}
+
+// spaces lists the groups at the top that hold accounts, such as a person's own
+// and their company's, that a change touches. They are never mixed.
+func spaces(w world.World, projects []store.Project, list []change.Operation) []string {
+	top := func(x string) string {
+		if up := w.Above(x); len(up) > 0 {
+			return up[len(up)-1]
+		}
+		return x
+	}
+	kept := map[string]bool{}
+	for _, p := range projects {
+		if p.Tool == accountTool && p.Place != "" {
+			kept[top(p.Place)] = true
+		}
+	}
+	touched := []string{}
+	for _, o := range list {
+		for _, x := range []string{o.ID, o.Parent, o.From, o.To} {
+			if y := top(x); x != "" && kept[y] && !slices.Contains(touched, y) {
+				touched = append(touched, y)
+			}
+		}
+	}
+	return touched
 }
 
 // providerOf is the one said, or that of the nearest place that has one.

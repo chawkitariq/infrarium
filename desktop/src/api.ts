@@ -707,6 +707,8 @@ export interface components {
         };
         AccountAccess: {
             provider: string;
+            /** @description What it is called */
+            title: string;
             /** @description The command line that Infrarium runs */
             command: string;
             installed: boolean;

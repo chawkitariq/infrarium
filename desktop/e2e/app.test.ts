@@ -2,7 +2,7 @@ import { _electron, expect, test, type ElectronApplication, type Locator, type P
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { standIn } from "./ai";
 import { mixed } from "./mixed";
 
@@ -33,8 +33,23 @@ test.beforeAll(async () => {
   const home = mkdtempSync(join(tmpdir(), "infrarium-home-"));
   mkdirSync(join(home, ".ssh"));
   writeFileSync(join(home, ".ssh", "config"), "Host lyon-server\n  HostName 127.0.0.1\n  Port 1\n");
+  // Stands in for the command line of AWS: two accesses, one that ended.
+  mkdirSync(join(home, ".aws"));
+  mkdirSync(join(home, "bin"));
+  writeFileSync(join(home, ".aws", "config"), "[default]\nregion = eu-west-3\n[profile company]\nregion = eu-west-3\n");
+  writeFileSync(join(home, "bin", "aws"), `#!/bin/sh
+case "$*" in
+  *"--profile company"*) echo "Your session has expired. Please run aws login" >&2; exit 255;;
+  "sts get-caller-identity"*) echo '{"Account":"222222222222","Arn":"arn:aws:iam::222222222222:root"}';;
+  "ec2 describe-regions"*) echo '["eu-west-3"]';;
+  "ec2 describe-vpcs"*) echo '[{"ID":"vpc-0aaaaaaaa","CIDR":"10.0.0.0/16","Default":false,"Tags":[{"Key":"Name","Value":"studio"}]}]';;
+  "ec2 describe-subnets"*) echo '[{"ID":"subnet-0aaaaaaaa","VPC":"vpc-0aaaaaaaa","CIDR":"10.0.1.0/24","Zone":"eu-west-3a","Default":false,"Tags":null}]';;
+  "ec2 describe-instances"*) echo '[{"ID":"i-0aaaaaaaa","Size":"t3.small","Subnet":"subnet-0aaaaaaaa","Zone":"eu-west-3a","Groups":[],"State":"running","Disks":[],"Tags":[{"Key":"Name","Value":"render-1"}]}]';;
+  *) echo "An error occurred (AccessDenied) when calling it" >&2; exit 254;;
+esac
+`, { mode: 0o755 });
   // Where ssh ignores that home, the name does not exist anywhere either.
-  app = await _electron.launch({ args, env: { ...process.env, HOME: home, USERPROFILE: home, INFRARIUM_USER_DATA: data, TEST_AI_KEY: KEY } as Record<string, string> });
+  app = await _electron.launch({ args, env: { ...process.env, HOME: home, USERPROFILE: home, PATH: `${join(home, "bin")}${delimiter}${process.env.PATH}`, INFRARIUM_USER_DATA: data, TEST_AI_KEY: KEY } as Record<string, string> });
   page = await app.firstWindow();
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(e.message));
@@ -688,6 +703,38 @@ test("the view can always be found again", async () => {
   expect(Math.round((await at()).x)).not.toBe(Math.round(before.x));
   await button("See it all").click();
   await expect.poll(async () => Math.round((await at()).x)).toBe(Math.round(before.x));
+});
+
+test("an account is read with an access of this computer, and says when a key is root", async () => {
+  test.skip(process.platform === "win32", "the stand-in is a shell script");
+  await adding(/^AWS and Cloudflare accounts/);
+  await panel().getByRole("checkbox", { name: "default" }).click();
+  await panel().getByRole("combobox", { name: "Space of “default”" }).fill("Personal");
+  await panel().getByRole("checkbox", { name: "company" }).click();
+  await still();
+  await page.screenshot({ path: join(shots, "accounts.png") });
+  await button("Connect these 2 accesses").click();
+  await expect(panel().getByRole("alert")).toContainText("company", { timeout: 30_000 });
+  await expect(panel().getByText("aws login --profile company")).toBeVisible();
+  expect(errors.pop()).toContain("422"); // the page notes the refusal that is shown
+  await expect(panel().getByText("Connected", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("navigation", { name: "Places" }).getByText("Personal")).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("render-1");
+  await page.keyboard.press("Enter");
+  await expect(panel()).toContainText("AWS / 222222222222".split(" / ")[1]!);
+  await still();
+  await page.screenshot({ path: join(shots, "account-server.png") });
+  await button("Settings").click();
+  await page.getByRole("main").getByRole("button", { name: /222222222222/ }).click();
+  await expect(dialog()).toContainText("root key");
+  await expect(dialog().getByRole("button", { name: /compare/i })).toHaveCount(0);
+  await page.screenshot({ path: join(shots, "account.png") });
+  await button("Read again").click();
+  await expect(dialog().getByText("Resources read")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "World" }).click();
 });
 
 test("settings change the language and the theme, and a source can be forgotten without touching it", async () => {

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { speak, T } from "./text";
-import { openPorts, word, WORDS } from "./words";
+import { note, openPorts, word, WORDS } from "./words";
 
 const go = (f: string) => readFileSync(new URL(`../../engine/adapters/opentofu/${f}`, import.meta.url), "utf8");
 
@@ -29,4 +29,16 @@ it("says open ports in one short text", () => {
   expect(openPorts(["22", "every port"])).toBe("Open, every port");
   expect(openPorts(["port not known"])).toBe("Open, port not known");
   expect(openPorts(["80", "443"])).toBe("Open, port 80, 443");
+});
+
+it("says in French what an account could not give", () => {
+  const read = ["aws", "cloudflare"].map((p) => readFileSync(new URL(`../../engine/adapters/${p}/read.go`, import.meta.url), "utf8")).join("\n");
+  const lists = [...read.matchAll(/ctx, r, "([A-Z][^"]+)"|missed\("([^"]+)"/g)].map((m) => (m[1] ?? m[2])!.replace(/ of $/, " of x.fr"));
+  const why = [...readFileSync(new URL("../../engine/adapters/program/program.go", import.meta.url), "utf8").matchAll(/Err\w+\s+= errors.New\("([^"]+)"/g)].map((m) => m[1]!);
+  expect(lists.length).toBeGreaterThan(35);
+  expect(why).toHaveLength(6);
+  speak("fr");
+  for (const l of lists) for (const w of why) for (const i of ["", " in 3 regions", " in eu-west-3"]) expect(note(`${l}${i} could not be read: ${w}.`)).not.toMatch(/could|the |this | in /);
+  expect(note("Servers in eu-west-3 could not be read: this sign-in may not read it.")).toBe("Serveurs à Paris : cet accès n’a pas le droit de le lire.");
+  speak("en");
 });

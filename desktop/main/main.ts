@@ -1,7 +1,9 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, session, shell, type IpcMainInvokeEvent } from "electron";
 import { readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { request } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
+import { Readable } from "node:stream";
 import { Agents, Agreed, type Refusal } from "./ai";
 import { BUTTONS, LOOK } from "./look";
 import { follow, ORIGIN, startEngine, type Engine } from "./engine";
@@ -27,7 +29,7 @@ const refuse = (status: number, message: string) => Response.json({ code: "app",
 
 const ID = "prj_[0-9a-f]{16}", ITEM = "(plc|thg|lnk)_[0-9a-f]{16}", THING = "[\\w%:.~!'()*-]{1,900}"; // any thing, encoded, so never a slash
 // Everything the page may ask for. Trusting a project and connecting to a server are not here: see below.
-const ROUTES = ["GET /status", "GET /discover", "POST /detect", "GET /projects", "POST /projects",
+const ROUTES = ["GET /status", "GET /discover", "(GET|POST) /accounts", "POST /detect", "GET /projects", "POST /projects",
   `GET /projects/${ID}/scene`, `POST /projects/${ID}/refresh`, `POST /projects/${ID}/compare`,
   // These change what Infrarium shows, and nothing real.
   "GET /world", `DELETE /projects/${ID}`, `PUT /projects/${ID}/place`, "POST /world/items", `(PATCH|DELETE) /world/items/${ITEM}`, `POST /world/items/${ITEM}/confirm`,
@@ -37,11 +39,12 @@ const ROUTES = ["GET /status", "GET /discover", "POST /detect", "GET /projects",
   "(GET|POST) /changes", "(GET|DELETE) /changes/(chg|prj)_[0-9a-f]{16}", "GET /costs", `(PUT|DELETE) /costs/${THING}`, "GET /checks",
   "PUT /view", "GET /work", "POST /activity/[0-9]{1,15}/undo"].map((r) => new RegExp(`^${r}$`));
 
-const ask = (method: string, path: string, body?: string) => fetch(`${engine!.url}/v1${path}`, {
-  method,
-  headers: { Authorization: `Bearer ${engine!.token}`, Origin: ORIGIN, "Content-Type": "application/json" },
-  body: body || undefined,
-  redirect: "error",
+/** Not fetch, which gives up after five minutes: reading a large account can take longer. */
+const ask = (method: string, path: string, body?: string) => new Promise<Response>((done, failed) => {
+  const r = request(`${engine!.url}/v1${path}`, { method, headers: { Authorization: `Bearer ${engine!.token}`, Origin: ORIGIN, "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body ?? "") } },
+    (a) => done(new Response(a.statusCode === 204 ? null : (Readable.toWeb(a) as ReadableStream), { status: a.statusCode })));
+  r.on("error", failed);
+  r.end(body);
 });
 
 async function api(request: Request, url: URL): Promise<Response> {

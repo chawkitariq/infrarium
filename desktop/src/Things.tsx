@@ -1,5 +1,5 @@
 // The panels beside the world: what a thing or a place is, and what a person can do with it.
-import { ArrowRight, Check, FileCode2, Globe, Link2, MessageCircle, TriangleAlert, Unlink } from "lucide-react";
+import { Check, Globe, Link2, MessageCircle, TriangleAlert, Unlink } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { shapeOfThing, trouble, type Atlas } from "./atlas";
 import { call, type Schemas } from "./client";
@@ -10,7 +10,7 @@ import { Model } from "./ds/world/Model";
 import { find, INTERNET, type WorldThing } from "./nest";
 import { who } from "./Changes";
 import { placeName } from "./regions";
-import { sourceName } from "./Source";
+import { SourceLine, sourceName } from "./Source";
 import { ago, day, did, language, T, time } from "./text";
 import { explain, openPorts, word } from "./words";
 
@@ -112,7 +112,7 @@ export function PlacePanel({ level, atlas, onVisit, onClose, onSource, onSuggest
         ...(suggested ? [[T.toConfirm, <button key="s" type="button" className="link" onClick={onSuggestions}><Badge tone="agent">{suggested}</Badge></button>] as Row] : []),
       ]} />
       {!example && <Advice level={level} atlas={atlas} onVisit={onVisit} />}
-      {!example && sources.length > 0 && <div><h3 className="h-section">{T.sourcesHere}</h3>{sources.map((s) => <Line key={s.id} start={<FileCode2 aria-hidden />} title={sourceName(s)} text={s.problem ? T.unreadableOne : s.trusted ? T.trusted : T.readOnlySource} end={s.problem ? <Badge tone="warn" icon={TriangleAlert}>{T.toFix}</Badge> : <ArrowRight aria-hidden />} onClick={() => onSource(s.id)} />)}</div>}
+      {!example && sources.length > 0 && <div><h3 className="h-section">{T.sourcesHere}</h3>{sources.map((s) => <SourceLine key={s.id} source={s} onClick={() => onSource(s.id)} />)}</div>}
       {(place || zone) && <HandLinks id={level} also={atlas.joined(level)} onVisit={onVisit} />}
       {(place || zone) && <More title={T.technical}><div className="stack">
         <Facts rows={[...(zone ? zone.facts.map(fact(zone)) : []), ...(place && placeName(place) !== place.name ? [[T.codeName, <span key="n" className="code">{place.name}</span>] as Row] : []), [T.where, atlas.where(level) || T.all], ...(zone ? written(zone) : [])]} />

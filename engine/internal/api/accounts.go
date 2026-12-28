@@ -29,7 +29,7 @@ func accountOf(p store.Project) (provider, id string) {
 func (s *Server) ListAccounts(context.Context, ListAccountsRequestObject) (ListAccountsResponseObject, error) {
 	out := ListAccounts200JSONResponse{}
 	for _, p := range accounts.All() {
-		out = append(out, AccountAccess{Provider: p.ID, Command: p.Command, Installed: p.Installed, Names: p.Keys})
+		out = append(out, AccountAccess{Provider: p.ID, Title: accounts.Name(p.ID), Command: p.Command, Installed: p.Installed, Names: p.Keys})
 	}
 	return out, nil
 }

@@ -34,6 +34,8 @@ const usage = `Usage: infrarium [--data-dir DIR] <command> [--json]
   engine [--stay-with-parent]   Run the engine
   status                        Show the engine and the tools it found
   discover                      List names of your connections and SSH hosts
+  accounts                      List what can be read of AWS and Cloudflare, and the accesses on this computer
+  read-account PROVIDER ACCESS [PLACE]  Read the account it opens, without changing anything there (human only)
   detect FOLDER                 Look for projects in a folder
   import FOLDER [ENVIRONMENT]   Import a project, read only
   world [PLACE]                 Show the whole infrastructure, or one part of it
@@ -47,7 +49,7 @@ const usage = `Usage: infrarium [--data-dir DIR] <command> [--json]
   undo CHANGE                   Undo a change, by its number in: infrarium activity. What a person did in the app is undone there
   projects                      List imported projects
   scene PROJECT                 Show what a project contains
-  refresh PROJECT               Read the files again
+  refresh PROJECT               Read the files, or the account, again
   trust PROJECT [CONNECTION...]  Allow the project's own code to run (human only)
   compare PROJECT               Compare the code with what exists; applies nothing
   agents                        List the agents and how to connect them
@@ -387,6 +389,38 @@ func (c client) run(cmd string, a []string) error {
 		}
 		for _, h := range d.SSHHosts {
 			fmt.Fprintf(w, "SSH host\t%s\n", h)
+		}
+		return nil
+	case "accounts":
+		var list []api.AccountAccess
+		if err := ask("GET", "/v1/accounts", nil, &list); err != nil || c.json {
+			return err
+		}
+		for _, x := range list {
+			said := strings.Join(x.Names, ", ")
+			if !x.Installed {
+				said = "the program " + x.Command + " was not found"
+			}
+			fmt.Fprintf(w, "%s\t%s\n", x.Provider, said)
+		}
+		return nil
+	case "read-account":
+		if err := need(2, "a provider and an access, as shown by: infrarium accounts"); err != nil {
+			return err
+		}
+		if err := human("Infrarium will read this account with your access.", "read-account"); err != nil {
+			return err
+		}
+		body := api.ConnectRequest{Provider: a[0], Name: a[1]}
+		if len(a) > 2 {
+			body.Place = &a[2]
+		}
+		var list []api.Project
+		if err := c.call("human", "POST", "/v1/accounts", body, &list); err != nil || c.json {
+			return err
+		}
+		for _, p := range list {
+			fmt.Fprintf(w, "%s\t%s / %s\n", p.ID, p.Name, p.Environment)
 		}
 		return nil
 	case "detect", "import":

@@ -151,3 +151,37 @@ func TestSpeed(t *testing.T) {
 		t.Log(d)
 	}
 }
+
+func TestCodeAndAccountAreDrawnOnce(t *testing.T) {
+	net := block("vpc", "", in("aws", "Paris"))
+	net.Real = "aws_vpc/vpc-1"
+	web := block("web", "vpc", nil)
+	web.Real = "aws_instance/i-1"
+	code := source("code", "", net, web)
+	at := []model.Step{{Kind: "cloud", Name: "aws", Provider: "aws"}, {Kind: "account", Name: "work", Provider: "aws"}, {Kind: "region", Name: "Paris", Provider: "aws"}}
+	n2, w2, more := block("n", "", at), block("w", "n", nil), block("other", "n", nil)
+	n2.Real, w2.Real, w2.Answers = net.Real, web.Real, []string{"web.example"}
+	account := source("acc", "", n2, w2, more)
+	account.Account = true
+	account.Graph.Links = []model.Link{{From: "w", To: "other", Kind: "connects"}}
+	dns := source("dns", "", block("zone", "", in("cloudflare", "x")))
+	dns.Graph.Toward = []model.Toward{{From: "zone", To: "web.example"}, {From: "zone", To: "nobody.example"}}
+	w := Compose(nil, nil, []Source{code, account, dns})
+	if len(w.Things) != 4 {
+		t.Fatalf("%+v", w.Things)
+	}
+	if p := w.path("code:web"); !strings.Contains(p, "work") {
+		t.Error("the account does not hold it: " + p)
+	}
+	if up := w.Above("acc:other"); len(up) == 0 || up[0] != "code:vpc" {
+		t.Error(up)
+	}
+	if len(w.Links) != 2 || w.Links[0].From != "code:web" || w.Links[1].To != "code:web" {
+		t.Errorf("%+v", w.Links)
+	}
+	for _, p := range w.Places {
+		if p.Provider == "aws" && p.Kind == "region" && p.Summary.Things == 0 {
+			t.Error("an empty place is left")
+		}
+	}
+}

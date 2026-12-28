@@ -1,10 +1,9 @@
-import { ArrowRight, FileCode2, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { call, type Schemas } from "./client";
 import { useAll, type Kind } from "./common";
 import { AISettings, Programs } from "./Connect";
-import { Badge, Button, Facts, Line, More, Segmented } from "./ds";
-import { sourceName } from "./Source";
+import { Button, Facts, More, Segmented } from "./ds";
+import { SourceLine } from "./Source";
 import { T, type Lang } from "./text";
 
 export type Mode = "auto" | "light" | "dark";
@@ -21,7 +20,7 @@ export function Settings({ lang, onLang, mode, onMode, onAgain, onSource, onConn
         <div className="row wrap"><span className="grow">{T.theme}</span><Segmented label={T.theme} value={mode} onChange={onMode} options={[{ value: "auto", label: T.themes.auto! }, { value: "light", label: T.themes.light! }, { value: "dark", label: T.themes.dark! }]} /></div>
       </div></section>
       <section className="stack"><h2 className="h-section">{T.sources}</h2><div className="card rows">
-        {world.sources.map((s) => <Line key={s.id} start={<FileCode2 aria-hidden />} title={sourceName(s)} text={s.path} end={<>{s.problem && <Badge tone="warn" icon={TriangleAlert}>{T.toFix}</Badge>}<Badge>{s.trusted ? T.trusted : T.notTrusted}</Badge><ArrowRight aria-hidden /></>} onClick={() => onSource(s.id)} />)}
+        {world.sources.map((s) => <SourceLine key={s.id} source={s} path onClick={() => onSource(s.id)} />)}
         {!world.sources.length && <p className="muted" style={{ padding: 12 }}>{T.noSource}</p>}
       </div></section>
       <More title={T.advanced}><div className="stack loose" style={{ padding: "12px 0" }}>

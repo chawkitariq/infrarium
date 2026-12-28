@@ -505,9 +505,10 @@ components:
         problem: { type: string, description: "Why it cannot be read, with the file and line" }
     AccountAccess:
       type: object
-      required: [provider, command, installed, names]
+      required: [provider, title, command, installed, names]
       properties:
         provider: { type: string }
+        title: { type: string, description: What it is called }
         command: { type: string, description: The command line that Infrarium runs }
         installed: { type: boolean }
         names: { type: array, items: { type: string } }

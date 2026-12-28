@@ -1105,6 +1105,9 @@ type AccountAccess struct {
 	Installed bool     `json:"installed"`
 	Names     []string `json:"names"`
 	Provider  string   `json:"provider"`
+
+	// Title What it is called
+	Title string `json:"title"`
 }
 
 // Agent defines model for Agent.

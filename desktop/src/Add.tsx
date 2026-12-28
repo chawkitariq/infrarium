@@ -1,6 +1,7 @@
 // Adding to the world. Everything here only reads, or writes on the map: nothing real is made.
 import { ArrowLeft, Building2, Cloud, FileCode2, Folder, FolderOpen, MessageCircle, Pencil, Server, Terminal, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { Accounts } from "./Accounts";
 import { shapeOfThing } from "./atlas";
 import { call, type Schemas } from "./client";
 import { PlaceField, useAll, useAttempt } from "./common";
@@ -9,7 +10,7 @@ import type { WThing } from "./ds/world/layout";
 import { Model } from "./ds/world/Model";
 import { T } from "./text";
 
-export type Way = "code" | "servers" | "places" | `place ${string}` | `thing ${string}` | /** Something new, seen as a change first */ `new ${string}`;
+export type Way = "accounts" | "code" | "servers" | "places" | `place ${string}` | `thing ${string}` | /** Something new, seen as a change first */ `new ${string}`;
 interface Props {
   way?: Way; onWay(w?: Way): void; onClose?(): void;
   /** Where new things go: the place one is in, when a person made it. */
@@ -32,24 +33,26 @@ const told = (x: string) => void toasts.add({ title: T.added(x) });
 export function Add(p: Props) {
   const { theme } = useAll(), [q, setQ] = useState("");
   if (p.way === "code") return <Code {...p} />;
+  if (p.way === "accounts") return <Accounts back={<Back onWay={p.onWay} />} onClose={p.onClose} onAdded={p.onAdded} onCode={() => p.onWay("code")} />;
   if (p.way === "servers") return <Servers {...p} />;
   if (p.way && p.way !== "places") return <Hand key={p.way} {...p} way={p.way} />;
   const plain = (x: string) => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(), like = (...x: (string | undefined)[]) => plain(x.join(" ")).includes(plain(q.trim()));
   const things = THINGS.filter((k) => like(T.thingKind[k], T.thingText[k])), places = PLACES.filter(([k]) => like(T.kind[k], T.placeText[k]));
   const pick = (some: readonly (typeof THINGS)[number][], as: "thing" | "new") => <div className="pick">{some.map((k) => <Line key={k} start={<Model kind={shapeOfThing({ id: "", kind: k, label: "" })} theme={theme} />} title={T.thingKind[k]} text={T.thingText[k]} onClick={() => p.onWay(`${as} ${k}`)} />)}</div>;
+  const accounts = like(T.accounts, T.accountsShort) && <Line start={<Cloud aria-hidden />} title={T.accounts} text={T.accountsShort} onClick={() => p.onWay("accounts")} />;
   const code = like(T.code, T.codeShort) && <Line start={<FileCode2 aria-hidden />} title={T.code} text={T.codeShort} onClick={() => p.onWay("code")} />;
   const servers = like(T.servers, T.serversShort) && <Line start={<Terminal aria-hidden />} title={T.servers} text={T.serversShort} onClick={() => p.onWay("servers")} />;
   const usual = q ? things : things.filter((k) => !RARE.includes(k));
   const spots = places.map(([k, I]) => <Line key={k} start={<I aria-hidden />} title={T.kind[k]} text={T.placeText[k]} onClick={() => p.onWay(`place ${k}`)} />);
   if (p.way === "places") return <Panel title={T.byHandToo} sub={T.onlyMap} onBack={<Back onWay={p.onWay} />} onClose={p.onClose}><div>{spots}</div>{pick(THINGS, "thing")}</Panel>;
   // The first step asks where the infrastructure is, so what exists comes first there.
-  if (!p.onClose) return <Panel title={T.add}><div><h3 className="h-section">{T.readIt}</h3>{code}{servers}</div><div><h3 className="h-section">{T.placeByHand}</h3>{spots}</div><More title={T.thingByHand}>{pick(things, "thing")}</More></Panel>;
+  if (!p.onClose) return <Panel title={T.add}><div><h3 className="h-section">{T.readIt}</h3>{accounts}{code}{servers}</div><div><h3 className="h-section">{T.placeByHand}</h3>{spots}</div><More title={T.thingByHand}>{pick(things, "thing")}</More></Panel>;
   return (
     <Panel title={T.add} onClose={p.onClose}>
       <Search label={T.whatToAdd} value={q} autoFocus onChange={(e) => setQ(e.target.value)} />
-      {p.onAsk && (!q || (!things.length && !places.length && !code && !servers)) && <Line start={<span className="mark agent"><MessageCircle aria-hidden /></span>} title={T.describeNeed} text={T.describeText} onClick={p.onAsk} />}
+      {p.onAsk && (!q || (!things.length && !places.length && !accounts && !code && !servers)) && <Line start={<span className="mark agent"><MessageCircle aria-hidden /></span>} title={T.describeNeed} text={T.describeText} onClick={p.onAsk} />}
       {things.length > 0 && <div><h3 className="h-section">{T.createIt}</h3>{pick(usual, "new")}</div>}
-      {(code || servers || !q || places.length > 0) && <div><h3 className="h-section">{T.showExisting}</h3>{code}{servers}{q ? spots : <Line start={<Pencil aria-hidden />} title={T.byHandToo} text={T.placesShort} onClick={() => p.onWay("places")} />}</div>}
+      {(accounts || code || servers || !q || places.length > 0) && <div><h3 className="h-section">{T.showExisting}</h3>{accounts}{code}{servers}{q ? spots : <Line start={<Pencil aria-hidden />} title={T.byHandToo} text={T.placesShort} onClick={() => p.onWay("places")} />}</div>}
     </Panel>
   );
 }
