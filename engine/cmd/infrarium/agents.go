@@ -187,6 +187,8 @@ func (c client) agents(cmd string, a []string, w io.Writer) (bool, error) {
 			fmt.Fprintf(w, "%s\t%s\n", t.Name, t.Title)
 		}
 		return true, nil
+	case "costs", "checks", "changes", "change", "refuse", "price":
+		return true, c.changes(cmd, a, w)
 	case "call":
 		if err := need(1, "a tool, as shown by: infrarium tools"); err != nil {
 			return true, err

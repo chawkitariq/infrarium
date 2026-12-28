@@ -48,22 +48,12 @@ Status: **approved** 2026-12-26 (Milestone 0), then updated. Each story reads "A
 | 29 | No dependency of my services on the platform | Must | 7 | Services answer after uninstall |
 | 30 | Restore after a computer reset | Must | 7 | Rebuild from Git, cloud and export |
 
-| **Manage as code or directly** (proposed 2026-12-28) |||||
-| 31 | Bring in what exists without any code | Must | 2 | Read one cloud and one server through their own tools, read-only; what cannot be read is said |
-| 32 | See the consequence before validating, even without a dry run | Must | 2 | Calculated, estimated and unknown effects look different in the world and in words |
-| 33 | Choose as code or direct | Must | 4 | One line in the preview, remembered for the place; code recommended |
-| 34 | Change a cloud or server directly | Must | 4 | A small catalogue, plus any other command with my approval each time |
-| 35 | Know before approving if I can go back | Must | 4 | Yes, from a backup, or no, for each action |
-| 36 | Turn what is direct into code | Must | 4b | OpenTofu first; imports only, and the same readings before and after |
-| 37 | Choose the provider's own format | Should | 4b | CloudFormation first |
-| 38 | Turn the inside of a server into code | Should | 4b | Ansible playbook, once WSL or the runner is there; what is not in it is listed |
+| **Always as code** (decided 2026-12-28) |||||
+| 31 | Bring in what exists without any code | Must | 3b | Read one cloud, then its code, imports only, and the same readings before and after; what cannot be read is said |
+| 32 | See the consequence before validating | Must | 2 | Calculated, estimated and unknown effects look different in the world and in words |
+| 33 | Know before approving if I can go back | Must | 2, 4 | The preview says which data would be lost |
+| 34 | See a change made elsewhere | Must | 3b | Both values shown; I choose which one stays |
+| 35 | Choose the provider's own format | Should | 3b | CloudFormation first |
+| 36 | Turn the inside of a server into code | Should | 4 | Ansible playbook, with WSL or the runner; what is not in it is listed |
 
-**Story 33 to 36, as lived.** Sara asks for a test server for the shop. A ghost appears in her cloud with its price, its links and "≈ estimated by Infrarium". One line says "Direct"; she leaves it. She approves, and the ghost turns solid. Two weeks later the test has become useful. She selects the server and chooses **Turn into code**. Infrarium answers: "1 server and 1 access rule move to your shop project. Nothing real changes. 1 value could not be verified: the start-up script." She approves. The world stays the same; only the manager in the panel does not. **It works when** she never needed to know the name of a tool, and the server did not notice anything.
-
-**Later:** team features (accounts, roles, second approver, shared live view; the groundwork is done now), providers the owner does not use yet, Pulumi, Kubernetes, CI/CD, FinOps with real billing, security posture, plugin marketplace, shared team runners with PostgreSQL, passkey approvals.
-
-## Observations
-
-- Any agent connects in Milestone 1b and builds the description. Acting on what is real starts in Milestone 4, where every action asks a human. Milestone 5 lets rules decide.
-- Stories 31 to 38 come from the owner's messages of 2026-12-28. They make Milestone 4 larger, hence the proposed 4b.
-- Milestone 7 is the heaviest. If time is short, story 24 is the first to reduce to its declarative tier.
+**Story 32, as lived.** Sara asks for a test server for the shop. A hatched server appears in her cloud with its price, its links and "≈ estimated by Infrarium". She likes it, the agent writes its code, and the shape turns clear: now it is calculated by OpenTofu. She approves, and it turns solid. **It works when** she never needed to know the name of a tool.

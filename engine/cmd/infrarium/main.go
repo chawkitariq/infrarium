@@ -53,6 +53,12 @@ const usage = `Usage: infrarium [--data-dir DIR] <command> [--json]
   agents                        List the agents and how to connect them
   connect NAME [PLACE...]       Give an agent its own access, limited to places if you name some (human only)
   disconnect AGENT              Take its access back (human only)
+  costs [PLACE]                 Show what things cost each month, and how that is known
+  price THING AMOUNT CURRENCY   Say what a thing costs each month, or: price THING none (human only)
+  checks [PLACE]                Look for known mistakes in how things are laid out
+  changes                       List the changes that wait for a decision
+  change ID                     Show what a change would do. To propose one: call change_propose
+  refuse CHANGE                 Refuse a proposal (human only)
   activity [ID]                 Show who did what and when, or only what was done to one element
   requests                      Show what agents asked you
   answer REQUEST TEXT           Answer an agent (human only)

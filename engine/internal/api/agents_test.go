@@ -147,7 +147,8 @@ func TestAnAccessIsTakenBackAtOnce(t *testing.T) {
 	for op, x := range map[string][2]string{"trustProject": {"POST", "/v1/projects/x/trust"},
 		"confirmItem": {"POST", "/v1/world/items/x/confirm"}, "askItem": {"POST", "/v1/world/items/x/ask"},
 		"answerRequest": {"POST", "/v1/requests/x/answer"}, "addAgent": {"POST", "/v1/agents"}, "changeAgent": {"PATCH", "/v1/agents/" + a.ID}, "removeAgent": {"DELETE", "/v1/agents/" + a.ID},
-		"renewKey": {"POST", "/v1/agents/" + a.ID + "/key"}, "chooseAI": {"PUT", "/v1/ai"}, "setView": {"PUT", "/v1/view"}} {
+		"renewKey": {"POST", "/v1/agents/" + a.ID + "/key"}, "chooseAI": {"PUT", "/v1/ai"}, "setView": {"PUT", "/v1/view"},
+		"setPrice": {"PUT", "/v1/costs/x"}, "removePrice": {"DELETE", "/v1/costs/x"}} {
 		if !slices.Contains(policy.HumanOnly, op) {
 			t.Error("not reserved:", op)
 		}
@@ -159,7 +160,7 @@ func TestAnAccessIsTakenBackAtOnce(t *testing.T) {
 			t.Errorf("%+v", e)
 		}
 	}
-	if len(policy.HumanOnly) != 10 {
+	if len(policy.HumanOnly) != 12 {
 		t.Error("add the new operation above")
 	}
 	if code, out := r.do(r.human, "DELETE", "/v1/agents/"+a.ID, nil); code != 200 || out != "[]\n" {

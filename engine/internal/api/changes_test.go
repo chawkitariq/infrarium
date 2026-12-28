@@ -1,0 +1,308 @@
+package api
+
+import (
+	"encoding/json"
+	"math"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/chawkitariq/infrarium/engine/internal/store"
+)
+
+func get[T any](r *rig, token, method, path string, body any) T {
+	r.t.Helper()
+	code, out := r.do(token, method, path, body)
+	var x T
+	if code != 200 || json.Unmarshal([]byte(out), &x) != nil {
+		r.t.Fatalf("%s %s: %d %s", method, path, code, out)
+	}
+	if strings.Contains(out, ":null,") || strings.Contains(out, ":null}") {
+		r.t.Errorf("%s contains null", path)
+	}
+	return x
+}
+
+func ops(o ...Operation) NewChange {
+	return NewChange{Title: "Second database", Why: p("One is not enough"), Operations: o}
+}
+
+func adding(sort OperationSort, o Operation) Operation {
+	o.Do, o.Sort = OperationDoAdd, &sort
+	return o
+}
+
+func effectOf(t *testing.T, p ChangePreview, id string) Effect {
+	t.Helper()
+	i := slices.IndexFunc(p.Effects, func(e Effect) bool { return e.ID == id })
+	if i < 0 {
+		t.Fatalf("nothing is said of %s: %+v", id, p.Effects)
+	}
+	return p.Effects[i]
+}
+
+// A proposal is seen with its cost and consequences, and changes nothing.
+func TestAProposalShowsBeforeAndAfter(t *testing.T) {
+	r := start(t)
+	shop := r.importProject(copyOf(t, "shop-website"), "env/production.tfvars")
+	before := r.world("")
+	db, web, lb := shop.ID+":aws_db_instance.main", shop.ID+":aws_instance.web[0]", shop.ID+":aws_lb.main"
+	region := place(t, before, "eu-west-3")
+
+	got := get[ChangePreview](r, r.agent, "POST", "/v1/changes", ops(
+		adding(OperationSortThing, Operation{Ref: p("cache"), Type: p("aws_elasticache_cluster"), Name: p("Shop cache"), Parent: &region.ID,
+			Facts: &[]NamedValue{{Name: "Size", Value: "cache.t3.micro"}, {Name: "Engine", Value: "redis"}, {Name: "Nodes", Value: "1"}}}),
+		adding(OperationSortLink, Operation{Kind: p("connects"), From: &web, To: p("cache")}),
+		Operation{Do: OperationDoChange, ID: &db, Facts: &[]NamedValue{{Name: "Size", Value: "db.t4g.medium"}}},
+	))
+	cache := got.Effects[0]
+	if cache.Does != EffectDoesCreate || cache.Certainty != EffectCertaintyEstimated || effectOf(t, got, db).Does != EffectDoesUpdate {
+		t.Errorf("effects: %+v", got.Effects)
+	}
+	if !slices.ContainsFunc(got.Hits, func(h Hit) bool { return h.ID == db && h.What == MayStop }) ||
+		!slices.ContainsFunc(got.Hits, func(h Hit) bool { return h.ID == web && h.What == Waits && val(h.About) == db }) {
+		t.Errorf("who is affected: %+v", got.Hits)
+	}
+	// Paris: cache.t3.micro, then the database from small to medium with its copy.
+	if len(got.Costs) != 1 || got.Costs[0].Before == nil || got.CostUnknown != 0 || !(got.Costs[0].Monthly > *got.Costs[0].Before && *got.Costs[0].Before > 50) {
+		t.Errorf("cost: %+v, %d unknown", got.Costs, got.CostUnknown)
+	}
+	i := slices.IndexFunc(got.World.Things, func(x WorldThing) bool { return x.ID == db })
+	if x := got.World.Things[i]; x.Lifecycle != WorldThingLifecycleUpdate || x.Was == nil || (*x.Was)[0].Value != "db.t4g.small" {
+		t.Errorf("the database in the preview: %+v", x)
+	}
+	if len(got.Lost) != 0 || len(got.Opens) != 0 {
+		t.Errorf("lost %v, opens %v", got.Lost, got.Opens)
+	}
+
+	a, _ := json.Marshal(before.Things)
+	b, _ := json.Marshal(r.world("").Things)
+	if string(a) != string(b) {
+		t.Error("a proposal changed the described world")
+	}
+	if list := get[[]Change](r, r.human, "GET", "/v1/changes", nil); len(list) != 1 || list[0].ID != got.Change.ID || *list[0].Actor != ChangeActorAgent {
+		t.Errorf("waiting: %+v", list)
+	}
+
+	// Asking for something else replaces it.
+	other := ops(Operation{Do: OperationDoRemove, ID: &db}, Operation{Do: OperationDoRemove, From: p("internet"), To: &lb})
+	other.Replaces = &got.Change.ID
+	gone := get[ChangePreview](r, r.agent, "POST", "/v1/changes", other)
+	if !slices.Contains(gone.Lost, db) || !slices.ContainsFunc(gone.Hits, func(h Hit) bool { return h.ID == web && h.What == Loses }) {
+		t.Errorf("removing the database: lost %v, %+v", gone.Lost, gone.Hits)
+	}
+	if gone.Costs[0].Monthly != 0 || *gone.Costs[0].Before == 0 {
+		t.Errorf("removing it: %+v", gone.Costs)
+	}
+	if list := get[[]Change](r, r.human, "GET", "/v1/changes", nil); len(list) != 1 || list[0].ID != gone.Change.ID {
+		t.Errorf("after the replacement: %+v", list)
+	}
+	if list := get[[]Change](r, r.human, "DELETE", "/v1/changes/"+gone.Change.ID, nil); len(list) != 0 {
+		t.Errorf("after the refusal: %+v", list)
+	}
+	if code, _ := r.do(r.human, "DELETE", "/v1/changes/"+gone.Change.ID, nil); code != 409 {
+		t.Error("refused twice", code)
+	}
+	if x := get[ChangePreview](r, r.human, "GET", "/v1/changes/"+gone.Change.ID, nil); x.Change.State != Refused {
+		t.Errorf("state: %s", x.Change.State)
+	}
+}
+
+func TestAProposalSaysWhatIsWrongWithIt(t *testing.T) {
+	r := start(t)
+	shop := r.importProject(copyOf(t, "shop-website"), "env/production.tfvars")
+	vpc := shop.ID + ":module.network.aws_vpc.main"
+	got := get[ChangePreview](r, r.agent, "POST", "/v1/changes", ops(
+		adding(OperationSortThing, Operation{Ref: p("net"), Type: p("aws_subnet"), Name: p("New subnet"), Parent: &vpc,
+			Facts: &[]NamedValue{{Name: "Zone", Value: "eu-west-3a"}, {Name: "Addresses", Value: "10.0.0.0/16"}}}),
+		adding(OperationSortThing, Operation{Ref: p("lb"), Type: p("aws_lb"), Name: p("Admin"), Parent: p("net")}),
+		adding(OperationSortThing, Operation{Ref: p("db"), Type: p("aws_db_instance"), Name: p("Reports"), Parent: p("net")}),
+		adding(OperationSortThing, Operation{Type: p("aws_quantum"), Name: p("Odd"), Parent: p("net")}),
+		adding(OperationSortLink, Operation{Kind: p("allows"), From: p("internet"), To: p("db"), Name: p("5432")}),
+	))
+	for _, w := range []FindingWhat{OneZone, PublicDatabase, SameAddresses} {
+		if !slices.ContainsFunc(got.Findings, func(f Finding) bool { return f.What == w }) {
+			t.Errorf("%s was not found: %+v", w, got.Findings)
+		}
+	}
+	if len(got.Opens) != 1 || val(got.Opens[0].Label) != "5432" || got.CostUnknown != 2 {
+		t.Errorf("opens %+v, %d unknown prices", got.Opens, got.CostUnknown)
+	}
+	if !slices.ContainsFunc(got.Effects, func(e Effect) bool { return e.Certainty == EffectCertaintyUnknown }) {
+		t.Error("a type nobody knows has an unknown effect")
+	}
+
+	for name, bad := range map[string]NewChange{
+		"nothing":           ops(),
+		"an unknown id":     ops(Operation{Do: OperationDoRemove, ID: p("thg_nothing")}),
+		"an unknown place":  ops(adding(OperationSortThing, Operation{Kind: p("compute"), Name: p("x"), Parent: p("plc_no")})),
+		"an unknown kind":   ops(adding(OperationSortThing, Operation{Kind: p("magic"), Name: p("x")})),
+		"an unknown action": ops(Operation{Do: "explode", ID: &vpc}),
+		"the internet":      ops(Operation{Do: OperationDoRemove, ID: p("internet")}),
+		"no title":          {Operations: []Operation{{Do: OperationDoRemove, ID: &vpc}}},
+	} {
+		if code, out := r.do(r.agent, "POST", "/v1/changes", bad); code != 400 {
+			t.Errorf("%s: %d %s", name, code, out)
+		}
+	}
+}
+
+func TestAProposalBecomesOutdated(t *testing.T) {
+	r := start(t)
+	nas := r.add(r.human, NewItem{Sort: "thing", Kind: p("storage"), Name: p("File server")})
+	got := get[ChangePreview](r, r.agent, "POST", "/v1/changes", ops(Operation{Do: OperationDoRemove, ID: &nas.ID}))
+	if !slices.Contains(got.Lost, nas.ID) {
+		t.Errorf("a file server holds data: %+v", got.Lost)
+	}
+	r.do(r.human, "DELETE", "/v1/world/items/"+nas.ID, nil)
+	if list := get[[]Change](r, r.human, "GET", "/v1/changes", nil); len(list) != 1 || list[0].State != Outdated {
+		t.Errorf("%+v", list)
+	}
+	if x := get[ChangePreview](r, r.human, "GET", "/v1/changes/"+got.Change.ID, nil); x.Change.State != Outdated || len(x.Effects) != 0 {
+		t.Errorf("%+v", x)
+	}
+}
+
+// A limited agent proposes inside its places, sees only its own proposals, and
+// nobody but a human refuses for others.
+func TestProposalsKeepToTheirPlaces(t *testing.T) {
+	r := start(t)
+	paris := r.add(r.human, NewItem{Sort: "place", Kind: p("site"), Name: p("Paris")})
+	lyon := r.add(r.human, NewItem{Sort: "place", Kind: p("site"), Name: p("Lyon")})
+	there := r.add(r.human, NewItem{Sort: "thing", Kind: p("compute"), Name: p("Lyon server"), Parent: &lyon.ID})
+	others := get[ChangePreview](r, r.agent, "POST", "/v1/changes", ops(Operation{Do: OperationDoRemove, ID: &there.ID}))
+	_, key := r.connect("Limited", paris.ID)
+	server := func(parent *string) NewChange {
+		return ops(adding(OperationSortThing, Operation{Kind: p("compute"), Name: p("x"), Parent: parent}))
+	}
+	mine := get[ChangePreview](r, key, "POST", "/v1/changes", server(&paris.ID))
+	for name, c := range map[string]struct {
+		body NewChange
+		want int
+	}{
+		"elsewhere": {server(&lyon.ID), 400}, "at the top": {server(nil), 403},
+		"what it does not see": {ops(Operation{Do: OperationDoRemove, ID: &there.ID}), 400},
+		"its own place":        {ops(Operation{Do: OperationDoRemove, ID: &paris.ID}), 403},
+	} {
+		if code, out := r.do(key, "POST", "/v1/changes", c.body); code != c.want || strings.Contains(out, "Lyon") {
+			t.Errorf("%s: %d %s", name, code, out)
+		}
+	}
+	if list := get[[]Change](r, key, "GET", "/v1/changes", nil); len(list) != 1 || list[0].ID != mine.Change.ID {
+		t.Errorf("it sees %+v", list)
+	}
+	if code, _ := r.do(key, "GET", "/v1/changes/"+others.Change.ID, nil); code != 404 {
+		t.Error("it read the proposal of another", code)
+	}
+	if code, _ := r.do(r.agent, "DELETE", "/v1/changes/"+mine.Change.ID, nil); code != 403 {
+		t.Error("an agent refused the proposal of another", code)
+	}
+	if list := get[[]Change](r, key, "DELETE", "/v1/changes/"+mine.Change.ID, nil); len(list) != 0 {
+		t.Errorf("after withdrawing: %+v", list)
+	}
+}
+
+func TestCosts(t *testing.T) {
+	r := start(t)
+	shop := r.importProject(copyOf(t, "shop-website"), "env/production.tfvars")
+	office := r.importProject(copyOf(t, "back-office"), "")
+	c := get[Costs](r, r.agent, "GET", "/v1/costs", nil)
+	of := func(c Costs, id string) ThingCost {
+		i := slices.IndexFunc(c.Items, func(x ThingCost) bool { return x.ID == id })
+		if i < 0 {
+			t.Fatalf("no cost for %s", id)
+		}
+		return c.Items[i]
+	}
+	web, vm := shop.ID+":aws_instance.web[0]", office.ID+":azurerm_linux_virtual_machine.app"
+	if x := of(c, web); x.Monthly == nil || *x.Monthly != 17.23 || *x.Currency != "USD" || x.Source != Official {
+		t.Errorf("a t3.small in Paris: %+v", x)
+	}
+	if x := of(c, vm); x.Monthly != nil || *x.Why != ThingCostWhyNoPrice {
+		t.Errorf("Azure has no price here: %+v", x)
+	}
+	if len(c.Totals) != 1 || c.Unknown == 0 {
+		t.Errorf("totals %+v, %d unknown", c.Totals, c.Unknown)
+	}
+	sum := 0.0
+	for _, x := range c.Items {
+		if x.Monthly != nil {
+			sum += *x.Monthly
+		}
+	}
+	if math.Abs(sum-c.Totals[0].Monthly) > 0.1 {
+		t.Errorf("the total is %v and its parts %v", c.Totals[0].Monthly, sum)
+	}
+	if more := get[Costs](r, r.agent, "GET", "/v1/costs?traffic=1000", nil); more.Totals[0].Monthly <= c.Totals[0].Monthly {
+		t.Error("ten times the traffic costs nothing more")
+	}
+	net := get[Costs](r, r.agent, "GET", "/v1/costs?within="+shop.ID+":module.network.aws_vpc.main", nil)
+	if x := of(net, web); x.Monthly == nil {
+		t.Errorf("seen from inside, the region is lost: %+v", x)
+	}
+
+	path := "/v1/costs/" + vm
+	if code, _ := r.do(r.agent, "PUT", path, OwnPrice{Monthly: 1, Currency: "EUR"}); code != 403 {
+		t.Error("an agent gave a price", code)
+	}
+	for _, bad := range []OwnPrice{{Monthly: -1, Currency: "EUR"}, {Monthly: 1, Currency: "euros"}} {
+		if code, _ := r.do(r.human, "PUT", path, bad); code != 400 {
+			t.Error("accepted", bad)
+		}
+	}
+	if x := get[ThingCost](r, r.human, "PUT", path, OwnPrice{Monthly: 31.5, Currency: "eur"}); *x.Monthly != 31.5 || x.Source != Own {
+		t.Errorf("own price: %+v", x)
+	}
+	c2 := get[Costs](r, r.agent, "GET", "/v1/costs", nil)
+	if len(c2.Totals) != 2 || c2.Totals[0].Currency != "EUR" || c2.Totals[0].Monthly != 31.5 || c2.Totals[1].Monthly != c.Totals[0].Monthly || c2.Unknown != c.Unknown-1 {
+		t.Errorf("two currencies are never added: %+v", c2.Totals)
+	}
+	if x := get[ThingCost](r, r.human, "DELETE", path, nil); x.Monthly != nil {
+		t.Errorf("after removing it: %+v", x)
+	}
+}
+
+// What the code of a compared project would do is a change too, worked out by
+// the tool.
+func TestTheCodeOfAComparedProjectIsAChange(t *testing.T) {
+	r := start(t)
+	status, scene, _ := r.compared(copyOf(t, "built-in"))
+	if status != 200 {
+		t.Fatal(status)
+	}
+	id := scene.Project.ID
+	list := get[[]Change](r, r.human, "GET", "/v1/changes", nil)
+	if len(list) != 1 || list[0].ID != id || val(list[0].Project) != id || list[0].Actor != nil {
+		t.Fatalf("%+v", list)
+	}
+	x := get[ChangePreview](r, r.human, "GET", "/v1/changes/"+id, nil)
+	if len(x.Effects) != 2 || x.Effects[0].Certainty != EffectCertaintyCalculated || x.Effects[0].Does != EffectDoesCreate {
+		t.Errorf("%+v", x.Effects)
+	}
+	if code, _ := r.do(r.human, "DELETE", "/v1/changes/"+id, nil); code != 400 {
+		t.Error("the code itself cannot be refused here", code)
+	}
+}
+
+// New tables come beside the data that is already there.
+func TestProposalsStayAfterARestart(t *testing.T) {
+	r := start(t)
+	r.add(r.human, NewItem{Sort: "place", Kind: p("site"), Name: p("Paris")})
+	get[ChangePreview](r, r.agent, "POST", "/v1/changes", ops(adding(OperationSortThing, Operation{Kind: p("compute"), Name: p("x")})))
+	again, aside, err := store.Open(filepath.Join(r.dir))
+	if err != nil || aside != "" {
+		t.Fatal(err, aside)
+	}
+	defer again.Close()
+	if list, err := again.Waiting(); err != nil || len(list) != 1 || len(list[0].Operations) != 1 {
+		t.Errorf("%v %+v", err, list)
+	}
+}
+
+func val(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
