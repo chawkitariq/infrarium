@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/chawkitariq/infrarium/engine/adapters/ssh"
+	"github.com/chawkitariq/infrarium/engine/internal/change"
 	"github.com/chawkitariq/infrarium/engine/internal/model"
 	"github.com/chawkitariq/infrarium/engine/internal/store"
 	"github.com/chawkitariq/infrarium/engine/internal/world"
@@ -61,7 +62,15 @@ func (s *Server) everything() (world.World, []world.Source, []store.Project, err
 			rest = append(rest, world.Item{ID: i.ID, Suggested: suggested, Link: &model.Link{From: i.From, To: i.To, Kind: i.Kind, Label: i.Name, Provenance: model.Declared}})
 		}
 	}
-	return world.Compose(places, rest, sources), sources, projects, nil
+	agents, err := s.Store.Agents()
+	if err != nil {
+		return world.World{}, nil, nil, err
+	}
+	var keep []string
+	for _, a := range agents {
+		keep = append(keep, a.Places...)
+	}
+	return world.Compose(places, rest, sources, keep...), sources, projects, nil
 }
 
 // visible is what the caller may see: everything, or the places it was given.
@@ -237,6 +246,9 @@ func (s *Server) AddItem(ctx context.Context, r AddItemRequestObject) (AddItemRe
 			return AddItem200JSONResponse(item(k)), nil
 		}
 	}
+	if err := s.oneSpace(ctx, change.Operation{From: i.From, To: i.To, Parent: i.Parent}); err != nil {
+		return nil, err
+	}
 	id := make([]byte, 8)
 	_, _ = rand.Read(id)
 	i.ID, i.AddedBy = map[string]string{"place": "plc_", "thing": "thg_", "link": "lnk_"}[i.Sort]+hex.EncodeToString(id), c.Person
@@ -301,6 +313,9 @@ func (s *Server) ChangeItem(ctx context.Context, r ChangeItemRequestObject) (Cha
 		to = text(b.Parent)
 	}
 	if err := within(ctx, seen, i, to); err != nil {
+		return nil, err
+	}
+	if err := s.oneSpace(ctx, change.Operation{ID: i.ID, Parent: to}); err != nil {
 		return nil, err
 	}
 	if b.Name != nil {

@@ -115,6 +115,18 @@ paths:
       responses:
         "200": { description: Trusted, content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/projects/{projectId}/forget-key:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      operationId: forgetKey
+      x-human-only: true
+      summary: Stop reading an account with one of its sign-ins. The sign-in itself stays on this computer
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string } } } } }
+      responses:
+        "200": { description: The account, content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/projects/{projectId}/compare:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     post:

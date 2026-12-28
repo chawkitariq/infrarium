@@ -124,13 +124,13 @@ func (s *Server) preview(ctx context.Context, w world.World, c Change, p change.
 		return ChangePreview{}, err
 	}
 	out.World.Sources = now.Sources
-	own, err := s.Store.Prices()
-	if err != nil {
-		return ChangePreview{}, err
-	}
 	out.Change, out.AccessUnclear, out.DataUnclear, out.Lost = c, p.AccessUnclear, p.DataUnclear, append([]string{}, p.Lost...)
 	before, after := change.Side(p.World, false), change.Side(p.World, true)
 	whole, _, _, err := s.everything() // for the regions above what an agent may see
+	if err != nil {
+		return ChangePreview{}, err
+	}
+	own, err := s.prices(whole)
 	if err != nil {
 		return ChangePreview{}, err
 	}
@@ -383,6 +383,18 @@ func spaces(w world.World, projects []store.Project, list []change.Operation) []
 			kept[top(p.Place)] = true
 		}
 	}
+	if len(kept) > 0 { // then what is in none of them is apart too
+		for _, p := range projects {
+			if p.Tool != accountTool || p.Place != "" {
+				continue
+			}
+			for _, t := range w.Things {
+				if t.Source == p.ID {
+					kept[top(t.ID)] = true
+				}
+			}
+		}
+	}
 	touched := []string{}
 	for _, o := range list {
 		for _, x := range []string{o.ID, o.Parent, o.From, o.To} {
@@ -392,6 +404,21 @@ func spaces(w world.World, projects []store.Project, list []change.Operation) []
 		}
 	}
 	return touched
+}
+
+// oneSpace stops an agent that would join two spaces. A person may.
+func (s *Server) oneSpace(ctx context.Context, o change.Operation) error {
+	if who(ctx).Actor == "human" {
+		return nil
+	}
+	w, _, projects, err := s.everything()
+	if err != nil {
+		return err
+	}
+	if len(spaces(w, projects, []change.Operation{o})) > 1 {
+		return problem{400, "two_spaces", "This would join two spaces. Only a person does that."}
+	}
+	return nil
 }
 
 // providerOf is the one said, or that of the nearest place that has one.

@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/chawkitariq/infrarium/engine/internal/model"
 )
 
 // standIn answers as aws and cf would, when this program is run by their name.
@@ -30,6 +32,7 @@ func standIn() {
 	if _, err := os.Stat(filepath.Join(home, "ended")); err == nil && name == "aws" {
 		fail("aws: [ERROR]: Error when retrieving token from sso: Token has expired and refresh failed")
 	}
+	part := func(x string) bool { _, err := os.Stat(filepath.Join(home, x)); return err == nil }
 	answer := "[]"
 	switch {
 	case has("sts get-caller-identity") && key("perso"):
@@ -43,6 +46,8 @@ func standIn() {
 		fail("An error occurred (AccessDenied) when calling the ListAccountAliases operation: User: arn:aws:iam::222222222222:root")
 	case has("ec2 describe-regions"):
 		answer = `["eu-west-3","us-east-1"]`
+	case has("ec2 describe-vpcs") && (part("less-all") || part("less") && key("lea")):
+		fail("An error occurred (UnauthorizedOperation) when calling the DescribeVpcs operation: You are not authorized to perform this operation.")
 	case has("ec2 describe-vpcs") && has("--region eu-west-3"):
 		answer = `[{"ID":"vpc-0aaaaaaaa","CIDR":"10.0.0.0/16","Default":false,"Tags":[{"Key":"Name","Value":"boutique"}]}]`
 	case has("ec2 describe-vpcs"):
@@ -178,7 +183,7 @@ func TestAccounts(t *testing.T) {
 		t.Error("the domain does not lead to the load balancer of the other cloud")
 	}
 	_, scene := r.do(r.human, "GET", "/v1/projects/"+work.ID+"/scene", nil)
-	if !strings.Contains(scene, "Functions could not be read") || !strings.Contains(scene, "1 empty networks") {
+	if !strings.Contains(scene, "Functions could not be read") || !strings.Contains(scene, "1 networks that") {
 		t.Error(scene)
 	}
 	all, _ := json.Marshal(w)
@@ -199,9 +204,42 @@ func TestAccounts(t *testing.T) {
 		}
 	}
 
-	// A change never mixes two spaces.
+	// A change never mixes two spaces, and an agent never joins them by a link.
+	if code, body := r.do(r.agent, "POST", "/v1/world/items", map[string]string{"sort": "link", "kind": "connects", "from": byName["exemple.fr"], "to": byName["front"]}); code != 400 || !strings.Contains(body, "two_spaces") {
+		t.Error(code, body)
+	}
 	change := map[string]any{"title": "x", "operations": []any{map[string]any{"do": "add", "sort": "link", "kind": "connects", "from": byName["exemple.fr"], "to": byName["front"]}}}
 	if code, body := r.do(r.human, "POST", "/v1/changes", change); code != 400 || !strings.Contains(body, "two_spaces") {
+		t.Error(code, body)
+	}
+
+	// A key that sees less does not erase what the other sees, and what none sees any more stays.
+	put := func(x string) { _ = os.WriteFile(filepath.Join(home, x), nil, 0o600) }
+	put("less")
+	if code, body := r.do(r.human, "POST", "/v1/projects/"+work.ID+"/refresh", nil); code != 200 || !strings.Contains(body, "boutique") {
+		t.Error(code, body)
+	}
+	put("less-all")
+	if code, body := r.do(r.human, "POST", "/v1/projects/"+work.ID+"/refresh", nil); code != 422 || !strings.Contains(body, "read_in_part") {
+		t.Error(code, body)
+	}
+	if after := r.whole(); len(after.Things) != len(w.Things) || after.Summary.Unreadable != 1 {
+		t.Error(len(after.Things), after.Summary)
+	}
+	_ = os.Remove(filepath.Join(home, "less"))
+	_ = os.Remove(filepath.Join(home, "less-all"))
+	if code, body := r.do(r.human, "POST", "/v1/projects/"+work.ID+"/refresh", nil); code != 200 {
+		t.Error(code, body)
+	}
+
+	// A person stops the use of a key. The last one stays.
+	forget := func(name string) (int, string) {
+		return r.do(r.human, "POST", "/v1/projects/"+work.ID+"/forget-key", map[string]string{"name": name})
+	}
+	if code, body := forget("chef"); code != 200 || strings.Contains(body, "chef") {
+		t.Error(code, body)
+	}
+	if code, body := forget("lea"); code != 409 || !strings.Contains(body, "last_key") {
 		t.Error(code, body)
 	}
 
@@ -229,6 +267,18 @@ func TestAccounts(t *testing.T) {
 	_ = os.WriteFile(os.Getenv("AWS_CONFIG_FILE"), []byte(strings.ReplaceAll(string(b), "perso", "x")), 0o600)
 	if code, _ := r.do(r.human, "POST", "/v1/projects/"+mine.ID+"/refresh", nil); code != 422 {
 		t.Error(code)
+	}
+}
+
+func TestAnAccountThatSaysNothingIsNotEmpty(t *testing.T) {
+	if loses(model.Graph{Things: []model.Thing{{ID: "a"}}, Lacks: []string{"Servers"}}, model.Graph{Lacks: []string{"Servers eu-west-3"}}) {
+		t.Error("what was never read is not lost")
+	}
+	if !loses(model.Graph{Things: []model.Thing{{ID: "a"}}}, model.Graph{Lacks: []string{"Servers eu-west-3"}}) {
+		t.Error("a failure emptied the picture")
+	}
+	if loses(model.Graph{Things: []model.Thing{{ID: "a"}}}, model.Graph{}) {
+		t.Error("what was removed there stays here")
 	}
 }
 

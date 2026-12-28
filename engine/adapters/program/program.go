@@ -22,6 +22,7 @@ var (
 	ErrDenied      = errors.New("this sign-in may not read it")
 	ErrUnreachable = errors.New("the provider could not be reached")
 	ErrTime        = errors.New("it did not answer in time")
+	ErrPart        = errors.New("a part of it could not be read this time")
 	ErrFailed      = errors.New("the program answered with an error")
 )
 
@@ -70,7 +71,7 @@ func environment(more []string) []string {
 			out = append(out, k+"="+v)
 		}
 	}
-	return append(out, more...)
+	return append(append(out, "NoDefaultCurrentDirectoryInExePath=1"), more...)
 }
 
 // On Windows some tools are scripts, read by a shell. Nothing it could
@@ -91,7 +92,14 @@ func Run(ctx context.Context, bin string, env []string, args ...string) (out []b
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.WaitDelay = 2 * time.Second
 	cmd.Env = environment(env)
-	cmd.Dir = os.TempDir() // a file in the current folder could change what the tool does
+	// An empty folder: a file in the current one could change what the tool does,
+	// or on Windows be run in the place of another program.
+	empty, err := os.MkdirTemp("", "infrarium-")
+	if err != nil {
+		return nil, "", ErrFailed
+	}
+	defer os.Remove(empty)
+	cmd.Dir = empty
 	answer, beside := &limited{left: 64 << 20}, &limited{left: 64 << 10}
 	cmd.Stdout, cmd.Stderr = answer, beside
 	hide(cmd)

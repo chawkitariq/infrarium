@@ -26,6 +26,9 @@ export const Smaller = () => <More title={T.smallerKey}><div className="stack sm
   <p>{T.smallerText}</p><p>{T.smallerOne} <span className="code">ReadOnlyAccess</span>, <span className="code">SignInLocalDevelopmentAccess</span></p><Copyable text="aws login --profile lecture" /><p>{T.smallerThen}</p>
 </div></More>;
 
+/** What to run when a sign-in has ended. */
+export const SignIn = ({ provider, name }: One) => <div className="stack">{(HOW[provider]?.signIn(name) ?? []).map((c) => <Copyable key={c} text={c} />)}</div>;
+
 export function Accounts({ back, onClose, onAdded, onCode }: { back: ReactNode; onClose?(): void; onAdded?(id?: string): void; onCode(): void }) {
   const { world, reload } = useAll();
   const [found, setFound] = useState<Access[]>(), [chosen, setChosen] = useState<string[]>([]), [spaces, setSpaces] = useState<Record<string, string>>({});
@@ -71,7 +74,7 @@ export function Accounts({ back, onClose, onAdded, onCode }: { back: ReactNode; 
     <Panel title={T.accounts} sub={T.accountsText} onBack={back} onClose={onClose}
       footer={all.length ? <Button variant="primary" size="lg" full busy={busy} disabled={!wanted.length} onClick={() => void connect()}>{T.connectThese(wanted.length)}</Button> : undefined}>
       {failed.map((f) => <div key={key(f)} role="alert"><Banner tone="warn"><b>{f.name}</b> {f.message}</Banner>
-        {f.code === "sign_in_ended" && HOW[f.provider] && <div className="stack">{HOW[f.provider]!.signIn(f.name).map((c) => <Copyable key={c} text={c} />)}</div>}</div>)}
+        {f.code === "sign_in_ended" && <SignIn {...f} />}</div>)}
       {all.length > 0 && <div className="stack">{all.map((o) => { const k = key(o), on = known.has(k), sel = !on && chosen.includes(k); return <div key={k} className="stack">
         <Checkbox label={o.name} hint={title(o.provider)} disabled={on || busy} checked={on || sel} end={on && <Badge icon={Check}>{T.isConnected}</Badge>} onChange={(v) => setChosen(v ? [...chosen, k] : chosen.filter((x) => x !== k))} />
         {sel && <Field label={T.spaceOf(o.name)}>{(p) => <Input {...p} list="spaces" value={spaces[k] ?? ""} maxLength={60} disabled={busy} placeholder={T.spaceLike} onChange={(e) => setSpaces({ ...spaces, [k]: e.target.value })} />}</Field>}

@@ -13,9 +13,8 @@ import (
 // beyond the line being read.
 func Profiles() []string {
 	names := map[string]bool{}
-	for _, f := range []string{file("AWS_CONFIG_FILE", "config"), file("AWS_SHARED_CREDENTIALS_FILE", "credentials")} {
-		sections(f, names)
-	}
+	sections(file("AWS_CONFIG_FILE", "config"), true, names)
+	sections(file("AWS_SHARED_CREDENTIALS_FILE", "credentials"), false, names)
 	out := []string{}
 	for n := range names {
 		out = append(out, n)
@@ -43,8 +42,7 @@ func Region(profile string) string {
 	for s := bufio.NewScanner(f); s.Scan(); {
 		line := strings.TrimSpace(s.Text())
 		if strings.HasPrefix(line, "[") {
-			name, _, _ := strings.Cut(line[1:], "]")
-			in = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(name), "profile ")) == profile
+			in = named(line, true) == profile
 		} else if k, v, ok := strings.Cut(line, "="); in && ok && strings.TrimSpace(k) == "region" {
 			return strings.TrimSpace(v)
 		}
@@ -52,7 +50,22 @@ func Region(profile string) string {
 	return ""
 }
 
-func sections(file string, names map[string]bool) {
+// named is the profile that a heading opens, or "". Only the credentials file
+// names one without the word profile.
+func named(line string, config bool) string {
+	name, _, ok := strings.Cut(line[1:], "]")
+	name = strings.TrimSpace(name)
+	if !ok || !config || name == "default" {
+		return name
+	}
+	word, rest, _ := strings.Cut(strings.ReplaceAll(name, "\t", " "), " ")
+	if word != "profile" {
+		return ""
+	}
+	return strings.Trim(strings.TrimSpace(rest), `"'`)
+}
+
+func sections(file string, config bool, names map[string]bool) {
 	f, err := os.Open(file)
 	if err != nil {
 		return
@@ -60,19 +73,10 @@ func sections(file string, names map[string]bool) {
 	defer f.Close()
 	for s := bufio.NewScanner(f); s.Scan(); {
 		line := strings.TrimSpace(s.Text())
-		if !strings.HasPrefix(line, "[") {
-			continue
-		}
-		name, _, ok := strings.Cut(line[1:], "]")
-		if !ok {
-			continue
-		}
-		name = strings.TrimSpace(name)
-		if strings.HasPrefix(name, "sso-session") || strings.HasPrefix(name, "services") {
-			continue
-		}
-		if name = strings.TrimSpace(strings.TrimPrefix(name, "profile ")); name != "" {
-			names[name] = true
+		if strings.HasPrefix(line, "[") {
+			if name := named(line, config); name != "" {
+				names[name] = true
+			}
 		}
 	}
 }

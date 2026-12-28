@@ -89,6 +89,7 @@ type Graph struct {
 	ReadAt     time.Time  `json:"readAt"`
 	ComparedAt *time.Time `json:"comparedAt,omitempty"`
 	Toward     []Toward   `json:"toward,omitempty"`
+	Lacks      []string   `json:"lacks,omitempty"` // what could not be read in an account
 }
 
 // Place is one level of the whole infrastructure: a cloud, an account, a

@@ -66,6 +66,7 @@
 | D-61 | An account is a place, a sign-in is a key to it. Two keys to one account give one place, recognized by its number, which is checked again before each reading. The key that may do less is used first; a root key is accepted to read, and flagged. An account is stored as a source, like code | Claude, 2026-12-28. The owner did not object |
 | D-62 | One world with spaces at the top, such as Personal and Company. A change that touches two spaces that hold accounts is refused | Claude, 2026-12-28, for the owner's two AWS accounts |
 | D-63 | An account is read through the provider's own command line, from a fixed list of questions. `--query` keeps the rest, such as the variables of a function, out of Infrarium. Keys in environment variables are not passed on, so they cannot win over the chosen sign-in | Claude, 2026-12-28 |
+| D-64 | A reading that misses something that was read before, and in which things are gone, does not replace the older one. The next key is tried, then the older picture stays with a warning. A failure is retried once | Claude, 2026-12-28, after the review |
 
 D-46 to D-54 and D-58 are explained in [Always as code](AS-CODE.md).
 

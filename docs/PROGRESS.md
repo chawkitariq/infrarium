@@ -67,9 +67,9 @@ Nothing real is created, changed or destroyed.
 | A proposal shows its cost and consequences, goes out of date, keeps to an agent's places, and changes nothing | `engine/internal/api/changes_test.go` |
 | Now has no trace of a change, and after has all of it | `desktop/src/simulation.test.ts` |
 | Public prices are found for what the shop uses; own prices win | `engine/adapters/aws/costs_test.go`, `TestCosts` |
-| Accounts: only questions are asked, no secret comes out, one place for two keys, an ended sign-in hides nothing, spaces are not mixed | `engine/internal/api/accounts_test.go` |
-| What is in code and in an account is drawn once | `TestCodeAndAccountAreDrawnOnce` |
-| The real `aws` against the moto emulator, and the real `cf` against a stand-in, by hand | `TestReadEmulator`, with `INFRARIUM_TEST_AWS` or `INFRARIUM_TEST_CF` |
+| Accounts: only questions are asked, no secret comes out, one place for two keys, an ended sign-in or a partial reading hides nothing, a key can be dropped, spaces are not mixed | `engine/internal/api/accounts_test.go` |
+| What is in code and in an account is drawn once, and what was added to either copy follows | `TestCodeAndAccountAreDrawnOnce`, `TestOneRealThingHasOneName` |
+| The real `aws` against the moto emulator, and the real `cf` against a stand-in, by hand | `TestReadEmulator`, with `INFRARIUM_TEST_AWS` and `INFRARIUM_TEST_AWS_ENDPOINT`, or `INFRARIUM_TEST_CF` |
 | Data stored another way is set aside, never deleted | `TestDataOfAnotherSchemaIsSetAside` |
 
 ## Tried for real, and not
@@ -87,6 +87,7 @@ Nothing real is created, changed or destroyed.
 - Reading an account covers the usual services of AWS, not all of them: no IAM, Secrets Manager, CloudWatch, Step Functions or Redshift, for example. Nothing says yet what else an account holds.
 - Each question starts the provider's program once, about 28 for each region. With 17 regions and 4 processors, on Linux, it took 2 min 15 s. The time on Windows is not known.
 - A project whose code was never compared does not know its real names: with its account also read, things are drawn twice until it is compared.
+- If a right to read is taken away for good, the older picture stays with its warning until the account is removed and connected again.
 - What an account holds is as old as the last reading. It is read again only when asked.
 - "The agent works in one space at a time" is enforced for changes, not for what it reads. An agent can be limited to a space.
 - Every effect of a proposal is estimated from the known links: OpenTofu does not calculate it until the agent writes code (3b). Only what a compared project would do is calculated.

@@ -87,7 +87,8 @@ func merge(static []Resource, plan *tfjson.Plan, now time.Time) ([]Resource, []s
 		if was := asMap(c.Change.Before); !hidden(asMap(c.Change.BeforeSensitive)["id"]) {
 			s, _ := was["id"].(string)
 			a, _ := was["arn"].(string)
-			r.Real = realID(c.Type, s, a)
+			in, _ := was["account_id"].(string)
+			r.Real = realID(c.Type, s, a, in)
 		}
 		before, after := asMap(c.Change.Before), asMap(c.Change.After)
 		if r.Lifecycle != "create" {

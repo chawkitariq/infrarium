@@ -1963,6 +1963,11 @@ type StreamEventsParams struct {
 	After *int64 `form:"after,omitempty" json:"after,omitempty"`
 }
 
+// ForgetKeyJSONBody defines body for ForgetKey for application/json ContentType.
+type ForgetKeyJSONBody struct {
+	Name string `json:"name"`
+}
+
 // GetWorldParams defines parameters for GetWorld.
 type GetWorldParams struct {
 	// Within Only this place, or this network, and what it holds
@@ -1992,6 +1997,9 @@ type DetectJSONRequestBody = DetectRequest
 
 // ImportProjectJSONRequestBody defines body for ImportProject for application/json ContentType.
 type ImportProjectJSONRequestBody = ImportRequest
+
+// ForgetKeyJSONRequestBody defines body for ForgetKey for application/json ContentType.
+type ForgetKeyJSONRequestBody ForgetKeyJSONBody
 
 // MoveProjectJSONRequestBody defines body for MoveProject for application/json ContentType.
 type MoveProjectJSONRequestBody = MoveRequest
@@ -2106,6 +2114,9 @@ type ServerInterface interface {
 	// CompareProject Plan in a private copy, to compare the code with what exists. Applies nothing
 	// (POST /v1/projects/{projectId}/compare)
 	CompareProject(w http.ResponseWriter, r *http.Request, projectID ProjectID)
+	// ForgetKey Stop reading an account with one of its sign-ins. The sign-in itself stays on this computer
+	// (POST /v1/projects/{projectId}/forget-key)
+	ForgetKey(w http.ResponseWriter, r *http.Request, projectID ProjectID)
 	// MoveProject Put a project inside a place, or at the top. Only the view changes
 	// (PUT /v1/projects/{projectId}/place)
 	MoveProject(w http.ResponseWriter, r *http.Request, projectID ProjectID)
@@ -2828,6 +2839,32 @@ func (siw *ServerInterfaceWrapper) CompareProject(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ForgetKey operation middleware
+func (siw *ServerInterfaceWrapper) ForgetKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectID ProjectID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ForgetKey(w, r, projectID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MoveProject operation middleware
 func (siw *ServerInterfaceWrapper) MoveProject(w http.ResponseWriter, r *http.Request) {
 
@@ -3395,6 +3432,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/projects/{projectId}/scene", wrapper.GetScene)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects/{projectId}/refresh", wrapper.RefreshProject)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects/{projectId}/trust", wrapper.TrustProject)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects/{projectId}/forget-key", wrapper.ForgetKey)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects/{projectId}/compare", wrapper.CompareProject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/world", wrapper.GetWorld)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/world/items", wrapper.AddItem)
@@ -4481,6 +4519,46 @@ func (response CompareProjectdefaultJSONResponse) VisitCompareProjectResponse(w 
 	return err
 }
 
+type ForgetKeyRequestObject struct {
+	ProjectID ProjectID `json:"projectId"`
+	Body      *ForgetKeyJSONRequestBody
+}
+
+type ForgetKeyResponseObject interface {
+	VisitForgetKeyResponse(w http.ResponseWriter) error
+}
+
+type ForgetKey200JSONResponse Project
+
+func (response ForgetKey200JSONResponse) VisitForgetKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetKeydefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ForgetKeydefaultJSONResponse) VisitForgetKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type MoveProjectRequestObject struct {
 	ProjectID ProjectID `json:"projectId"`
 	Body      *MoveProjectJSONRequestBody
@@ -5420,6 +5498,9 @@ type StrictServerInterface interface {
 	// CompareProject Plan in a private copy, to compare the code with what exists. Applies nothing
 	// (POST /v1/projects/{projectId}/compare)
 	CompareProject(ctx context.Context, request CompareProjectRequestObject) (CompareProjectResponseObject, error)
+	// ForgetKey Stop reading an account with one of its sign-ins. The sign-in itself stays on this computer
+	// (POST /v1/projects/{projectId}/forget-key)
+	ForgetKey(ctx context.Context, request ForgetKeyRequestObject) (ForgetKeyResponseObject, error)
 	// MoveProject Put a project inside a place, or at the top. Only the view changes
 	// (PUT /v1/projects/{projectId}/place)
 	MoveProject(ctx context.Context, request MoveProjectRequestObject) (MoveProjectResponseObject, error)
@@ -6257,6 +6338,39 @@ func (sh *strictHandler) CompareProject(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CompareProjectResponseObject); ok {
 		if err := validResponse.VisitCompareProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ForgetKey operation middleware
+func (sh *strictHandler) ForgetKey(w http.ResponseWriter, r *http.Request, projectID ProjectID) {
+	var request ForgetKeyRequestObject
+
+	request.ProjectID = projectID
+
+	var body ForgetKeyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ForgetKey(ctx, request.(ForgetKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ForgetKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ForgetKeyResponseObject); ok {
+		if err := validResponse.VisitForgetKeyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

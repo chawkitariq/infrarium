@@ -36,7 +36,7 @@ it("says in French what an account could not give", () => {
   const lists = [...read.matchAll(/ctx, r, "([A-Z][^"]+)"|missed\("([^"]+)"/g)].map((m) => (m[1] ?? m[2])!.replace(/ of $/, " of x.fr"));
   const why = [...readFileSync(new URL("../../engine/adapters/program/program.go", import.meta.url), "utf8").matchAll(/Err\w+\s+= errors.New\("([^"]+)"/g)].map((m) => m[1]!);
   expect(lists.length).toBeGreaterThan(35);
-  expect(why).toHaveLength(6);
+  expect(why).toHaveLength(7);
   speak("fr");
   for (const l of lists) for (const w of why) for (const i of ["", " in 3 regions", " in eu-west-3"]) expect(note(`${l}${i} could not be read: ${w}.`)).not.toMatch(/could|the |this | in /);
   expect(note("Servers in eu-west-3 could not be read: this sign-in may not read it.")).toBe("Serveurs à Paris : cet accès n’a pas le droit de le lire.");

@@ -154,11 +154,11 @@ func (s *Server) GetCosts(ctx context.Context, r GetCostsRequestObject) (GetCost
 	if err != nil {
 		return nil, err
 	}
-	part, err := s.part(ctx, r.Params.Within)
+	own, err := s.prices(whole)
 	if err != nil {
 		return nil, err
 	}
-	own, err := s.Store.Prices()
+	part, err := s.part(ctx, r.Params.Within)
 	if err != nil {
 		return nil, err
 	}
@@ -224,17 +224,32 @@ func withNewerDisks(w world.World) world.World {
 
 var currency = regexp.MustCompile(`^[A-Z]{3}$`)
 
+// prices are those a person gave, also when the thing got another id since.
+func (s *Server) prices(w world.World) (map[string]store.Price, error) {
+	own, err := s.Store.Prices()
+	if err != nil {
+		return nil, err
+	}
+	for old, now := range w.Same {
+		p, there := own[old]
+		if q, newer := own[now]; there && (!newer || q.At.Before(p.At)) {
+			own[now] = p
+		}
+	}
+	return own, nil
+}
+
 // costOf gives the cost of one thing, and its name.
 func (s *Server) costOf(ctx context.Context, id string) (ThingCost, string, error) {
 	w, _, _, err := s.visible(ctx)
 	if err != nil {
 		return ThingCost{}, "", err
 	}
-	own, err := s.Store.Prices()
+	whole, _, _, err := s.everything()
 	if err != nil {
 		return ThingCost{}, "", err
 	}
-	whole, _, _, err := s.everything()
+	own, err := s.prices(whole)
 	if err != nil {
 		return ThingCost{}, "", err
 	}
@@ -269,6 +284,17 @@ func (s *Server) RemovePrice(ctx context.Context, r RemovePriceRequestObject) (R
 	_, name, err := s.costOf(ctx, r.ThingID)
 	if err != nil {
 		return nil, err
+	}
+	w, _, _, err := s.everything()
+	if err != nil {
+		return nil, err
+	}
+	for old, now := range w.Same {
+		if now == r.ThingID {
+			if err := s.Store.RemovePrice(old); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if err := s.Store.RemovePrice(r.ThingID); err != nil {
 		return nil, err

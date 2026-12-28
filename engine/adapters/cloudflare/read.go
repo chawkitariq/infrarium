@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -30,6 +31,9 @@ var (
 	profile  = regexp.MustCompile(`^[\w][\w.-]{0,100}$`)
 	id       = regexp.MustCompile(`^[0-9a-f]{32}$`)
 	pages    = regexp.MustCompile(`"total_pages":\s*(\d+)`)
+	off      = regexp.MustCompile(`"code":\s*10042\b|[Pp]lease enable R2`) // not switched on is not a failure
+	ended    = regexp.MustCompile(`(?i)profile .{0,150}not found|(token|session|login)\b.{0,40}expired`)
+	pause    = 2 * time.Second
 	cursor   = regexp.MustCompile(`"cursor":\s*"([\w=+/.-]+)"`)
 )
 
@@ -62,7 +66,9 @@ type reader struct {
 	mu                    sync.Mutex
 	found                 []opentofu.Found
 	notes                 map[string]bool
-	stop                  error
+	stop, why             error
+	lacks                 map[string]bool
+	answered              int
 }
 
 func newReader(name, account string) (*reader, error) {
@@ -73,7 +79,7 @@ func newReader(name, account string) (*reader, error) {
 	if !profile.MatchString(name) {
 		return nil, program.ErrSignIn
 	}
-	return &reader{bin: bin, profile: name, account: account, turn: make(chan struct{}, 6), notes: map[string]bool{}}, nil
+	return &reader{bin: bin, profile: name, account: account, turn: make(chan struct{}, 6), notes: map[string]bool{}, lacks: map[string]bool{}}, nil
 }
 
 // ask reads every page of a list.
@@ -99,6 +105,9 @@ func ask[T any](ctx context.Context, r *reader, question string, args ...string)
 			all = append(all, "--page", strconv.Itoa(page))
 		}
 		b, said, err := program.Run(ctx, r.bin, env, all...)
+		if err != nil && off.MatchString(said+string(b)) {
+			return nil, nil
+		}
 		if err != nil {
 			return out, reason(said+string(b), err)
 		}
@@ -134,7 +143,7 @@ func reason(said string, err error) error {
 	switch {
 	case errors.Is(err, program.ErrTime):
 		return err
-	case has("Not logged in", "auth login", "auth create", `"status":401`, "does not exist", "Invalid access token", "expired"):
+	case has("Not logged in", "auth login", "auth create", `"status":401`, "Invalid access token") || ended.MatchString(said):
 		return program.ErrSignIn
 	case has(`"status":403`, "Authentication error", "permission", "not entitled"):
 		return program.ErrDenied
@@ -156,9 +165,19 @@ func Open(ctx context.Context, name string) ([]Account, error) {
 
 func get[T any](ctx context.Context, r *reader, what, question string, args ...string) []T {
 	out, err := ask[T](ctx, r, question, args...)
-	if err != nil {
-		r.mu.Lock()
-		defer r.mu.Unlock()
+	if errors.Is(err, program.ErrFailed) || errors.Is(err, program.ErrUnreachable) { // it is often better a moment later
+		time.Sleep(pause)
+		out, err = ask[T](ctx, r, question, args...)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err == nil {
+		r.answered++
+	} else {
+		r.lacks[what] = true
+		if r.why == nil || errors.Is(r.why, program.ErrDenied) {
+			r.why = err
+		}
 		if errors.Is(err, program.ErrSignIn) {
 			r.stop = err
 		}
@@ -174,13 +193,13 @@ func (r *reader) add(typ, id string, values map[string]any, also ...string) {
 }
 
 // Read reads one account. Nothing is changed there.
-func Read(ctx context.Context, name, account string) ([]opentofu.Found, []string, error) {
+func Read(ctx context.Context, name, account string) (opentofu.Reading, error) {
 	r, err := newReader(name, account)
 	if err != nil {
-		return nil, nil, err
+		return opentofu.Reading{}, err
 	}
 	if !id.MatchString(account) {
-		return nil, nil, program.ErrFailed
+		return opentofu.Reading{}, program.ErrFailed
 	}
 	type named struct{ ID, Name, Title, UUID string }
 	var all sync.WaitGroup
@@ -213,7 +232,7 @@ func Read(ctx context.Context, name, account string) ([]opentofu.Found, []string
 				}
 			}
 		}](ctx, r, "Functions", "workers list") {
-			r.add("workers_script", w.Name, map[string]any{"script_name": w.Name})
+			r.add("workers_script", w.Name, map[string]any{"script_name": w.Name, "account_id": account})
 			for _, d := range w.References.Domains {
 				r.add("workers_custom_domain", d.Hostname, map[string]any{"zone_id": d.ZoneID, "hostname": d.Hostname, "service": w.Name})
 			}
@@ -221,12 +240,12 @@ func Read(ctx context.Context, name, account string) ([]opentofu.Found, []string
 	})
 	all.Go(func() {
 		for _, p := range get[struct{ Name, Subdomain string }](ctx, r, "Web apps", "pages list") {
-			r.add("pages_project", p.Name, map[string]any{"name": p.Name}, p.Subdomain)
+			r.add("pages_project", p.Name, map[string]any{"name": p.Name, "account_id": account}, p.Subdomain)
 		}
 	})
 	all.Go(func() {
 		for _, b := range get[named](ctx, r, "Buckets", "r2 buckets list") {
-			r.add("r2_bucket", b.Name, map[string]any{"name": b.Name})
+			r.add("r2_bucket", b.Name, map[string]any{"name": b.Name, "account_id": account})
 		}
 	})
 	all.Go(func() {
@@ -254,10 +273,13 @@ func Read(ctx context.Context, name, account string) ([]opentofu.Found, []string
 	})
 	all.Wait()
 	if r.stop != nil {
-		return nil, nil, r.stop
+		return opentofu.Reading{}, r.stop
 	}
 	if ctx.Err() != nil {
-		return nil, nil, program.ErrTime
+		return opentofu.Reading{}, program.ErrTime
+	}
+	if r.answered == 0 && r.why != nil {
+		return opentofu.Reading{}, r.why
 	}
 	notes := []string{"Routes from a domain to a function are not read yet, only its own domains."}
 	for n := range r.notes {
@@ -265,5 +287,5 @@ func Read(ctx context.Context, name, account string) ([]opentofu.Found, []string
 	}
 	slices.Sort(notes)
 	slices.SortFunc(r.found, func(a, b opentofu.Found) int { return strings.Compare(a.Type+a.ID, b.Type+b.ID) })
-	return r.found, notes, nil
+	return opentofu.Reading{Found: r.found, Notes: notes, Lacks: slices.Sorted(maps.Keys(r.lacks))}, nil
 }

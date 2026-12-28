@@ -30,7 +30,7 @@ const refuse = (status: number, message: string) => Response.json({ code: "app",
 const ID = "prj_[0-9a-f]{16}", ITEM = "(plc|thg|lnk)_[0-9a-f]{16}", THING = "[\\w%:.~!'()*-]{1,900}"; // any thing, encoded, so never a slash
 // Everything the page may ask for. Trusting a project and connecting to a server are not here: see below.
 const ROUTES = ["GET /status", "GET /discover", "(GET|POST) /accounts", "POST /detect", "GET /projects", "POST /projects",
-  `GET /projects/${ID}/scene`, `POST /projects/${ID}/refresh`, `POST /projects/${ID}/compare`,
+  `GET /projects/${ID}/scene`, `POST /projects/${ID}/refresh`, `POST /projects/${ID}/forget-key`, `POST /projects/${ID}/compare`,
   // These change what Infrarium shows, and nothing real.
   "GET /world", `DELETE /projects/${ID}`, `PUT /projects/${ID}/place`, "POST /world/items", `(PATCH|DELETE) /world/items/${ITEM}`, `POST /world/items/${ITEM}/confirm`,
   // An agent only reads. What it was given can be taken back at any time.

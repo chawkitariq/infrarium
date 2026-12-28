@@ -144,7 +144,7 @@ func TestAnAccessIsTakenBackAtOnce(t *testing.T) {
 		t.Error("a real call did not count as connected", out)
 	}
 	// Every operation that only a human may do is refused, and written down with the agent's name.
-	for op, x := range map[string][2]string{"trustProject": {"POST", "/v1/projects/x/trust"}, "connectAccount": {"POST", "/v1/accounts"},
+	for op, x := range map[string][2]string{"trustProject": {"POST", "/v1/projects/x/trust"}, "connectAccount": {"POST", "/v1/accounts"}, "forgetKey": {"POST", "/v1/projects/x/forget-key"},
 		"confirmItem": {"POST", "/v1/world/items/x/confirm"}, "askItem": {"POST", "/v1/world/items/x/ask"},
 		"answerRequest": {"POST", "/v1/requests/x/answer"}, "addAgent": {"POST", "/v1/agents"}, "changeAgent": {"PATCH", "/v1/agents/" + a.ID}, "removeAgent": {"DELETE", "/v1/agents/" + a.ID},
 		"renewKey": {"POST", "/v1/agents/" + a.ID + "/key"}, "chooseAI": {"PUT", "/v1/ai"}, "setView": {"PUT", "/v1/view"},
@@ -160,7 +160,7 @@ func TestAnAccessIsTakenBackAtOnce(t *testing.T) {
 			t.Errorf("%+v", e)
 		}
 	}
-	if len(policy.HumanOnly) != 13 {
+	if len(policy.HumanOnly) != 14 {
 		t.Error("add the new operation above")
 	}
 	if code, out := r.do(r.human, "DELETE", "/v1/agents/"+a.ID, nil); code != 200 || out != "[]\n" {

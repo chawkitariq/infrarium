@@ -184,4 +184,24 @@ func TestCodeAndAccountAreDrawnOnce(t *testing.T) {
 			t.Error("an empty place is left")
 		}
 	}
+
+	// What was said of the account's copy counts for the one that is drawn.
+	hand := []Item{{Thing: &model.Thing{ID: "mine", Parent: "acc:n"}}, {ID: "l", Link: &model.Link{From: "mine", To: "acc:w"}}}
+	w = Compose(nil, hand, []Source{code, account, dns})
+	if up := w.Above("mine"); len(up) == 0 || up[0] != "code:vpc" {
+		t.Error(up)
+	}
+	if l := w.Links[len(w.Links)-1]; l.ID != "l" || l.To != "code:web" {
+		t.Errorf("%+v", w.Links)
+	}
+	if _, there := w.Within([]string{"acc:n"}, nil); !there {
+		t.Error("an agent lost its place")
+	}
+	// Nothing leaves the place an agent is limited to.
+	alone := Compose(nil, nil, []Source{code})
+	place := alone.Above("code:vpc")[0]
+	w = Compose(nil, nil, []Source{code, account, dns}, place)
+	if up := w.Above("code:vpc"); len(up) == 0 || up[0] != place {
+		t.Error(up)
+	}
 }

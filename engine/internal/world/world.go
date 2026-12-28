@@ -80,6 +80,17 @@ type World struct {
 	Summary Summary  `json:"summary"`
 	// Crossing counts links between this part and the rest of the world.
 	Crossing int `json:"crossing"`
+	// Same gives, for what an account and code both describe, the id it is drawn
+	// with. What was said of the other id still counts.
+	Same map[string]string `json:"-"`
+}
+
+// Now is the id that x is drawn with.
+func (w *World) Now(x string) string {
+	if y, there := w.Same[x]; there {
+		return y
+	}
+	return x
 }
 
 // id is the same each time for the same place, so that what refers to it lasts.
@@ -97,7 +108,8 @@ func ThingID(source, address string) string {
 }
 
 // Compose never fails. Whatever a source lacks, the others are still shown.
-func Compose(places []model.Place, items []Item, sources []Source) World {
+// Nothing leaves the places in keep: an agent is limited to them.
+func Compose(places []model.Place, items []Item, sources []Source, keep ...string) World {
 	w := World{Places: []Place{}, Things: []Thing{}, Links: []Link{}, Sources: []string{}}
 	at := map[string]int{}
 	add := func(p model.Place) {
@@ -145,7 +157,7 @@ func Compose(places []model.Place, items []Item, sources []Source) World {
 			w.Links = append(w.Links, Link{Link: l, Origin: "code"})
 		}
 	}
-	w.join(sources, items)
+	items = w.join(sources, items, keep)
 	for _, i := range items {
 		if i.Thing != nil {
 			w.Things = append(w.Things, Thing{Thing: *i.Thing, Origin: "hand", Suggested: i.Suggested, Reach: i.Reach})
@@ -159,7 +171,7 @@ func Compose(places []model.Place, items []Item, sources []Source) World {
 		known[t.ID] = true
 	}
 	for _, i := range items { // a link to something that is gone waits, unseen, for its return
-		if i.Link != nil && known[i.Link.From] && known[i.Link.To] {
+		if i.Link != nil && i.Link.From != i.Link.To && known[i.Link.From] && known[i.Link.To] {
 			w.Links = append(w.Links, Link{Link: *i.Link, ID: i.ID, Origin: "hand", Suggested: i.Suggested})
 		}
 	}
@@ -183,8 +195,9 @@ func Compose(places []model.Place, items []Item, sources []Source) World {
 }
 
 // join draws once what is both in code and in an account, and links what one
-// source sends elsewhere to what answers there in another.
-func (w *World) join(sources []Source, items []Item) {
+// source sends elsewhere to what answers there in another. It gives back the
+// items, with the ids that things are drawn with.
+func (w *World) join(sources []Source, items []Item, keep []string) []Item {
 	account, filed := map[string]bool{}, map[string]bool{}
 	for _, s := range sources {
 		account[s.ID], filed[s.ID] = s.Account, s.Place != ""
@@ -204,13 +217,31 @@ func (w *World) join(sources []Source, items []Item) {
 			same[t.ID] = w.Things[i].ID
 		}
 	}
-	now := func(x string) string {
-		if y, there := same[x]; there {
-			return y
-		}
-		return x
-	}
+	w.Same = same
+	now := w.Now
 	if len(same) > 0 {
+		items = slices.Clone(items)
+		for i := range items {
+			if t := items[i].Thing; t != nil && now(t.Parent) != t.Parent {
+				x := *t
+				x.Parent = now(x.Parent)
+				items[i].Thing = &x
+			}
+			if l := items[i].Link; l != nil && (now(l.From) != l.From || now(l.To) != l.To) {
+				x := *l
+				x.From, x.To = now(x.From), now(x.To)
+				items[i].Link = &x
+			}
+		}
+		up := w.parents()
+		kept := func(x string) bool {
+			for n := 0; x != "" && n <= len(up); n, x = n+1, up[x] {
+				if slices.Contains(keep, x) {
+					return true
+				}
+			}
+			return false
+		}
 		left := map[string]bool{} // places that may have nothing any more
 		for _, t := range w.Things {
 			if _, twice := same[t.ID]; !twice {
@@ -219,7 +250,7 @@ func (w *World) join(sources []Source, items []Item) {
 			c := &w.Things[coded[t.Real]]
 			c.Answers = append(slices.Clone(c.Answers), t.Answers...)
 			// Code rarely says which account it is for. The account knows.
-			if !filed[c.Source] && !isThing[c.Parent] && t.Parent != "" && now(t.Parent) != c.ID {
+			if !filed[c.Source] && !isThing[c.Parent] && t.Parent != "" && now(t.Parent) != c.ID && !kept(c.Parent) {
 				left[c.Parent] = true
 				c.Parent = t.Parent
 			}
@@ -261,6 +292,7 @@ func (w *World) join(sources []Source, items []Item) {
 		}
 	}
 	w.Links = links
+	return items
 }
 
 // dropEmpty removes places that only code named, once nothing is in them.
@@ -430,6 +462,7 @@ func (w World) Within(roots []string, sources []Source) (World, bool) {
 	up := w.parents()
 	memo := map[string]bool{}
 	for _, x := range roots {
+		x = w.Now(x)
 		if _, there := up[x]; there {
 			memo[x] = true
 		}

@@ -19,12 +19,15 @@ func TestReadEmulator(t *testing.T) {
 	if err != nil || len(list) != 1 {
 		t.Fatal(Profiles(), list, err)
 	}
-	found, notes, err := Read(context.Background(), "default", list[0].ID)
+	got, err := Read(context.Background(), "default", list[0].ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Log(notes)
-	for _, f := range found {
+	t.Log(got.Notes)
+	if len(got.Lacks) > 0 {
+		t.Error("not read: ", got.Lacks)
+	}
+	for _, f := range got.Found {
 		b, _ := json.Marshal(f)
 		if strings.Contains(string(b), "SECRET") {
 			t.Error("a secret was read")

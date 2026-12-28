@@ -1,7 +1,7 @@
 import { ArrowRight, Cloud, FileCode2, FolderSync, GitCompareArrows, RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Smaller } from "./Accounts";
-import { call, type Schemas } from "./client";
+import { SignIn, Smaller } from "./Accounts";
+import { call, type Failure, type Schemas } from "./client";
 import { PlaceField, Problem, useAll } from "./common";
 import { Badge, Banner, Button, Dialog, Facts, Field, Line, More, Select } from "./ds";
 import { language, T, time } from "./text";
@@ -26,7 +26,7 @@ export function SourceDialog({ id, onClose }: { id?: string; onClose(): void }) 
 function Source({ source, onGone }: { source: Schemas["Project"]; onGone(): void }) {
   const { world, tree, status, reload } = useAll();
   const [scene, setScene] = useState<Schemas["Scene"]>(), [chosen, setChosen] = useState(source.connections), [connections, setConnections] = useState<Schemas["Connection"][]>([]);
-  const [busy, setBusy] = useState<string>(), [problem, setProblem] = useState<string>(), [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState<string>(), [problem, setProblem] = useState<string>(), [asking, setAsking] = useState(false), [ended, setEnded] = useState(false);
   const path = `/projects/${source.id}`, account = source.tool === "account", root = source.connections.filter((c) => c.root);
   useEffect(() => void call<Schemas["Discovery"]>("GET", "/discover").then((d) => setConnections(d.connections), () => undefined), []);
   // The source object is new each time the world is read again.
@@ -35,11 +35,13 @@ function Source({ source, onGone }: { source: Schemas["Project"]; onGone(): void
   const attempt = async (what: string, work: () => Promise<Schemas["Scene"] | void>) => {
     setBusy(what);
     setProblem(undefined);
+    setEnded(false);
     try {
       const s = await work();
       if (s) setScene(s);
     } catch (e) {
       setProblem((e as Error).message);
+      setEnded((e as Failure).code === "sign_in_ended");
     }
     await reload();
     setBusy(undefined);
@@ -67,7 +69,8 @@ function Source({ source, onGone }: { source: Schemas["Project"]; onGone(): void
     <div className="stack loose">
       {source.problem && <Banner tone="warn" icon={TriangleAlert}>{T.stale} <span className="code" lang="en">{word(source.problem)}</span></Banner>}
       {scene && <Facts rows={[[T.lastRead, time(scene.readAt)], ...(account ? [[T.keys, source.connections.map((c) => c.name).join(", ") || T.none], [T.accountHolds, scene.resources]] as [string, string | number][] : [[T.lastCompared, scene.comparedAt ? time(scene.comparedAt) : T.never], [T.inCode, scene.resources]] as [string, string | number][])]} />}
-      {root.length > 0 && <div><Banner tone="warn" icon={TriangleAlert}>{T.rootText(root[0]!.name)}</Banner><Smaller /></div>}
+      {root.length > 0 && <div><Banner tone="warn" icon={TriangleAlert}>{T.rootText(root[0]!.name)}</Banner>{source.connections.length > root.length
+        ? <Button size="sm" disabled={!!busy} onClick={() => attempt("…", async () => { for (const k of root) await call("POST", `${path}/forget-key`, { name: k.name }); })}>{T.dropRoot}</Button> : <Smaller />}</div>}
       <div className="stack">
         {account ? null : ready ? <>
           {offered.map((provider) => (
@@ -82,6 +85,7 @@ function Source({ source, onGone }: { source: Schemas["Project"]; onGone(): void
         <Button icon={account ? RefreshCw : FolderSync} variant={account ? "primary" : undefined} full disabled={!!busy} onClick={() => attempt(T.reading, () => call<Schemas["Scene"]>("POST", `${path}/refresh`))}>{account ? T.readAgain : T.reread}</Button>
         <p role="status" className="muted small">{busy ?? ""}</p>
         {problem && <Problem>{problem}</Problem>}
+        {ended && source.connections[0] && <SignIn {...source.connections[0]} />}
       </div>
       <PlaceField label={T.filedIn} value={source.place ?? ""} own onChange={(place) => attempt("…", () => call<void>("PUT", `${path}/place`, { place }).then(() => undefined))} />
       {scene && scene.notes.length > 0 && <More title={T.notes(scene.notes.length)}><ul lang={account ? undefined : "en"} className="stack muted small">{scene.notes.map((n) => <li key={n}>{note(n)}</li>)}</ul></More>}

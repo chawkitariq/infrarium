@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
 	"runtime"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/chawkitariq/infrarium/engine/adapters/opentofu"
 	"github.com/chawkitariq/infrarium/engine/adapters/program"
@@ -67,6 +69,8 @@ var questions = map[string]string{
 
 type reader struct {
 	bin, profile string
+	account      string // its number
+	answered     int
 	turn         chan struct{} // how many commands run at once
 
 	mu      sync.Mutex
@@ -74,6 +78,8 @@ type reader struct {
 	notes   map[string]bool
 	stop    error                  // that ends everything: the sign-in is over
 	missing map[[2]string][]string // where, for what and why
+	why     error                  // of the first that was missed
+	lacks   map[string]bool        // what was not read
 	lost    map[string]bool        // the regions that refused the sign-in
 }
 
@@ -85,7 +91,7 @@ func newReader(profile string) (*reader, error) {
 	if !slices.Contains(Profiles(), profile) || strings.HasPrefix(profile, "-") {
 		return nil, program.ErrSignIn
 	}
-	return &reader{bin: bin, profile: profile, turn: make(chan struct{}, min(max(runtime.NumCPU(), 4), 12)), notes: map[string]bool{}, lost: map[string]bool{}, missing: map[[2]string][]string{}}, nil
+	return &reader{bin: bin, profile: profile, turn: make(chan struct{}, min(max(runtime.NumCPU(), 4), 12)), notes: map[string]bool{}, lost: map[string]bool{}, missing: map[[2]string][]string{}, lacks: map[string]bool{}}, nil
 }
 
 func (r *reader) ask(ctx context.Context, region, question string, out any, args ...string) error {
@@ -100,6 +106,7 @@ func (r *reader) ask(ctx context.Context, region, question string, out any, args
 	if region != "" {
 		all = append(all, "--region", region)
 	}
+	all = append(all, more...)
 	// No page by page reading on a screen, no question to a person, and no
 	// credentials of a machine it might run on.
 	b, said, err := program.Run(ctx, r.bin, append(settings(), "AWS_PAGER=", "AWS_CLI_AUTO_PROMPT=off", "AWS_EC2_METADATA_DISABLED=true", "AWS_MAX_ATTEMPTS=4"), all...)
@@ -122,13 +129,13 @@ func reason(said string, err error) error {
 	switch {
 	case errors.Is(err, program.ErrTime):
 		return err
+	case has("Could not connect", "Connection was closed", "timed out", "Failed to connect", "SSL validation failed", "Connection reset", "Connection aborted", "Name or service not known", "getaddrinfo"):
+		return program.ErrUnreachable
 	case has("AccessDenied", "UnauthorizedOperation", "AuthorizationError", "not authorized", "NotAuthorized"):
 		return program.ErrDenied
 	case has("ExpiredToken", "InvalidClientTokenId", "Token has expired", "SSO", "sso login", "aws login", "Unable to locate credentials", "AuthFailure", "SignatureDoesNotMatch", "UnrecognizedClient",
-		"could not be found", "Partial credentials", "RefreshError", "LoginRefresh", "MultiFactorAuthentication", "EOF"):
+		"could not be found", "Partial credentials", "RefreshError", "LoginRefresh", "MultiFactorAuthentication", "EOF when reading a line"):
 		return program.ErrSignIn
-	case has("Could not connect", "Connection was closed", "timed out", "Failed to connect"):
-		return program.ErrUnreachable
 	}
 	return program.ErrFailed
 }
@@ -206,11 +213,15 @@ func (r *reader) add(f ...opentofu.Found) {
 
 // missed keeps a trace of what could not be read. It never ends silently.
 func (r *reader) missed(what, region string, err error) {
-	if err == nil {
-		return
-	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if err == nil {
+		r.answered++
+		return
+	}
+	if r.why == nil || errors.Is(r.why, program.ErrDenied) {
+		r.why = err
+	}
 	if errors.Is(err, program.ErrSignIn) {
 		// One region may refuse by itself, for a while after it is switched on.
 		if r.lost[region] = true; len(r.lost) > 2 || region == "" {
@@ -219,8 +230,10 @@ func (r *reader) missed(what, region string, err error) {
 	}
 	if errors.Is(err, program.ErrDenied) { // the same everywhere, so said once
 		r.notes[what+" could not be read: "+err.Error()+"."] = true
+		r.lacks[what] = true
 		return
 	}
+	r.lacks[what+" "+region] = true
 	k := [2]string{what, err.Error()}
 	r.missing[k] = append(r.missing[k], region)
 }
@@ -232,25 +245,36 @@ func get[T any](ctx context.Context, r *reader, what, region, question string, a
 			return nil
 		}
 	}
-	r.missed(what, region, r.ask(ctx, region, question, &out, args...))
+	err := r.ask(ctx, region, question, &out, args...)
+	if errors.Is(err, program.ErrFailed) || errors.Is(err, program.ErrUnreachable) { // it is often better a moment later
+		select {
+		case <-ctx.Done():
+		case <-time.After(pause):
+			out = nil
+			err = r.ask(ctx, region, question, &out, args...)
+		}
+	}
+	r.missed(what, region, err)
 	return out
 }
 
 // Read reads one account, in every region it uses. Nothing is changed there.
-func Read(ctx context.Context, profile string) ([]opentofu.Found, []string, error) {
+func Read(ctx context.Context, profile, account string) (opentofu.Reading, error) {
 	r, err := newReader(profile)
 	if err != nil {
-		return nil, nil, err
+		return opentofu.Reading{}, err
 	}
+	r.account = account
 	var regions []string
 	if err := r.ask(ctx, "us-east-1", "ec2 describe-regions", &regions); err != nil && !errors.Is(err, program.ErrDenied) {
-		return nil, nil, err
+		return opentofu.Reading{}, err
 	} else if err != nil {
 		if home := Region(profile); home != "" {
 			regions = []string{home}
 			r.notes["Only "+home+" was read: "+err.Error()+", so the other regions are not known."] = true
+			r.lacks["Regions"] = true
 		} else {
-			return nil, nil, err
+			return opentofu.Reading{}, err
 		}
 	}
 	ctx, end := context.WithCancel(ctx)
@@ -278,10 +302,13 @@ func Read(ctx context.Context, profile string) ([]opentofu.Found, []string, erro
 	}
 	all.Wait()
 	if r.stop != nil {
-		return nil, nil, r.stop
+		return opentofu.Reading{}, r.stop
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, nil, program.ErrTime
+		return opentofu.Reading{}, program.ErrTime
+	}
+	if r.answered == 0 && r.why != nil { // an account that says nothing is not an empty one
+		return opentofu.Reading{}, r.why
 	}
 	found := r.used()
 	notes := []string{}
@@ -302,10 +329,14 @@ func Read(ctx context.Context, profile string) ([]opentofu.Found, []string, erro
 	slices.SortFunc(found, func(a, b opentofu.Found) int {
 		return cmp.Or(cmp.Compare(a.Region, b.Region), cmp.Compare(a.Type, b.Type), cmp.Compare(a.ID, b.ID))
 	})
-	return found, notes, nil
+	return opentofu.Reading{Found: found, Notes: notes, Lacks: slices.Sorted(maps.Keys(r.lacks))}, nil
 }
 
-var only []string // regions, in tests
+var (
+	only  []string // regions, in tests
+	more  []string // arguments, in tests
+	pause = 2 * time.Second
+)
 
 // The provider puts these in every region by itself.
 var given = []string{"aws_vpc", "aws_subnet", "aws_internet_gateway", "aws_route_table", "aws_route_table_association", "aws_security_group"}
@@ -352,8 +383,15 @@ func (r *reader) used() []opentofu.Found {
 			delete(unused, in[f.ID])
 		}
 	}
+	for _, f := range r.found { // what could not be read may be in it
+		for _, what := range []string{"Servers", "Databases", "Load balancers", "Functions", "Caches", "Container services"} {
+			if r.lacks[what+" "+f.Region] {
+				delete(unused, in[f.ID])
+			}
+		}
+	}
 	if n := len(unused); n > 0 {
-		r.notes[fmt.Sprintf("%d empty networks that AWS puts in every region by itself are not drawn.", n)] = true
+		r.notes[fmt.Sprintf("%d networks that AWS puts in every region by itself are not drawn: nothing was found in them.", n)] = true
 	}
 	out := []opentofu.Found{}
 	for _, f := range r.found {
@@ -534,6 +572,7 @@ func (r *reader) balancers(ctx context.Context, in string) {
 }
 
 func (r *reader) databases(ctx context.Context, in string) {
+	reachable := map[string]bool{} // the clusters with a server that has a public address
 	for _, x := range get[struct {
 		ID, ARN, Engine, Version, Size, Disk, Cluster, DNS, Zone string
 		Storage, Backups                                         int
@@ -545,6 +584,7 @@ func (r *reader) databases(ctx context.Context, in string) {
 		f := opentofu.Found{Type: "aws_rds_cluster_instance", ID: x.ID, Region: in, Also: []string{x.ARN}, Values: v}
 		if x.Cluster != "" {
 			v["cluster_identifier"] = x.Cluster
+			reachable[x.Cluster] = reachable[x.Cluster] || x.Public
 		} else {
 			f.Type = "aws_db_instance"
 			v["allocated_storage"], v["storage_type"], v["multi_az"], v["deletion_protection"], v["backup_retention_period"] = x.Storage, x.Disk, x.Copy, x.Protected, x.Backups
@@ -557,18 +597,23 @@ func (r *reader) databases(ctx context.Context, in string) {
 		Encrypted, Protected     bool
 		Groups                   []string
 	}](ctx, r, "Database clusters", in, "rds describe-db-clusters") {
-		r.add(opentofu.Found{Type: "aws_rds_cluster", ID: x.ID, Region: in, Also: []string{x.ARN}, Values: map[string]any{"name": x.ID, "engine": x.Engine, "engine_version": x.Version, "storage_encrypted": x.Encrypted,
-			"deletion_protection": x.Protected, "backup_retention_period": x.Backups, "vpc_security_group_ids": x.Groups}})
+		v := map[string]any{"name": x.ID, "engine": x.Engine, "engine_version": x.Version, "storage_encrypted": x.Encrypted,
+			"deletion_protection": x.Protected, "backup_retention_period": x.Backups, "vpc_security_group_ids": x.Groups}
+		if public, known := reachable[x.ID]; known {
+			v["publicly_accessible"] = public
+		}
+		r.add(opentofu.Found{Type: "aws_rds_cluster", ID: x.ID, Region: in, Also: []string{x.ARN}, Values: v})
 	}
 	for _, x := range get[struct {
 		ID, ARN, Engine, Version, Size string
 		Nodes                          int
 		Groups                         []string
 	}](ctx, r, "Caches", in, "elasticache describe-cache-clusters") {
-		r.add(opentofu.Found{Type: "aws_elasticache_cluster", ID: x.ID, Region: in, Also: []string{x.ARN}, Values: map[string]any{"name": x.ID, "engine": x.Engine, "engine_version": x.Version, "node_type": x.Size, "num_cache_nodes": x.Nodes, "security_group_ids": x.Groups}})
+		r.add(opentofu.Found{Type: "aws_elasticache_cluster", ID: x.ID, Region: in, Also: []string{x.ARN}, Values: map[string]any{"name": x.ID, "engine": x.Engine, "engine_version": x.Version, "node_type": x.Size, "num_cache_nodes": x.Nodes, "publicly_accessible": false, // a cache never has a public address
+			"security_group_ids": x.Groups}})
 	}
 	for _, x := range get[string](ctx, r, "Tables", in, "dynamodb list-tables") {
-		r.add(opentofu.Found{Type: "aws_dynamodb_table", ID: x, Region: in, Values: map[string]any{"name": x}})
+		r.add(opentofu.Found{Type: "aws_dynamodb_table", ID: x, Region: in, Also: []string{r.arn("dynamodb", in, "table/"+x)}, Values: map[string]any{"name": x}})
 	}
 }
 
@@ -585,7 +630,7 @@ func (r *reader) functions(ctx context.Context, in string) {
 		r.add(opentofu.Found{Type: "aws_lambda_function", ID: x.Name, Region: in, Also: []string{x.ARN}, Values: v})
 	}
 	for _, x := range get[struct{ ID, Name, Address string }](ctx, r, "API gateways", in, "apigatewayv2 get-apis") {
-		r.add(opentofu.Found{Type: "aws_apigatewayv2_api", ID: x.ID, Region: in, Also: []string{strings.TrimPrefix(x.Address, "https://")}, Values: map[string]any{"name": x.Name}})
+		r.add(opentofu.Found{Type: "aws_apigatewayv2_api", ID: x.ID, Region: in, Also: []string{r.arn("apigateway", in, "/apis/"+x.ID), strings.TrimPrefix(x.Address, "https://")}, Values: map[string]any{"name": x.Name}})
 	}
 }
 
@@ -624,8 +669,8 @@ func (r *reader) containers(ctx context.Context, in string) {
 }
 
 func (r *reader) others(ctx context.Context, in string) {
-	for _, x := range get[string](ctx, r, "Queues", in, "sqs list-queues") {
-		r.add(opentofu.Found{Type: "aws_sqs_queue", ID: x, Region: in, Values: map[string]any{"name": last(x)}})
+	for _, x := range get[string](ctx, r, "Queues", in, "sqs list-queues", "--page-size", "1000") {
+		r.add(opentofu.Found{Type: "aws_sqs_queue", ID: x, Region: in, Also: []string{r.arn("sqs", in, last(x))}, Values: map[string]any{"name": last(x)}})
 	}
 	for _, x := range get[string](ctx, r, "Notifications", in, "sns list-topics") {
 		r.add(opentofu.Found{Type: "aws_sns_topic", ID: x, Region: in, Values: map[string]any{"name": x[strings.LastIndex(x, ":")+1:]}})
@@ -665,7 +710,7 @@ func (r *reader) world(ctx context.Context) {
 		ID, Name string
 		Private  bool
 	}](ctx, r, "Domain names", "", "route53 list-hosted-zones") {
-		r.add(opentofu.Found{Type: "aws_route53_zone", ID: last(x.ID), Values: map[string]any{"name": strings.TrimSuffix(x.Name, ".")}})
+		r.add(opentofu.Found{Type: "aws_route53_zone", ID: last(x.ID), Also: []string{r.arn("route53", "", "hostedzone/"+last(x.ID))}, Values: map[string]any{"name": strings.TrimSuffix(x.Name, ".")}})
 	}
 	for _, x := range get[struct {
 		ID, ARN, DNS   string
@@ -677,6 +722,22 @@ func (r *reader) world(ctx context.Context) {
 		}
 		r.add(opentofu.Found{Type: "aws_cloudfront_distribution", ID: x.ID, Also: append([]string{x.ARN, x.DNS}, x.Names...), Values: map[string]any{"name": name, "origin": x.Origins}})
 	}
+}
+
+// arn builds the ARN of what is read without one, so that the same thing in
+// code is recognized.
+func (r *reader) arn(service, region, rest string) string {
+	part := "aws"
+	if strings.HasPrefix(region, "cn-") {
+		part = "aws-cn"
+	} else if strings.HasPrefix(region, "us-gov-") {
+		part = "aws-us-gov"
+	}
+	account := r.account
+	if service == "apigateway" || service == "route53" {
+		account = ""
+	}
+	return "arn:" + part + ":" + service + ":" + region + ":" + account + ":" + rest
 }
 
 func last(x string) string { return x[strings.LastIndex(x, "/")+1:] }

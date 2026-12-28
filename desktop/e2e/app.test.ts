@@ -735,6 +735,7 @@ test("an account is read with an access of this computer, and says when a key is
   await expect(dialog().getByText("Resources read")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "World" }).click();
+  await page.getByLabel("Where you are").getByRole("button", { name: "Everything" }).click();
 });
 
 test("settings change the language and the theme, and a source can be forgotten without touching it", async () => {

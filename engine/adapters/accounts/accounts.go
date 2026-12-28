@@ -25,16 +25,14 @@ type provider struct {
 	id, name, command string
 	keys              func() []string
 	open              func(ctx context.Context, key string) ([]Account, error)
-	read              func(ctx context.Context, key, account string) ([]opentofu.Found, []string, error)
+	read              func(ctx context.Context, key, account string) (opentofu.Reading, error)
 }
 
 var providers = []provider{
 	{"aws", "AWS", "aws", aws.Profiles, func(ctx context.Context, key string) ([]Account, error) {
 		a, err := aws.Open(ctx, key)
 		return []Account{{a.ID, a.Name, a.Root}}, err
-	}, func(ctx context.Context, key, _ string) ([]opentofu.Found, []string, error) {
-		return aws.Read(ctx, key)
-	}},
+	}, aws.Read},
 	{"cloudflare", "Cloudflare", "cf", cloudflare.Profiles, func(ctx context.Context, key string) ([]Account, error) {
 		list, err := cloudflare.Open(ctx, key)
 		out := []Account{}
@@ -85,17 +83,17 @@ func Open(ctx context.Context, id, key string) ([]Account, error) {
 }
 
 // Read reads one account, once it is sure that the key still opens that one.
-func Read(ctx context.Context, id, key, account string) ([]opentofu.Found, []string, error) {
+func Read(ctx context.Context, id, key, account string) (opentofu.Reading, error) {
 	p, ok := find(id)
 	if !ok {
-		return nil, nil, program.ErrSignIn
+		return opentofu.Reading{}, program.ErrSignIn
 	}
 	open, err := Open(ctx, id, key)
 	if err != nil {
-		return nil, nil, err
+		return opentofu.Reading{}, err
 	}
 	if !slices.ContainsFunc(open, func(a Account) bool { return a.ID == account }) {
-		return nil, nil, ErrOther
+		return opentofu.Reading{}, ErrOther
 	}
 	return p.read(ctx, key, account)
 }

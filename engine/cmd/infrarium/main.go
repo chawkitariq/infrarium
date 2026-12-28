@@ -36,6 +36,7 @@ const usage = `Usage: infrarium [--data-dir DIR] <command> [--json]
   discover                      List names of your connections and SSH hosts
   accounts                      List what can be read of AWS and Cloudflare, and the accesses on this computer
   read-account PROVIDER ACCESS [PLACE]  Read the account it opens, without changing anything there (human only)
+  forget-key PROJECT ACCESS     Stop reading an account with one of its accesses (human only)
   detect FOLDER                 Look for projects in a folder
   import FOLDER [ENVIRONMENT]   Import a project, read only
   world [PLACE]                 Show the whole infrastructure, or one part of it
@@ -423,6 +424,15 @@ func (c client) run(cmd string, a []string) error {
 			fmt.Fprintf(w, "%s\t%s / %s\n", p.ID, p.Name, p.Environment)
 		}
 		return nil
+	case "forget-key":
+		if err := need(2, "an account and an access"); err != nil {
+			return err
+		}
+		if err := human("Infrarium will stop using this access.", "forget-key"); err != nil {
+			return err
+		}
+		var p api.Project
+		return c.call("human", "POST", "/v1/projects/"+a[0]+"/forget-key", map[string]string{"name": a[1]}, &p)
 	case "detect", "import":
 		if err := need(1, "a folder"); err != nil {
 			return err
