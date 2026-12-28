@@ -2141,7 +2141,7 @@ type ServerInterface interface {
 	// RemoveProject Forget a project. Its files, and what it manages, stay as they are
 	// (DELETE /v1/projects/{projectId})
 	RemoveProject(w http.ResponseWriter, r *http.Request, projectID ProjectID)
-	// GetCode The code that was last written for an account, until it is kept or Infrarium closes
+	// GetCode The code that was last written for an account, until it is kept or Infrarium closes. Nothing is in it when there is none
 	// (GET /v1/projects/{projectId}/code)
 	GetCode(w http.ResponseWriter, r *http.Request, projectID ProjectID)
 	// WriteCode Write the code of what an account was read to hold, and prove with a plan that it changes nothing. What cannot be proven is left out. Nothing is applied, and nothing is written outside Infrarium
@@ -5733,7 +5733,7 @@ type StrictServerInterface interface {
 	// RemoveProject Forget a project. Its files, and what it manages, stay as they are
 	// (DELETE /v1/projects/{projectId})
 	RemoveProject(ctx context.Context, request RemoveProjectRequestObject) (RemoveProjectResponseObject, error)
-	// GetCode The code that was last written for an account, until it is kept or Infrarium closes
+	// GetCode The code that was last written for an account, until it is kept or Infrarium closes. Nothing is in it when there is none
 	// (GET /v1/projects/{projectId}/code)
 	GetCode(ctx context.Context, request GetCodeRequestObject) (GetCodeResponseObject, error)
 	// WriteCode Write the code of what an account was read to hold, and prove with a plan that it changes nothing. What cannot be proven is left out. Nothing is applied, and nothing is written outside Infrarium

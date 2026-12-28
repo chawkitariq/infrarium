@@ -17,7 +17,7 @@ func TestCodeIsKeptByAPersonOnly(t *testing.T) {
 	r := start(t)
 	p := r.openAccount("aws", "lea", "")[0]
 	at := "/v1/projects/" + p.ID
-	if code, body := r.do(r.human, "GET", at+"/code", nil); code != 404 {
+	if code, body := r.do(r.human, "GET", at+"/code", nil); code != 200 || !strings.Contains(body, `"things":[]`) {
 		t.Fatal(code, body)
 	}
 	id := "aws_vpc.vpc-0aaaaaaaa@eu-west-3"
@@ -59,7 +59,7 @@ func TestCodeIsKeptByAPersonOnly(t *testing.T) {
 	if n != 1 {
 		t.Error("drawn", n, "times")
 	}
-	if code, _ := r.do(r.human, "GET", at+"/code", nil); code != 404 {
+	if code, _ := r.do(r.human, "POST", at+"/keep-code", map[string]string{"folder": dir + "2"}); code != 404 {
 		t.Error("it could be kept twice")
 	}
 }

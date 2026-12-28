@@ -241,7 +241,7 @@ A role is a set of allowed tools attached to the agent's token, plus a suggested
 
 ### MCP surface
 
-**As built,** 27 tools that change nothing real. To read: `world_overview`, `activity_list`, `world_search`, `thing_get`, `access_explain`, `person_view`, `names_list`. To build what is described: `item_add` (up to 50 at once, linked together), `item_change`, `item_remove`, `change_undo`, `project_move`, `project_remove`, `project_detect`, `project_import`, `project_refresh`, `project_compare`. To work with the person: `world_show`, `work_say`, `human_request`, `human_answers`. For what could change: `change_propose`, `change_list`, `change_get`, `change_withdraw`, `costs_get`, `design_check`.
+**As built,** 28 tools that change nothing real. To read: `world_overview`, `activity_list`, `world_search`, `thing_get`, `access_explain`, `person_view`, `names_list`. To build what is described: `item_add` (up to 50 at once, linked together), `item_change`, `item_remove`, `change_undo`, `project_move`, `project_remove`, `project_detect`, `project_import`, `project_refresh`, `project_compare`. To work with the person: `world_show`, `work_say`, `human_request`, `human_answers`. For what could change: `change_propose`, `change_list`, `change_get`, `change_withdraw`, `costs_get`, `design_check`.
 
 The engine serves them at `http://127.0.0.1:PORT/mcp`, with one key per agent, shown once and kept only as a hash.
 

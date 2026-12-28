@@ -13,7 +13,10 @@ import (
 )
 
 func draft(d opentofu.Draft, account string) CodeDraft {
-	out := CodeDraft{Things: []string{}, Untold: append([]string{}, d.Hidden...), WrittenAt: d.At}
+	out := CodeDraft{Files: make([]struct {
+		Name string `json:"name"`
+		Text string `json:"text"`
+	}, 0), Things: []string{}, Untold: append([]string{}, d.Hidden...), WrittenAt: d.At}
 	for _, f := range d.Files {
 		out.Files = append(out.Files, struct {
 			Name string `json:"name"`
@@ -47,11 +50,8 @@ func (s *Server) GetCode(_ context.Context, r GetCodeRequestObject) (GetCodeResp
 		return nil, err
 	}
 	s.mu.Lock()
-	d, there := s.drafts[r.ProjectID]
+	d := s.drafts[r.ProjectID]
 	s.mu.Unlock()
-	if !there {
-		return nil, problem{404, "no_code", "No code was written for this account yet."}
-	}
 	return GetCode200JSONResponse(draft(d, r.ProjectID)), nil
 }
 

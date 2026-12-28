@@ -67,6 +67,8 @@
 | D-62 | One world with spaces at the top, such as Personal and Company. A change that touches two spaces that hold accounts is refused | Claude, 2026-12-28, for the owner's two AWS accounts |
 | D-63 | An account is read through the provider's own command line, from a fixed list of questions. `--query` keeps the rest, such as the variables of a function, out of Infrarium. Keys in environment variables are not passed on, so they cannot win over the chosen sign-in | Claude, 2026-12-28 |
 | D-64 | A reading that misses something that was read before, and in which things are gone, does not replace the older one. The next key is tried, then the older picture stays with a warning. A failure is retried once | Claude, 2026-12-28, after the review |
+| D-65 | The code of what exists is written by OpenTofu and corrected by Infrarium until its plan holds imports only, without an AI. What cannot be proven stays seen only, with the reason | Claude, 2026-12-28 |
+| D-66 | Keeping this code attaches nothing: the state is made at the first approved change. The code names its account and is refused in another. A code not kept is forgotten when Infrarium closes | Claude, 2026-12-28 |
 
 D-46 to D-54 and D-58 are explained in [Always as code](AS-CODE.md).
 

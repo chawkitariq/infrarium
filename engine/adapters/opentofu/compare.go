@@ -36,17 +36,31 @@ func FindTool(tool string) (string, error) {
 		names = []string{"tofu", "terraform"}
 	}
 	for _, n := range names {
-		if p, err := exec.LookPath(n); err == nil {
+		if p := lookUp(n); p != "" {
 			return p, nil
 		}
 	}
 	return "", fmt.Errorf("this project needs %s, which was not found on this computer", strings.Join(names, " or "))
 }
 
+// lookUp also finds what winget installed since this program started, or that
+// Windows does not look for by itself.
+func lookUp(name string) string {
+	if p, err := exec.LookPath(name); err == nil {
+		return p
+	}
+	if home := os.Getenv("LOCALAPPDATA"); home != "" {
+		if p, err := exec.LookPath(filepath.Join(home, "Microsoft", "WinGet", "Links", name+".exe")); err == nil {
+			return p
+		}
+	}
+	return ""
+}
+
 // Version asks a tool for its version, or returns "".
 func Version(ctx context.Context, name string) string {
-	p, err := exec.LookPath(name)
-	if err != nil {
+	p := lookUp(name)
+	if p == "" {
 		return ""
 	}
 	cmd := exec.CommandContext(ctx, p, "version", "-json")

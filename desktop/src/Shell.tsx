@@ -10,6 +10,7 @@ import { Changes, who } from "./Changes";
 import { call, type Schemas } from "./client";
 import { Problem, useAll, type Kind } from "./common";
 import { full, short } from "./costs";
+import { bare, BareLine, CodePanel } from "./Code";
 import { AgentDialog, ConnectDialog } from "./Connect";
 import { Avatar, Badge, Banner, Breadcrumb, Button, Checkbox, CommandPalette, Dialog, Empty, Facts, IconButton, Kbd, Line, Menu, NavItem, Panel, Segmented, Tree, type Command, type MenuItem, type Node } from "./ds";
 import type { WThing } from "./ds/world/layout";
@@ -27,7 +28,7 @@ type View = "3d" | "2d" | "list";
 /** What a person is looking at. It is kept between visits. */
 export interface Seen { page: Page; level: string; view: View; lens: Lens; filter: Filter; agent?: string; tray: boolean }
 export const START_SEEN: Seen = { page: "world", level: "", view: "3d", lens: "simple", filter: {}, tray: true };
-type Side = { is: "thing"; id: string; from?: Side } | { is: "place" } | { is: "add"; way?: Way } | { is: "ask"; about?: string; /** The change to talk about, still shown in the world. */ change?: string } | { is: "change"; id: string } | { is: "question"; id: string } | { is: "shown" } | { is: "suggestions" };
+type Side = { is: "code"; id: string } | { is: "thing"; id: string; from?: Side } | { is: "place" } | { is: "add"; way?: Way } | { is: "ask"; about?: string; /** The change to talk about, still shown in the world. */ change?: string } | { is: "change"; id: string } | { is: "question"; id: string } | { is: "shown" } | { is: "suggestions" };
 
 interface Props {
   seen: Seen; see(change: Partial<Seen>): void; problem?: string; empty?: boolean; /** Opens with the conversation, after the first steps. */ talk?: boolean;
@@ -204,6 +205,7 @@ export function Shell({ seen, see, problem, empty, talk: talking, shown, onPutAw
   const panel = side && page === "world" && (
     side.is === "thing" ? tree.things.has(side.id) && <ThingPanel key={side.id} id={side.id} onVisit={visit} onClose={() => { setSide(undefined); }} onAsk={ask}
       onBack={side.from && <button type="button" className="link small muted row" onClick={close}><ArrowLeft aria-hidden size={14} />{T.previous}</button>} />
+    : side.is === "code" ? <CodePanel key={side.id} id={side.id} onClose={close} />
     : side.is === "place" ? <PlacePanel level={level} atlas={atlas} onVisit={visit} onClose={close} onSource={setSource} onSuggestions={() => setSide({ is: "suggestions" })} />
     : side.is === "add" ? <Add way={side.way} instead={instead} onAsk={ask} onWay={(way) => { setSide({ is: "add", way }); setInstead(undefined); if (way && way !== "code" && way !== "places" && !way.startsWith("new") && place !== level) { setInstead(atlas.name(level)); see({ level: place }); } }} place={side.way?.startsWith("new") && raw && (into === undefined || place !== into) ? level : place} onPlace={(id) => { setInto(id); setInstead(undefined); see({ level: id }); }} onDraft={setDraft} onChange={onChange} onClose={close}
         onAdded={(id) => { setDraft(undefined); if (!id) { setSide(undefined); see({ level: "", filter: {} }); } else setSide(side.way?.startsWith("place") ? { is: "add" } : { is: "thing", id }); }} />
@@ -217,7 +219,8 @@ export function Shell({ seen, see, problem, empty, talk: talking, shown, onPutAw
   );
   const nothing = view !== "list" && !scene.things.some((t) => t.place === level || (t.id !== INTERNET && atlas.within(t.id, level))) && !scene.places.some((p) => p.parent === level) && !draft;
   const only = isFiltered && <Banner icon={ListFilter} action={<Button size="sm" variant="ghost" onClick={() => see({ filter: {} })}>{T.showAll}</Button>}><b>{T.only(filterName ?? "")}</b></Banner>;
-  const lines = <Now onChange={onChange} onShown={shown && pointed.length ? () => { setSide({ is: "shown" }); show(pointed); } : undefined} shown={shown} pointed={pointed.length} suggested={suggested.length} onSuggestions={() => setSide({ is: "suggestions" })}
+  const onCode = (id: string) => { setSource(undefined); see({ page: "world" }); setDraft(undefined); setSide({ is: "code", id }); };
+  const lines = <Now onCode={onCode} onChange={onChange} onShown={shown && pointed.length ? () => { setSide({ is: "shown" }); show(pointed); } : undefined} shown={shown} pointed={pointed.length} suggested={suggested.length} onSuggestions={() => setSide({ is: "suggestions" })}
     onQuestion={onQuestion} onConnect={onConnect} onAgent={() => see({ page: "agents" })} onChanges={() => see({ page: "changes" })} onAsk={(id) => (agents.find((a) => a.id === id)?.ai ? onAsk(id) : see({ page: "agents" }))} onHide={() => see({ tray: false })} />;
   const calls = waiting.length + (pointed.length && shown ? 1 : 0) + (suggested.length ? 1 : 0) + changes.length, tray = !example && seen.tray, decide = waiting.length + changes.length + new Set(suggested).size;
 
@@ -283,14 +286,14 @@ export function Shell({ seen, see, problem, empty, talk: talking, shown, onPutAw
           : <><div className="bar" /><Settings {...settings} onSource={setSource} onConnect={setConnect} onAgent={setAgent} /></>}
       </div>
       <CommandPalette open={palette} onClose={() => setPalette(false)} commands={commands} />
-      {!example && <><ConnectDialog kind={connect} onClose={() => setConnect(undefined)} /><AgentDialog id={agent} onClose={() => setAgent(undefined)} onOther={() => { setAgent(undefined); setConnect("ai"); }} /><SourceDialog id={source} onClose={() => setSource(undefined)} /></>}
+      {!example && <><ConnectDialog kind={connect} onClose={() => setConnect(undefined)} /><AgentDialog id={agent} onClose={() => setAgent(undefined)} onOther={() => { setAgent(undefined); setConnect("ai"); }} /><SourceDialog id={source} onCode={onCode} onClose={() => setSource(undefined)} /></>}
     </div>
   );
 }
 
 /** What waits for the person, then the last call of each agent, with its time. Only an agent that really works now moves. */
-function Now({ onChange, shown, pointed, suggested, onShown, onSuggestions, onQuestion, onConnect, onChanges, onAgent, onAsk, onHide }: { onChange(id: string): void; shown?: Schemas["Shown"]; pointed: number; suggested: number; onShown?(): void; onSuggestions(): void; onQuestion(id: string): void; onConnect(): void; onChanges(): void; onAgent(id: string): void; onAsk(id: string): void; onHide(): void }) {
-  const { agents, requests, events, changes } = useAll(), doing = useDoing(), [, tick] = useState(0), [fresher, setFresher] = useState(false), [leaving, setLeaving] = useState(false);
+function Now({ onCode, onChange, shown, pointed, suggested, onShown, onSuggestions, onQuestion, onConnect, onChanges, onAgent, onAsk, onHide }: { onCode(id: string): void; onChange(id: string): void; shown?: Schemas["Shown"]; pointed: number; suggested: number; onShown?(): void; onSuggestions(): void; onQuestion(id: string): void; onConnect(): void; onChanges(): void; onAgent(id: string): void; onAsk(id: string): void; onHide(): void }) {
+  const { agents, requests, events, changes, world, tree } = useAll(), doing = useDoing(), [, tick] = useState(0), [fresher, setFresher] = useState(false), [leaving, setLeaving] = useState(false);
   useEffect(() => {
     const look = () => void window.infrarium.nextVersion().then(setFresher, () => undefined);
     look();
@@ -298,17 +301,19 @@ function Now({ onChange, shown, pointed, suggested, onShown, onSuggestions, onQu
     return () => clearInterval(t);
   }, []);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30_000); return () => clearInterval(t); }, []);
+  const uncoded = useMemo(() => bare(world, tree), [world, tree]);
   const waiting = requests.filter((r) => !r.answeredAt), working = agents.filter(doing);
   const told = waiting.slice(0, 3).map((r) => r.agentId); // their question says it already
   const last = agents.filter((a) => a.seenAt && !working.includes(a) && !told.includes(a.id)).sort((a, b) => b.seenAt!.localeCompare(a.seenAt!)).slice(0, 3);
   const already = (e: Schemas["Event"]) => e.type === "change.proposed" && changes.some((c) => c.id === e.target); // it has its own line
-  const latest = last.length ? undefined : events.find((e) => did(e) && !already(e)), quiet = !waiting.length && !working.length && !suggested && !onShown && !changes.length && !fresher;
+  const latest = last.length ? undefined : events.find((e) => did(e) && !already(e)), quiet = !waiting.length && !working.length && !suggested && !onShown && !changes.length && !fresher && !uncoded.length;
   return (
     <section className="tray" aria-label={T.now}>
       <header className="row"><h2 className="h-section grow">{T.now}</h2><IconButton size="sm" icon={Minus} label={T.hide} onClick={onHide} /></header>
       {quiet && <p className="muted small calm">{T.quiet}</p>}
       {waiting.slice(0, 3).map((r) => <Line key={r.id} start={<span className="mark"><TriangleAlert aria-hidden /></span>} title={r.text.length > 70 ? `${r.text.slice(0, 68)}…` : r.text} text={`${T.waitsForYou(r.agent ?? T.commandLine)} · ${ago(r.askedAt)}`} onClick={() => onQuestion(r.id)} />)}
       {changes.slice(0, 2).map((c) => <Line key={c.id} start={<Avatar name={c.project ? "Infrarium" : byWhom(c)} person={c.actor === "human"} />} title={titleOf(c)} text={`${T.toDecideOne} · ${ago(c.at)}`} onClick={() => onChange(c.id)} />)}
+      {uncoded.slice(0, 2).map((u) => <BareLine key={u.id} of={u} onClick={() => onCode(u.id)} />)}
       {suggested > 0 && <Line start={<span className="mark"><TriangleAlert aria-hidden /></span>} title={T.suggested(suggested)} text={T.suggestionsText} onClick={onSuggestions} />}
       {onShown && shown && <Line start={<Avatar name={shown.agent ?? T.commandLine} />} title={T.pointsAt(shown.agent ?? T.commandLine, pointed)} text={shown.note} end={<MousePointerClick aria-hidden />} onClick={onShown} />}
       {working.map((a) => <Line key={a.id} start={<Avatar name={a.name} busy />} title={doing(a)} text={a.name} onClick={() => onAsk(a.id)} />)}

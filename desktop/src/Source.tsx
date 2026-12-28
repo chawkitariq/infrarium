@@ -1,6 +1,7 @@
-import { ArrowRight, Cloud, FileCode2, FolderSync, GitCompareArrows, RefreshCw, TriangleAlert } from "lucide-react";
+import { ArrowRight, Cloud, FileCode2, FilePen, FolderSync, GitCompareArrows, RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SignIn, Smaller } from "./Accounts";
+import { canWrite } from "./Code";
 import { call, type Failure, type Schemas } from "./client";
 import { PlaceField, Problem, useAll } from "./common";
 import { Badge, Banner, Button, Dialog, Facts, Field, Line, More, Select } from "./ds";
@@ -18,12 +19,12 @@ export function SourceLine({ source: s, path, onClick }: { source: Schemas["Proj
 }
 
 /** One project and environment: how fresh it is, and what a person can ask of it. */
-export function SourceDialog({ id, onClose }: { id?: string; onClose(): void }) {
+export function SourceDialog({ id, onClose, onCode }: { id?: string; onClose(): void; onCode(id: string): void }) {
   const { world } = useAll(), source = world.sources.find((s) => s.id === id);
-  return <Dialog open={!!source} onClose={onClose} title={source ? sourceName(source) : ""} text={source?.tool === "account" ? T.accountsText : source?.path}>{source && <Source key={source.id} source={source} onGone={onClose} />}</Dialog>;
+  return <Dialog open={!!source} onClose={onClose} title={source ? sourceName(source) : ""} text={source?.tool === "account" ? T.accountsText : source?.path}>{source && <Source key={source.id} source={source} onGone={onClose} onCode={() => onCode(source.id)} />}</Dialog>;
 }
 
-function Source({ source, onGone }: { source: Schemas["Project"]; onGone(): void }) {
+function Source({ source, onGone, onCode }: { source: Schemas["Project"]; onGone(): void; onCode(): void }) {
   const { world, tree, status, reload } = useAll();
   const [scene, setScene] = useState<Schemas["Scene"]>(), [chosen, setChosen] = useState(source.connections), [connections, setConnections] = useState<Schemas["Connection"][]>([]);
   const [busy, setBusy] = useState<string>(), [problem, setProblem] = useState<string>(), [asking, setAsking] = useState(false), [ended, setEnded] = useState(false);
@@ -83,6 +84,7 @@ function Source({ source, onGone }: { source: Schemas["Project"]; onGone(): void
           <p className="muted small">{T.compareText}</p>
         </> : <p className="muted">{T.toolMissing}</p>}
         <Button icon={account ? RefreshCw : FolderSync} variant={account ? "primary" : undefined} full disabled={!!busy} onClick={() => attempt(T.reading, () => call<Schemas["Scene"]>("POST", `${path}/refresh`))}>{account ? T.readAgain : T.reread}</Button>
+        {account && canWrite(source) && <Button icon={FilePen} full disabled={!!busy} onClick={onCode}>{T.putInCode}</Button>}
         <p role="status" className="muted small">{busy ?? ""}</p>
         {problem && <Problem>{problem}</Problem>}
         {ended && source.connections[0] && <SignIn {...source.connections[0]} />}

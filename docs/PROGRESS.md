@@ -1,6 +1,6 @@
 # Progress
 
-**Current milestone: 3b, Bring what exists into code**, part 1 of 2, on branch `milestone-1b`, which contains Milestones 1, 1b and 2. The owner put it before Milestone 3 (D-60). How it got here is in the Git history and in [DECISIONS](DECISIONS.md).
+**Current milestone: 3b, Bring what exists into code**, parts 1 and 2 of 3, on branch `milestone-1b`, which contains Milestones 1, 1b and 2. The owner put it before Milestone 3 (D-60). How it got here is in the Git history and in [DECISIONS](DECISIONS.md).
 
 ## State
 
@@ -11,21 +11,22 @@
 | 1b One world, built with an agent | Built and tested on Linux, with the new interface the owner approved. Waiting for the owner to try it on Windows |
 | 2 Simulate and cost | Built and tested on Linux, from the prototype the owner approved 2026-12-28. Waiting for the owner to try it |
 | 3 A solid agent; a resource dropped and linked | Not started |
-| 3b Bring what exists into code | Part 1, reading AWS and Cloudflare accounts, is built and tested on Linux with emulators. Part 2, writing the code with its proof, is not started |
+| 3b Bring what exists into code | Part 1, reading AWS and Cloudflare accounts, is built and tested on Linux with emulators. Part 2, writing the code with its proof, is built for AWS and tested the same way. Part 3, creating and changing for real from an approved preview, is not started |
 | 4 Act with approval: apply, revisions, destroy, rollback | Not started |
 | 5 Autonomy and rules | Not started |
 | 6 Runner, health, repair, concurrency | Not started |
 | 7 Custom experiences, restore, uninstall, packaging | Not started |
 
-**Always as code**, decided by the owner 2026-12-28: see [the design](AS-CODE.md). Only reading, comparing and the preview are built.
+**Always as code**, decided by the owner 2026-12-28: see [the design](AS-CODE.md). Reading, comparing, the preview and writing the code of an AWS account are built.
 
 ## Needed from the owner
 
 1. Connect a real AWS and Cloudflare account in the app: Add, then "AWS and Cloudflare accounts". It only reads.
-2. Try the app on the Windows computer (shortcut "Infrarium" on the desktop), and `Performance test.cmd` in its folder.
-3. Approve Milestone 1b, or say what to change. The same for Milestone 2.
-4. Then yes or no to one GitHub Actions run, for Milestones 1, 1b and 2 together.
-5. Before the part of milestone 4 that configures servers: WSL on their Windows computer (D-53).
+2. In that AWS account, "Put in code". It needs OpenTofu (`winget install --exact --id=OpenTofu.Tofu`) and changes nothing real.
+3. Try the app on the Windows computer (shortcut "Infrarium" on the desktop), and `Performance test.cmd` in its folder.
+4. Approve Milestone 1b, or say what to change. The same for Milestone 2.
+5. Then yes or no to one GitHub Actions run, for Milestones 1, 1b and 2 together.
+6. Before the part of milestone 4 that configures servers: WSL on their Windows computer (D-53).
 
 ## What works today
 
@@ -33,13 +34,14 @@ Nothing real is created, changed or destroyed.
 
 - **One world.** Places inside places, to any depth, with a summary at every level. AWS, Azure and Cloudflare code are read with the same words for networks, access and balancers. 3D, 2D and list; search, filters, keyboard; English and French.
 - **Reading an account** of AWS or Cloudflare, with the sign-ins of this computer, through `aws` and `cf`. Two sign-ins to one account give one place. What is also in a compared project is drawn once, and a Cloudflare name leads to the AWS balancer that answers it. A missing tool or an ended sign-in says what to run.
+- **Putting an AWS account in code.** OpenTofu writes, Infrarium corrects, and a plan proves that nothing would be created, changed or destroyed. What cannot be proven stays seen only, with the reason. A human keeps the code in a folder, with its Git history.
 - **Bringing in what exists.** A folder of OpenTofu or Terraform code, read without running anything. Servers of the SSH configuration, which a human may ask what they are. Anything else drawn by hand.
 - **A change, now and after.** An agent proposes, or a person creates by hand. The world shows both states, who else feels it, the cost each month, what opens to the internet, and the data lost. What the code of a compared project would do is shown the same way. A proposal can be refused; it cannot be carried out yet.
 - **Costs** in the world, by place and by thing, from the public prices of AWS kept in the program, or the price a person gives. An unknown price is said, never counted as nothing. Currencies are never added together.
 - **Common mistakes**, such as a database open to the internet or a single zone, and a cheaper kind of disk.
 - **Comparing** a project with reality, in a private copy, after a human trusts it.
 - **The agent of Infrarium.** One AI, a key and a model. It explains, points at things, and builds the description. The model that answers is shown. No limit of tokens unless the person sets one. The key stays in the system's store.
-- **Other programs**, as an option: MCP over HTTP, or the command line, with the same 27 tools, limited to some places if wanted.
+- **Other programs**, as an option: MCP over HTTP, or the command line, with the same 28 tools, limited to some places if wanted.
 - **Who did what**, for everything, with undo of one change or a series.
 - **Opening it.** On the owner's computer, one shortcut. A new version takes its place at the next opening (`desktop/scripts/start.cjs`), and the app says when one waits.
 
@@ -70,6 +72,7 @@ Nothing real is created, changed or destroyed.
 | Accounts: only questions are asked, no secret comes out, one place for two keys, an ended sign-in or a partial reading hides nothing, a key can be dropped, spaces are not mixed | `engine/internal/api/accounts_test.go` |
 | What is in code and in an account is drawn once, and what was added to either copy follows | `TestCodeAndAccountAreDrawnOnce`, `TestOneRealThingHasOneName` |
 | The real `aws` against the moto emulator, and the real `cf` against a stand-in, by hand | `TestReadEmulator`, with `INFRARIUM_TEST_AWS` and `INFRARIUM_TEST_AWS_ENDPOINT`, or `INFRARIUM_TEST_CF` |
+| The code of an account holds imports only, no secret, and the same things as the reading. With the real `aws`, OpenTofu and provider 6.75.0 against moto, by hand | `engine/adapters/opentofu/write_test.go`, `engine/internal/api/code_test.go`, `TestWriteEmulator` |
 | Data stored another way is set aside, never deleted | `TestDataOfAnotherSchemaIsSetAside` |
 
 ## Tried for real, and not
@@ -84,6 +87,9 @@ Nothing real is created, changed or destroyed.
 
 ## Limits
 
+- Code is written for AWS only, in OpenTofu's language only. Cloudflare needs an API token for that, which is not asked for yet.
+- Some kinds have no import in the AWS provider, such as a server's registration with a balancer: they stay seen only.
+- The first writing downloads the AWS provider, about 180 MB compressed, which is then kept in Infrarium's private folder.
 - Reading an account covers the usual services of AWS, not all of them: no IAM, Secrets Manager, CloudWatch, Step Functions or Redshift, for example. Nothing says yet what else an account holds.
 - Each question starts the provider's program once, about 28 for each region. With 17 regions and 4 processors, on Linux, it took 2 min 15 s. The time on Windows is not known.
 - A project whose code was never compared does not know its real names: with its account also read, things are drawn twice until it is compared.

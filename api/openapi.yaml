@@ -131,7 +131,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     get:
       operationId: getCode
-      summary: The code that was last written for an account, until it is kept or Infrarium closes
+      summary: The code that was last written for an account, until it is kept or Infrarium closes. Nothing is in it when there is none
       responses:
         "200": { description: The code and its proof, content: { application/json: { schema: { $ref: "#/components/schemas/CodeDraft" } } } }
         default: { $ref: "#/components/responses/Problem" }

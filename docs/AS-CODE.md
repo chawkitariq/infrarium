@@ -106,13 +106,21 @@ Asked by the owner on 2026-12-28. Same rules and same place as every other cloud
 | **Sign-ins** | `cf auth login`, or `cf auth create NAME` for more. `cf auth list` gives their names without the network, and `--profile NAME` chooses one |
 | **To check** | Windows, a real account, and a sign-in that may only read |
 
+### As built for AWS (3b, part 2)
+
+- OpenTofu itself writes the first version from what it reads. Infrarium then corrects it and plans again until the plan holds imports only. No AI takes part.
+- What cannot reach that point stays seen only, with one of five reasons. A value that the cloud does not tell, or a secret, is not written: `ignore_changes` keeps it as it is, and it is listed.
+- The code names its account (`allowed_account_ids`), so it is refused in another one.
+- A human keeps the code, in a new or empty folder, with a first Git commit. **Attaching (step 5) and reading again (step 6) wait for the first approved change, in part 3.** Until then `imports.tf` holds the import blocks and nothing real, not even a state, exists.
+- Cloudflare is not written yet: `cf` gives its sign-in to no other program, so OpenTofu would need an API token.
+
 ## 8. What each milestone carries
 
 | Milestone | From this page | Touches the real |
 |---|---|---|
 | 2 Preview with cost | Estimated proposals, and the calculated effect of code | No |
 | 3 A solid agent | The agent writes and edits the code, on a branch, and has it planned | No |
-| 3b Bring in what exists | Part 1, built: read AWS and Cloudflare. Part 2: write the code and prove it | Reads, then attaches |
+| 3b Bring in what exists | Part 1, built: read AWS and Cloudflare. Part 2, built for AWS: write the code and prove it. Part 3: attach at the first approved change | Reads, then attaches |
 | 4 Act with approval | Apply, verify, undo. Ansible for the inside of servers | Yes, each time |
 | 5 and after | The rules may allow known changes alone | Within the rules |
 

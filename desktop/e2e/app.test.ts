@@ -733,8 +733,31 @@ test("an account is read with an access of this computer, and says when a key is
   await page.screenshot({ path: join(shots, "account.png") });
   await button("Read again").click();
   await expect(dialog().getByText("Resources read")).toBeVisible();
+  // The engine's own tests write real code. Here only its answers are played, to see what the person sees.
+  await page.evaluate(() => {
+    const real = window.fetch, at = "2026-12-28T00:00:00Z", none = { files: [], things: [], left: [], untold: [], writtenAt: at };
+    let posts = 0;
+    window.fetch = (input, init) => {
+      if (!/\/projects\/[^/]+\/code$/.test(String(input))) return real(input, init);
+      if (init?.method !== "POST") return Promise.resolve(Response.json(none));
+      if (!posts++) return Promise.resolve(Response.json({ code: "tofu_missing", message: "OpenTofu is missing." }, { status: 422 }));
+      return Promise.resolve(Response.json({ ...none, files: [{ name: "main.tf", text: 'resource "aws_instance" "render" {}' }], things: ["a", "b"], left: [{ id: "c", name: "queue", why: "its code would change something" }] }));
+    };
+    Object.assign(window, { realFetch: real });
+  });
+  await dialog().getByRole("button", { name: "Put in code" }).click();
+  await expect(panel().getByRole("alert")).toContainText("OpenTofu is missing");
+  await expect(panel()).toContainText("OpenTofu.Tofu");
+  await button("Write it again").click();
+  await expect(panel()).toContainText("Nothing real changes.");
+  await panel().getByText("1 thing stays seen only").click();
+  await expect(panel()).toContainText("queue");
+  await panel().getByText("See the code").click();
+  await expect(panel()).toContainText("aws_instance");
+  await expect(button("Keep this code")).toBeEnabled();
+  await page.screenshot({ path: join(shots, "code.png") });
+  await page.evaluate(() => { window.fetch = (window as unknown as { realFetch: typeof fetch }).realFetch; });
   await page.keyboard.press("Escape");
-  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "World" }).click();
   await page.getByLabel("Where you are").getByRole("button", { name: "Everything" }).click();
 });
 

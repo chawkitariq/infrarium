@@ -899,6 +899,9 @@ func writeCode(ctx context.Context, call Call, in codeIn) (string, error) {
 	if err := call(ctx, method, "/v1/projects/"+url.PathEscape(in.Project)+"/code", nil, &d); err != nil {
 		return "", err
 	}
+	if len(d.Things) == 0 {
+		return "No code was written for this account yet.", nil
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d in the code. A plan of it creates, changes and destroys nothing.\n", len(d.Things))
 	for _, l := range d.Left {

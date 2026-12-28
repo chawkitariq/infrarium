@@ -212,7 +212,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The code that was last written for an account, until it is kept or Infrarium closes */
+        /** The code that was last written for an account, until it is kept or Infrarium closes. Nothing is in it when there is none */
         get: operations["getCode"];
         put?: never;
         /** Write the code of what an account was read to hold, and prove with a plan that it changes nothing. What cannot be proven is left out. Nothing is applied, and nothing is written outside Infrarium */
