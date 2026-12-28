@@ -25,6 +25,8 @@ const THINGS = ["compute", "database", "storage", "balancer", "policy", "gateway
 const RARE: readonly string[] = ["gateway", "network", "other"];
 /** The way each provider writes a size, only as an example in an empty field. */
 const SIZES: Record<string, Record<string, string>> = { aws: { compute: "t3.small", database: "db.t4g.small" }, azure: { compute: "Standard_B2s", database: "B_Standard_B1ms" } };
+/** Whose public prices the engine has. */
+const PRICED = ["aws"];
 const told = (x: string) => void toasts.add({ title: T.added(x) });
 
 export function Add(p: Props) {
@@ -155,7 +157,7 @@ function Hand({ way, onWay, onClose, instead, place, onPlace, onDraft, onAdded, 
         {instead && <Banner icon={TriangleAlert}>{T.insteadOf(instead)}</Banner>}
         <PlaceField label={T.where} value={place} current={place ? tree.name(place) : undefined} onChange={onPlace} />
         <Field label={T.name} hint={taken ? T.sameName : undefined}>{(p) => <Input {...p} autoFocus onFocus={(e) => e.target.select()} value={name} maxLength={120} placeholder={T.nameLike[kind] ?? label} onChange={(e) => setName(e.target.value)} />}</Field>
-        {sized && <Field label={T.size} hint={size.trim() ? undefined : T.sizeHint}>{(p) => <Input {...p} value={size} maxLength={60} placeholder={SIZES[provider]?.[kind]} onChange={(e) => setSize(e.target.value)} />}</Field>}
+        {sized && <Field label={T.size} hint={!PRICED.includes(provider) ? T.noPriceHere : size.trim() ? undefined : T.sizeHint}>{(p) => <Input {...p} value={size} maxLength={60} placeholder={SIZES[provider]?.[kind]} onChange={(e) => setSize(e.target.value)} />}</Field>}
         {sized && kind === "database" && <><Field label={T.engine}>{(p) => <Select id={p.id} label={T.engine} value={engine} onChange={setEngine} options={[{ value: "postgres", label: "PostgreSQL" }, { value: "mysql", label: "MySQL" }, { value: "mariadb", label: "MariaDB" }]} />}</Field>
           <Field label={T.storageGB}>{(p) => <Input {...p} inputMode="numeric" value={disk} maxLength={6} onChange={(e) => setDisk(e.target.value.replace(/\D/g, ""))} />}</Field></>}
         {said}

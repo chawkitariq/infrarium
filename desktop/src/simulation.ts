@@ -25,10 +25,11 @@ export class Simulation {
       places: preview.world.places.filter((p) => after || !made(p.id)),
       links: preview.world.links.filter((l) => after || l.change !== "added") };
     this.atlas = new Atlas(world);
-    const drawn = (id: string) => this.atlas.drawn(id), details = new Set(preview.world.things.filter((t) => t.prominence === "detail").map((t) => t.id));
+    const drawn = (id: string) => this.atlas.drawn(id), zones = new Set(preview.world.things.filter((t) => t.prominence === "zone").map((t) => t.id)), details = new Set(preview.world.things.filter((t) => t.prominence === "detail" || (zones.has(t.id) && t.parent && zones.has(t.parent))).map((t) => t.id));
     // What a person knows by its name comes before its settings.
     const plain = (id: string) => (details.has(id) ? 1 : 0);
-    this.steps = [...preview.effects].sort((a, b) => plain(a.id) - plain(b.id));
+    // Places that the world draws as one are told as one.
+    this.steps = preview.effects.filter((e) => (this.atlas.spot(e.id)?.id ?? e.id) === e.id).sort((a, b) => plain(a.id) - plain(b.id));
     if (!after) return;
     for (const e of preview.effects) {
       const on = drawn(e.id);

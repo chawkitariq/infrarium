@@ -8,7 +8,7 @@ import { Avatar, Badge, Button, Line, More } from "./ds";
 import { ago, did, T } from "./text";
 
 type Event = Schemas["Event"];
-export const who = (e: Event) => e.agentName ?? (e.actor === "engine" ? "Infrarium" : T.youPlain);
+export const who = (e: Event) => e.agentName ?? (e.actor === "engine" ? "Infrarium" : e.actor === "human" ? T.youPlain : T.commandLine);
 
 /** What one agent did in a row is one line, so that it can be undone at once. The newest is first. */
 export function together(events: Event[]): Event[][] {
