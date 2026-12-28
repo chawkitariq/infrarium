@@ -1,7 +1,9 @@
 # Architecture
 
 Status: **approved** 2026-12-26 (Milestone 0).
-Companions: [data model](DATA-MODEL.md), [threat model](THREAT-MODEL.md), [stack](STACK.md), [stories](STORIES.md), [performance test](PERFORMANCE-TEST.md), [decisions](DECISIONS.md).
+Companions: [data model](DATA-MODEL.md), [threat model](THREAT-MODEL.md), [stack](STACK.md), [stories](STORIES.md), [performance test](PERFORMANCE-TEST.md), [decisions](DECISIONS.md), [as code or directly](CODE-OR-DIRECT.md) (proposed 2026-12-28).
+
+Milestone numbers in this document are those of Milestone 0. Since [D-43](DECISIONS.md), what was 3, 4, 5 and 6 is 4, 5, 6 and 7.
 
 ## 1. Shape
 
@@ -84,6 +86,8 @@ type Observer interface { Observe(ctx, Target, EventSink) error }              /
 | Cost | | | estimate | | |
 | Rehearsal | | | rehearse | | |
 
+**Proposed for managing directly** ([design](CODE-OR-DIRECT.md)): each cloud's own command line and SSH gain *read* for resources that have no code, then *plan* and *act* for a catalogue of known actions. CloudFormation, Bicep and Ansible become adapters like the others. The interfaces above do not change: a direct plan is a `Plan` whose effects say whether they are calculated, estimated or unknown.
+
 Adapters are compiled in for v1. Out-of-process plugins are left for the marketplace stage.
 
 ## 3. The life of a change
@@ -98,9 +102,10 @@ any state before backing_up → superseded | cancelled | planned (replan, when o
 applying | verifying → failed | needs_reconcile
 ```
 
-1. **Draft.** Two types:
+1. **Draft.** Two types, and a third proposed:
    - *Code change*: a commit on branch `infrarium/<change-id>`.
    - *Operation without code change*: restart, or replace named resources (`-replace`). The addresses are part of the fingerprint and the revision. Without this type, replacing a failed server would produce an empty plan.
+   - *Direct change* (proposed): actions through a provider's tool or SSH, on resources not managed by code. It follows every step below; [what differs](CODE-OR-DIRECT.md#6-recording) is listed apart.
 2. **Plan** in a private copy, producing a saved plan. Differences that existed *before* the change (drift) are shown separately, and are not included silently.
 3. **Simulate.** Cost, design checks and optional rehearsal run on the plan.
 4. **Decide.** Policy classifies each resource change (section 4). Decisions are recorded with the reason.
@@ -155,6 +160,7 @@ Deterministic Go code. No LLM output can turn a "no" into a "yes".
 **Starting point.** An imported environment is **read-only** until a human enables changes. It then starts at Automatic, the brief's default, once a budget is set. Setup recommends protected mode and explains the difference.
 
 - Each planned resource change is mapped to one or more rows of the autonomy table. **The strictest result decides the whole change.** Agents are encouraged to split changes so safe parts are not held back.
+- **A direct change** uses the same table. Only a known action whose effect was fully computed counts as known. A free command always asks a human, even in Full access ([D-49](DECISIONS.md), proposed).
 - **Unknown means ask** in Strict and Automatic. In Full access, an unknown is allowed unless it could delete data or break the hard ceiling. A missing price, or an AI-researched one nobody confirmed, cannot prove the ceiling holds, so it asks.
 - **Replacing** a stateful resource (database, disk, bucket, key) counts as deleting data. "Replace a failed server" applies only to resources classified stateless, with an observed failure.
 - **Opening or closing** is computed by comparing the allowed traffic before and after. If the engine cannot prove that the result is a subset, it is treated as opening.
@@ -292,7 +298,8 @@ Generated infrastructure is plain HCL without any Infrarium module or provider.
 | Declared (from code, not verified) | Solid outline, "from code" |
 | Planned | Transparent ghost |
 | Simulated | Dashed, with a permanent "Simulation" frame around the view |
-| Estimated | "≈" prefix, assumptions one click away |
+| Estimated | "≈" prefix, assumptions one click away. For the effect of a direct change, a ghost with a dashed outline (proposed) |
+| Unknown effect (proposed) | Hatched area over everything the command could reach |
 
   Traffic particles are only "live" when driven by a real metric. Otherwise they are labeled illustrative.
 
@@ -346,6 +353,8 @@ fixtures/  sample IaC projects and recorded plans, no real account data
 | Rules not bypassable | From the agent's account, attempt the action by API, CLI, MCP, file edits, Git hooks and hostile HCL | 4 |
 | No secrets | Seed fixture secrets, then search database, logs, API and MCP output | 1 onward |
 | Tamper-evident | Alter an audit row; verification reports it | 3 |
+| One manager per resource (proposed) | A direct change on a resource managed by code is refused | 4 since D-43 |
+| Conversion changes nothing real (proposed) | Same readings before and after; a wrong value is caught | 4b |
 | Not a point of failure | Stop and uninstall the platform; the deployed app still answers | 6 |
 
 Fault-injection tests run against fixtures and emulators. Nothing touches a real account without explicit approval for that action.

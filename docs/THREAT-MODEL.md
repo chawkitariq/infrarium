@@ -118,6 +118,25 @@ Built-in agents have no terminal, no file access outside the change they are dra
 | F6 | Runner compromised | Role limited to the environment, no inbound port beyond SSH, approvals for destructive actions still need the passphrase. Deny rules on the cloud side are recommended as an independent limit |
 | F7 | Malicious dependency or tool | Lock files, checksum verification, minimal dependencies, signed releases (Milestone 6) |
 
+### G. Managing directly (proposed 2026-12-28, not built)
+
+From [As code, or directly](CODE-OR-DIRECT.md). Part A applies in full: in simple mode, a program with a terminal can still go around Infrarium.
+
+| # | Threat | Answer | What remains |
+|---|---|---|---|
+| G1 | A command does more than its preview says | Known actions have a declared effect, checked by reading afterwards. Free commands are shown as unknown and always need a human | A person who approves without reading |
+| G2 | A "read" command returns secrets or changes something | Reading uses a closed list of commands, never a name prefix | An error in the list; each entry is tested |
+| G3 | An argument redirects the tool: another address, profile, role, plugin, or a local file read or sent | The engine sets connection and address itself, and refuses these options and file references unless the catalogue allows them | |
+| G4 | The user's tool configuration runs programs. [AWS CLI aliases](https://docs.aws.amazon.com/cli/v1/userguide/cli-usage-alias.html) can; so can a `ProxyCommand` in SSH | The engine gives cloud tools a clean configuration without aliases or extensions, holding only the session. Not proven yet for each tool | SSH keeps the user's configuration, as today |
+| G5 | Free commands reach other machines through a management service, or change rights | Always a human. The preview names the reach, and says when it cannot be bounded | |
+| G6 | A server answers with text meant to manipulate the agent | Treated as data, limited in size; the same rules apply to a manipulated agent | |
+| G7 | A change of firewall or SSH locks the person out | Return scheduled on the server before the change, cancelled after reconnecting | Physical or provider console access may still be needed |
+| G8 | Someone else changes the resource between the last reading and the command | Read right before acting; compare after | A short window that cannot be closed, since there is no lock |
+| G9 | Two managers fight: code undoes a direct change | One manager per resource, checked by the engine; a question on the first change | Code that Infrarium was never shown |
+| G10 | A conversion hides a wrong value, applied at the next change | Proof before, readings compared, unproven properties marked, a human for the first change that touches them | Properties a tool never returns |
+| G11 | Generated code contains a secret | Secret and write-only values become empty variables; a scan before the commit | Secrets in ordinary fields, such as start-up scripts: those fields are left out and listed |
+| G12 | Many approvals of free commands tire the person | The catalogue grows with what is really used, and one approval covers a whole ordered change | Human attention |
+
 ## 5. Least privilege on AWS
 
 The project will document three IAM policies, generated for the services in use:
@@ -143,3 +162,5 @@ State often contains secrets, so code running with *plan* can see them. That is 
 3. A deterministic check catches known mistakes, not every mistake.
 4. Rollback does not bring back deleted data.
 5. Protected mode on a single computer is weaker than a runner.
+6. The effect of a direct change is an estimate, and that of a free command is unknown (proposed).
+7. Some direct changes cannot be undone; the preview says which (proposed).

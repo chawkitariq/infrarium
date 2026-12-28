@@ -10,16 +10,24 @@
 | 1 Import and view | Built and tested on Linux. Waiting for the owner to try it on Windows, run the performance test there, and approve |
 | 1b One world, built with an agent | Built and tested on Linux, with the new interface the owner approved. Waiting for the owner to try it on Windows |
 | 2 Simulate and cost | Not started |
-| 3 Apply, revisions, destroy, rollback | Not started |
-| 4 MCP, CLI, autonomy, rules | Not started |
-| 5 Runner, health, repair, concurrency | Not started |
-| 6 Custom experiences, restore, uninstall, packaging | Not started |
+| 3 A solid agent; a resource dropped and linked | Not started. New since D-43 |
+| 4 Act with approval: apply, revisions, destroy, rollback (was 3) | Not started |
+| 4b Turn into code | Proposed |
+| 5 Autonomy and rules (was 4) | Not started |
+| 6 Runner, health, repair, concurrency (was 5) | Not started |
+| 7 Custom experiences, restore, uninstall, packaging (was 6) | Not started |
+
+Older sections below use the former numbers.
+
+**Design only, 2026-12-28:** the owner asked to manage real resources as code or directly, and to turn one into the other. See [As code, or directly](CODE-OR-DIRECT.md). Proposed, no code written.
 
 ## Needed from the owner
 
 1. Try the portable folder of Milestone 1b on the Windows computer, and run `Performance test.cmd` in it.
 2. Say yes or no to one GitHub Actions run, for Milestones 1 and 1b together.
 3. Approve Milestone 1b, or say what to change. Milestone 2 waits for that.
+4. Ansible for the inside of servers, yes or no (D-53).
+5. Which providers and servers they really use, to choose what comes first (D-54).
 
 ## Milestone 1b, part 1
 

@@ -1,6 +1,6 @@
 # Architecture decisions
 
-`Decided` comes from the brief. `Accepted` was approved with Milestone 0 on 2026-12-26. `Open` needs an explicit answer.
+`Decided` comes from the brief. `Accepted` was approved with Milestone 0 on 2026-12-26. `Open` needs an explicit answer. `Proposed` is Claude's design, waiting for the owner.
 
 | # | Decision | Status |
 |---|---|---|
@@ -49,6 +49,17 @@
 | D-43 | After Milestone 1b: simulation and cost first, as planned. A more solid agent, with a resource dropped and linked by it, comes next | Order decided by the owner, 2026-12-27. The start of Milestone 2 waits for the approval of 1b |
 | D-44 | Claude, Codex, DeepSeek, Gemini and any compatible AI are offered on equal terms to the built-in agent, in alphabetical order. The model that answers is always shown, under the name its provider gives | Asked by the owner, 2026-12-27 |
 | D-45 | Back to simplicity. Each screen has a budget of words and controls (`desktop/src/ds/README.md`), measured before it is delivered. Activating the agent is three gestures: AI, key, model. "Add" opens its list at once. MCP and rare settings are folded under Advanced | Asked by the owner, 2026-12-27; solution chosen by Claude |
+| D-46 | Real resources are managed **as code or directly** through native tools, chosen by the person. Widens version 1: servers and clouds without code can be managed, not only seen | Asked by the owner, 2026-12-28. Replaces the version 1 limit of D-30 |
+| D-47 | Each resource has one manager, never two. Its truth is the code, or the provider itself when managed directly; never Infrarium's record | Proposed |
+| D-48 | As code means OpenTofu or Terraform, or the provider's own format such as CloudFormation or Bicep. One format per project | Choice asked by the owner, 2026-12-28; "proprietary" read by Claude as the provider's own format |
+| D-49 | A direct change is a known action from a catalogue, whose effect Infrarium estimates, or a free command, whose effect is unknown and which a human approves each time at every level | Proposed |
+| D-50 | An effect is calculated by the tool, estimated by Infrarium, or unknown. The three always look different | Proposed |
+| D-51 | Before approval, each direct action says if it can be undone, undone from a backup, or not undone. An undo is a new change | Proposed |
+| D-52 | What is direct can be turned into code. It is attached only after a proof that nothing real changes, and readings before and after must match | Conversion asked by the owner, 2026-12-28; the proof is proposed |
+| D-53 | The inside of a server becomes an Ansible playbook. Adds a tool to the stack, and needs WSL or the runner on Windows | **Open**, recommended |
+| D-54 | Which provider and servers come first: what the owner really uses | **Open** |
+
+D-46 to D-54 are explained in [As code, or directly](CODE-OR-DIRECT.md).
 
 D-12, D-19 and D-20 are slightly **stricter than the brief's table** in Full access. Approving the documents accepts that.
 

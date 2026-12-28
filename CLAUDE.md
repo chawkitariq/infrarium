@@ -1,7 +1,7 @@
 # Infrarium
 
 AI agents create and run infrastructure through existing tools; people watch in a 3D/2D world.
-**Start with [docs/PROGRESS.md](docs/PROGRESS.md).** Full brief: [docs/BRIEF.md](docs/BRIEF.md). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Start with [docs/PROGRESS.md](docs/PROGRESS.md).** Full brief: [docs/BRIEF.md](docs/BRIEF.md). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/CODE-OR-DIRECT.md](docs/CODE-OR-DIRECT.md).
 
 ## Safety rule
 
@@ -12,7 +12,7 @@ AI agents create and run infrastructure through existing tools; people watch in 
 1. Agent first: every capability is in the API, MCP and CLI, not only the UI. Human-only operations are the listed exception.
 2. No side effects: read-only at first; removal leaves everything running.
 3. Never a single point of failure for deployed services.
-4. Standard infrastructure code in the user's Git and state backend is the truth.
+4. One source of truth per resource: standard infrastructure code in the user's Git and state backend, or, when the person chose to manage it directly, the provider itself. Never Infrarium's record (D-46, D-47).
 5. Store no credentials, only profile names and host aliases. An AI API key stays in the system's credential store; keep only a reference.
 6. Simulate, with cost, before creating.
 7. Idempotent operations, immutable revisions, extra care for databases and disks.

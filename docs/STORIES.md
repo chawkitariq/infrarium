@@ -48,10 +48,24 @@ Status: **approved** 2026-12-26 (Milestone 0). Each story reads "As a DevOps eng
 | 29 | No dependency of my services on the platform | Must | 6 | Services answer after uninstall |
 | 30 | Restore after a computer reset | Must | 6 | Rebuild from Git, cloud and export |
 
-**Later:** team features (accounts, roles, second approver, shared live view; the groundwork is done now), Azure, GCP, Oracle, full VPS and on-premise management, Pulumi, CloudFormation, Ansible, Kubernetes, CI/CD, FinOps with real billing, security posture, plugin marketplace, shared team runners with PostgreSQL, passkey approvals.
+| **Manage as code or directly** (proposed 2026-12-28; milestones as in D-43) |||||
+| 31 | Bring in what exists without any code | Must | 2 | Read one cloud and one server through their own tools, read-only; what cannot be read is said |
+| 32 | See the consequence before validating, even without a dry run | Must | 2 | Calculated, estimated and unknown effects look different in the world and in words |
+| 33 | Choose as code or direct | Must | 4 | One line in the preview, remembered for the place; code recommended |
+| 34 | Change a cloud or server directly | Must | 4 | A small catalogue, plus any other command with my approval each time |
+| 35 | Know before approving if I can go back | Must | 4 | Yes, from a backup, or no, for each action |
+| 36 | Turn what is direct into code | Must | 4b | OpenTofu first; imports only, and the same readings before and after |
+| 37 | Choose the provider's own format | Should | 4b | One provider first |
+| 38 | Turn the inside of a server into code | Should | 4b | Ansible playbook, if D-53 is accepted; what is not in it is listed |
+
+**Story 33 to 36, as lived.** Sara asks for a test server for the shop. A ghost appears in her cloud with its price, its links and "≈ estimated by Infrarium". One line says "Direct"; she leaves it. She approves, and the ghost turns solid. Two weeks later the test has become useful. She selects the server and chooses **Turn into code**. Infrarium answers: "1 server and 1 access rule move to your shop project. Nothing real changes. 1 value could not be verified: the start-up script." She approves. The world stays the same; only the manager in the panel does not. **It works when** she never needed to know the name of a tool, and the server did not notice anything.
+
+**Later:** team features (accounts, roles, second approver, shared live view; the groundwork is done now), providers the owner does not use yet, Pulumi, Kubernetes, CI/CD, FinOps with real billing, security posture, plugin marketplace, shared team runners with PostgreSQL, passkey approvals.
 
 ## Observations
 
+- Milestone numbers of stories 1 to 30 are those of Milestone 0. Since D-43, what was 3, 4, 5 and 6 is 4, 5, 6 and 7.
+- Stories 31 to 38 come from the owner's messages of 2026-12-28. They make Milestone 4 larger, hence the proposed 4b.
 - Story 14b was added by the owner on 2026-12-26 and is not in the original brief. It makes Milestone 5 larger. Until then, story 5 needs an external agent.
 - Story 5 needs an agent, so it lands in Milestone 4, not 2. Milestone 2 delivers the checks and costs it relies on.
 - The minimum controls (approval by a human, typed confirmation for destroy) must exist in **Milestone 3**, when the platform first changes something. Until Milestone 4, every apply asks a human.

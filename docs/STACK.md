@@ -54,6 +54,7 @@ They are detected on the user's machine and never bundled in v1.
 | OpenTofu | 1.13.13 | MPL-2.0 | Tested here: JSON events, detached runs, stale plans |
 | Terraform | user's | Not open source | Called if the project already uses it. Never distributed |
 | AWS CLI, `ssh`, `git` | user's | | Called as programs |
+| Other clouds' command lines, Bicep, Ansible | user's | | Proposed 2026-12-28, not used yet. Ansible waits for D-53. Versions and licenses to check before use |
 
 ### ! Infracost
 
