@@ -2153,7 +2153,7 @@ type ServerInterface interface {
 	// ForgetKey Stop reading an account with one of its sign-ins. The sign-in itself stays on this computer
 	// (POST /v1/projects/{projectId}/forget-key)
 	ForgetKey(w http.ResponseWriter, r *http.Request, projectID ProjectID)
-	// KeepCode Put the code that was written in a new or empty folder of this computer, and follow it from there
+	// KeepCode Put the code that was written in a new or empty folder of this computer, and follow it from there. History says whether Git has it
 	// (POST /v1/projects/{projectId}/keep-code)
 	KeepCode(w http.ResponseWriter, r *http.Request, projectID ProjectID)
 	// MoveProject Put a project inside a place, or at the top. Only the view changes
@@ -4766,7 +4766,10 @@ type KeepCodeResponseObject interface {
 	VisitKeepCodeResponse(w http.ResponseWriter) error
 }
 
-type KeepCode200JSONResponse Project
+type KeepCode200JSONResponse struct {
+	History bool    `json:"history"`
+	Project Project `json:"project"`
+}
 
 func (response KeepCode200JSONResponse) VisitKeepCodeResponse(w http.ResponseWriter) error {
 
@@ -5745,7 +5748,7 @@ type StrictServerInterface interface {
 	// ForgetKey Stop reading an account with one of its sign-ins. The sign-in itself stays on this computer
 	// (POST /v1/projects/{projectId}/forget-key)
 	ForgetKey(ctx context.Context, request ForgetKeyRequestObject) (ForgetKeyResponseObject, error)
-	// KeepCode Put the code that was written in a new or empty folder of this computer, and follow it from there
+	// KeepCode Put the code that was written in a new or empty folder of this computer, and follow it from there. History says whether Git has it
 	// (POST /v1/projects/{projectId}/keep-code)
 	KeepCode(ctx context.Context, request KeepCodeRequestObject) (KeepCodeResponseObject, error)
 	// MoveProject Put a project inside a place, or at the top. Only the view changes

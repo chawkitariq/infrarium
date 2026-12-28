@@ -62,6 +62,7 @@ const (
 	WhyUnread   = "the tool could not read it"
 	WhyRefused  = "the tool refuses the code of it"
 	WhyChanges  = "its code would change something"
+	WhyOwned    = "a group makes and removes it by itself"
 	WhyAgain    = "it was read by an older version, so read the account again"
 )
 
@@ -89,7 +90,13 @@ var (
 	// The provider repeats these, or they are another way to say the same.
 	repeated = []string{"tags_all", "volume_tags", "primary_network_interface", "availability_zone_id", "name_prefix", "bucket_prefix", "identifier_prefix", "cluster_identifier_prefix", "code_sha256", "source_code_hash"}
 	// These often hold a secret that nothing marks as one.
-	private = regexp.MustCompile(`(?i)^(user_data|user_data_base64|environment|secret_string|.*(password|private_key|secret|token|auth_key).*)$`)
+	private = regexp.MustCompile(`(?i)^(user_data|user_data_base64|environment|secret_string|custom_header|.*(password|private_key|secret|token|auth_key).*)$`)
+	// The setting of a server that asks for a token is not a token.
+	harmless = []string{"http_tokens"}
+	// These move by themselves, so code must not bring them back.
+	moving = map[string]string{"aws_autoscaling_group": "desired_capacity", "aws_ecs_service": "desired_count"}
+	// Losing one of these loses data, so its code refuses to remove it.
+	precious = []string{"aws_rds_cluster", "aws_rds_cluster_instance", "aws_db_instance", "aws_elasticache_cluster", "aws_dynamodb_table", "aws_s3_bucket", "aws_efs_file_system", "aws_ebs_volume"}
 	// A list of these is written as blocks, so that what is empty can be left out.
 	asBlocks = []string{"route", "ingress", "egress"}
 	badLabel = regexp.MustCompile(`[^a-z0-9_]+`)
@@ -105,6 +112,50 @@ type piece struct {
 	whole, cut  map[string]bool // names to write in full, or not at all
 	ignored     map[string]bool // names whose value stays as it is, without being said
 	why         string
+}
+
+func holdsSecret(n string) bool { return private.MatchString(n) && !slices.Contains(harmless, n) }
+
+// hide keeps out every value that holds a secret, at any depth. The tool can
+// only ignore a value as a whole, so the whole is kept out.
+func (p *piece) hide() {
+	if n := moving[p.thing.Type]; n != "" {
+		p.ignored[n] = true
+	}
+	var holds func(v cty.Value) bool
+	holds = func(v cty.Value) bool {
+		if v.IsNull() || !v.CanIterateElements() {
+			return false
+		}
+		for it := v.ElementIterator(); it.Next(); {
+			k, x := it.Element()
+			if k.Type() == cty.String && k.IsKnown() && holdsSecret(k.AsString()) && !empty(x) || holds(x) {
+				return true
+			}
+		}
+		return false
+	}
+	attributes := func(b *hclsyntax.Body, found func(name string)) {
+		for n, a := range b.Attributes {
+			if v, diags := a.Expr.Value(literal); !diags.HasErrors() && (holdsSecret(n) && !empty(v) || holds(v)) {
+				found(n)
+			}
+		}
+	}
+	var inside func(b *hclsyntax.Body) bool
+	inside = func(b *hclsyntax.Body) (yes bool) {
+		attributes(b, func(string) { yes = true })
+		for _, x := range b.Blocks {
+			yes = yes || holdsSecret(x.Type) || inside(x.Body)
+		}
+		return yes
+	}
+	attributes(p.body, func(n string) { p.ignored[n] = true })
+	for _, x := range p.body.Blocks {
+		if holdsSecret(x.Type) || inside(x.Body) {
+			p.ignored[x.Type] = true
+		}
+	}
 }
 
 func (p *piece) address() string { return p.thing.Type + "." + p.label }
@@ -124,10 +175,13 @@ func pieces(o WriteOptions) (list []*piece, left []Left) {
 			continue
 		}
 		i := rank(t.Type)
-		if i < 0 || t.Import == "" {
+		if i < 0 || t.Import == "" || t.MadeBy != "" {
 			why := WhyNoImport
 			if i >= 0 {
 				why = WhyAgain
+			}
+			if t.MadeBy != "" {
+				why = WhyOwned
 			}
 			left = append(left, Left{t.ID, t.Name, why})
 			continue
@@ -211,6 +265,9 @@ func Write(ctx context.Context, o WriteOptions) (Draft, error) {
 		}
 		for _, x := range repeated {
 			p.cut[x] = true
+		}
+		if p.body != nil {
+			p.hide()
 		}
 	}
 	keep := func() {
@@ -326,14 +383,31 @@ provider "aws" {
 `, region, account)
 }
 
-// Save puts the code in a new or empty folder, and in a new Git history unless
-// that folder already belongs to one. It says whether it did the second.
+// Save puts the code in a new or empty folder, or one where it already is, and
+// in a new Git history unless that folder belongs to one. It says whether the
+// code is in a history that it made.
 func Save(ctx context.Context, files []File, dir string) (bool, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return false, ErrFolder
 	}
-	if there, err := os.ReadDir(dir); err != nil || len(there) > 0 {
+	there, err := os.ReadDir(dir)
+	if err != nil {
 		return false, ErrFolder
+	}
+	for _, x := range there {
+		i := slices.IndexFunc(files, func(f File) bool { return f.Name == x.Name() })
+		if x.Name() == ".git" && len(there) > 1 {
+			continue
+		}
+		if i < 0 {
+			return false, ErrFolder
+		}
+		if b, err := os.ReadFile(filepath.Join(dir, x.Name())); err != nil || string(b) != files[i].Text {
+			return false, ErrFolder
+		}
+	}
+	if len(there) > len(files) {
+		return true, nil // an earlier try stopped after this
 	}
 	for _, f := range files {
 		if err := os.WriteFile(filepath.Join(dir, f.Name), []byte(f.Text), 0o644); err != nil {
@@ -404,13 +478,21 @@ func render(list []*piece, region string) []File {
 		if c := content[p.thing.Type]; p.ignored[c[0]] {
 			fmt.Fprintf(&b, "%s = %q\n", c[0], c[1])
 		}
+		if slices.Contains(precious, p.thing.Type) {
+			b.WriteString("lifecycle {\n# It holds data. Take this line out only to remove it on purpose.\nprevent_destroy = true\n")
+		} else if len(p.ignored) > 0 {
+			b.WriteString("lifecycle {\n")
+		}
 		if len(p.ignored) > 0 {
 			var names []string
 			for n := range p.ignored {
 				names = append(names, n)
 			}
 			slices.Sort(names)
-			fmt.Fprintf(&b, "lifecycle {\n# Kept as it is, and not written here: it may hold a secret, or only the provider knows it.\nignore_changes = [%s]\n}\n", strings.Join(names, ", "))
+			fmt.Fprintf(&b, "# Kept as it is, and not written here: it may hold a secret, move by itself, or be known only by the provider.\nignore_changes = [%s]\n", strings.Join(names, ", "))
+		}
+		if len(p.ignored) > 0 || slices.Contains(precious, p.thing.Type) {
+			b.WriteString("}\n")
 		}
 		b.WriteString("}\n\n")
 		i := slices.IndexFunc(files, func(f File) bool { return f.Name == p.file+".tf" })
@@ -422,8 +504,6 @@ func render(list []*piece, region string) []File {
 	}
 	return files
 }
-
-var quoted = regexp.MustCompile(`"[^"$%\\\n]+"`)
 
 var literal = &hcl.EvalContext{Functions: map[string]function.Function{"jsonencode": stdlib.JSONEncodeFunc}}
 
@@ -437,7 +517,7 @@ func (p *piece) write(b *bytes.Buffer, body *hclsyntax.Body, path, region string
 	for _, n := range names {
 		at := path + n
 		top, _, _ := strings.Cut(at, "/")
-		if p.cut[at] || p.ignored[top] || path == "" && private.MatchString(n) {
+		if p.cut[at] || p.ignored[top] || holdsSecret(n) {
 			continue
 		}
 		a := body.Attributes[n]
@@ -469,7 +549,7 @@ func (p *piece) write(b *bytes.Buffer, body *hclsyntax.Body, path, region string
 	for _, x := range body.Blocks {
 		at := path + x.Type
 		top, _, _ := strings.Cut(at, "/")
-		if p.cut[at] || p.ignored[top] || path == "" && private.MatchString(x.Type) {
+		if p.cut[at] || p.ignored[top] || holdsSecret(x.Type) {
 			continue
 		}
 		var inner bytes.Buffer
@@ -497,17 +577,33 @@ func keys[V any](m map[string]V) func(func(string) bool) {
 
 // refer names what is also in this code, instead of repeating its identifier.
 func (p *piece) refer(text string, refs map[string]*piece) string {
-	return quoted.ReplaceAllStringFunc(text, func(q string) string {
-		x := q[1 : len(q)-1]
+	tokens, diags := hclsyntax.LexExpression([]byte(text), "", hcl.Pos{Line: 1, Column: 1})
+	if diags.HasErrors() {
+		return text
+	}
+	var b strings.Builder
+	done := 0
+	for i := 0; i+3 < len(tokens); i++ {
+		if tokens[i].Type != hclsyntax.TokenOQuote || tokens[i+1].Type != hclsyntax.TokenQuotedLit || tokens[i+2].Type != hclsyntax.TokenCQuote {
+			continue
+		}
+		if next := tokens[i+3].Type; next == hclsyntax.TokenEqual || next == hclsyntax.TokenColon {
+			continue // the name of a value, not a value
+		}
+		x := string(tokens[i+1].Bytes)
 		to := refs[x]
 		if to == nil || rank(to.thing.Type) >= rank(p.thing.Type) {
-			return q
+			continue
 		}
+		b.WriteString(text[done:tokens[i].Range.Start.Byte] + to.address())
 		if strings.HasPrefix(x, "arn:") {
-			return to.address() + ".arn"
+			b.WriteString(".arn")
+		} else {
+			b.WriteString(".id")
 		}
-		return to.address() + ".id"
-	})
+		done = tokens[i+2].Range.End.Byte
+	}
+	return b.String() + text[done:]
 }
 
 func empty(v cty.Value) bool {
@@ -548,6 +644,7 @@ var argument = regexp.MustCompile(`"([a-z][a-z0-9_]*)"`)
 // nothing that can be corrected.
 func correct(list []*piece, files []File, all []mistake, again bool) bool {
 	did := false
+	now := map[string]bool{} // what this very call left out
 	for _, m := range all {
 		var p *piece
 		path := ""
@@ -571,6 +668,10 @@ func correct(list []*piece, files []File, all []mistake, again bool) bool {
 			continue
 		}
 		did = true
+		if !again {
+			p.why = WhyRefused
+			continue
+		}
 		missing := strings.Contains(m.Summary+m.Detail, "is required")
 		name := ""
 		if x := argument.FindStringSubmatch(m.Detail + m.Summary); x != nil {
@@ -579,27 +680,25 @@ func correct(list []*piece, files []File, all []mistake, again bool) bool {
 		top, _, _ := strings.Cut(path, "/")
 		if x := either.FindStringSubmatch(m.Detail); x != nil {
 			some := strings.Split(x[1]+x[2], ",")
-			if slices.ContainsFunc(some, func(n string) bool { return p.cut[n] }) {
+			if slices.ContainsFunc(some, func(n string) bool { return now[p.address()+" "+n] }) {
 				continue // the other one was just left out
 			}
-			if len(some) > 1 {
-				p.cut[some[0]] = true
+			if i := slices.IndexFunc(some, func(n string) bool { return !p.cut[n] }); len(some) > 1 && i >= 0 {
+				p.cut[some[i]], now[p.address()+" "+some[i]] = true, true
 				continue
 			}
 		}
-		if c, there := content[p.thing.Type]; there && strings.Contains(m.Detail, "`"+c[0]) && strings.Contains(m.Detail, "must be specified") {
+		if c, there := content[p.thing.Type]; there && strings.Contains(m.Detail, "`"+c[0]) && strings.Contains(m.Detail, "must be specified") && !p.ignored[c[0]] {
 			p.ignored[c[0]] = true
 			continue
 		}
 		switch {
-		case !again:
-			p.why = WhyRefused
 		case missing && !p.whole[cmp.Or(top, name)] && cmp.Or(top, name) != "":
 			p.whole[cmp.Or(top, name)] = true
 		case !missing && path != "" && !p.cut[path]:
-			p.cut[path] = true
+			p.cut[path], now[p.address()+" "+path] = true, true
 		case !missing && path == "" && name != "" && !p.cut[name]:
-			p.cut[name] = true
+			p.cut[name], now[p.address()+" "+name] = true, true
 		default:
 			p.why = WhyRefused
 		}
@@ -660,10 +759,10 @@ func (p *piece) settle(c *tfjson.Change) bool {
 		switch {
 		case p.ignored[n]:
 			return false
-		case p.cut[n] || private.MatchString(n) || hidden(secret[n]) || unsaid(before[n]) || p.whole[n]:
+		case p.cut[n] || holdsSecret(n) || hidden(secret[n]) || unsaid(before[n]) || p.whole[n]:
 			// Not said in the code, and the code says that it is not. What is not
 			// known now cannot be written either.
-			if !(private.MatchString(n) || hidden(secret[n]) || unsaid(before[n])) {
+			if !(holdsSecret(n) || hidden(secret[n]) || unsaid(before[n])) {
 				return false
 			}
 			p.ignored[n] = true

@@ -109,7 +109,10 @@ Asked by the owner on 2026-12-28. Same rules and same place as every other cloud
 ### As built for AWS (3b, part 2)
 
 - OpenTofu itself writes the first version from what it reads. Infrarium then corrects it and plans again until the plan holds imports only. No AI takes part.
-- What cannot reach that point stays seen only, with one of five reasons. A value that the cloud does not tell, or a secret, is not written: `ignore_changes` keeps it as it is, and it is listed.
+- What cannot reach that point stays seen only, with one of six reasons. A value that the cloud does not tell, that moves by itself (the size of a group) or that holds a secret at any depth is not written: `ignore_changes` keeps it as it is, and it is listed.
+- Servers that a group makes are left out: the group replaces them.
+- Code of what holds data (databases, buckets, disks, files) has `prevent_destroy`, so a later plan that would remove it is refused until a human takes that line out.
+- Reading the account again forgets a code not kept, because its proof is of before.
 - The code names its account (`allowed_account_ids`), so it is refused in another one.
 - A human keeps the code, in a new or empty folder, with a first Git commit. **Attaching (step 5) and reading again (step 6) wait for the first approved change, in part 3.** Until then `imports.tf` holds the import blocks and nothing real, not even a state, exists.
 - Cloudflare is not written yet: `cf` gives its sign-in to no other program, so OpenTofu would need an API token.

@@ -194,6 +194,8 @@ func engine(dir string, stay bool) error {
 	work := filepath.Join(dir, "work")
 	// A crash can leave a private copy behind, and it may hold secrets.
 	left, _ := filepath.Glob(filepath.Join(work, "compare-*"))
+	drafts, _ := filepath.Glob(filepath.Join(work, "write-*"))
+	left = append(left, drafts...)
 	for _, p := range left {
 		if err := os.RemoveAll(p); err != nil {
 			return err
@@ -450,8 +452,14 @@ func (c client) run(cmd string, a []string) error {
 		if err != nil {
 			return err
 		}
-		var p api.Project
-		return c.call("human", "POST", "/v1/projects/"+a[0]+"/keep-code", map[string]string{"folder": dir}, &p)
+		var kept struct{ History bool }
+		if err := c.call("human", "POST", "/v1/projects/"+a[0]+"/keep-code", map[string]string{"folder": dir}, &kept); err != nil {
+			return err
+		}
+		if !kept.History {
+			fmt.Fprintln(w, "Git has not recorded this code: do it yourself if you want its history.")
+		}
+		return nil
 	case "forget-key":
 		if err := need(2, "an account and an access"); err != nil {
 			return err

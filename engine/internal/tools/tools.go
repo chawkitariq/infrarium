@@ -903,6 +903,7 @@ func writeCode(ctx context.Context, call Call, in codeIn) (string, error) {
 		return "No code was written for this account yet.", nil
 	}
 	var b strings.Builder
+	b.WriteString(dataNote)
 	fmt.Fprintf(&b, "%d in the code. A plan of it creates, changes and destroys nothing.\n", len(d.Things))
 	for _, l := range d.Left {
 		fmt.Fprintf(&b, "Left out: %s, %s\n", l.Name, l.Why)

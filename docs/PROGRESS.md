@@ -88,6 +88,7 @@ Nothing real is created, changed or destroyed.
 ## Limits
 
 - Code is written for AWS only, in OpenTofu's language only. Cloudflare needs an API token for that, which is not asked for yet.
+- A distribution of CloudFront with a secret header stays seen only, so that the secret is not written.
 - Some kinds have no import in the AWS provider, such as a server's registration with a balancer: they stay seen only.
 - The first writing downloads the AWS provider, about 180 MB compressed, which is then kept in Infrarium's private folder.
 - Reading an account covers the usual services of AWS, not all of them: no IAM, Secrets Manager, CloudWatch, Step Functions or Redshift, for example. Nothing says yet what else an account holds.

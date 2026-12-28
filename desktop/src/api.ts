@@ -234,7 +234,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Put the code that was written in a new or empty folder of this computer, and follow it from there */
+        /** Put the code that was written in a new or empty folder of this computer, and follow it from there. History says whether Git has it */
         post: operations["keepCode"];
         delete?: never;
         options?: never;
@@ -1766,7 +1766,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Project"];
+                    "application/json": {
+                        project: components["schemas"]["Project"];
+                        history: boolean;
+                    };
                 };
             };
             default: components["responses"]["Problem"];

@@ -593,6 +593,7 @@ func (s *Server) RemoveProject(ctx context.Context, r RemoveProjectRequestObject
 	if err := s.edited(ctx, "project.removed", p.ID, title(p), edit, func() error { return s.Store.RemoveProject(p.ID) }); err != nil {
 		return nil, err
 	}
+	s.forgetDraft(p.ID)
 	out, err := s.world(ctx, "")
 	return RemoveProject200JSONResponse(out), err
 }

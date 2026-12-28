@@ -92,6 +92,9 @@ func (s *Server) WriteCode(ctx context.Context, r WriteCodeRequestObject) (Write
 	if err != nil {
 		return nil, problem{422, "code_failed", "The code could not be written: " + err.Error()}
 	}
+	if _, err := s.Store.Project(p.ID); err != nil { // forgotten meanwhile
+		return nil, err
+	}
 	s.mu.Lock()
 	s.drafts[p.ID] = d
 	s.mu.Unlock()
@@ -120,7 +123,8 @@ func (s *Server) KeepCode(ctx context.Context, r KeepCodeRequestObject) (KeepCod
 	if !filepath.IsAbs(dir) {
 		return nil, problem{400, "invalid_path", "Give the full path of a folder."}
 	}
-	if _, err := opentofu.Save(ctx, d.Files, dir); err != nil {
+	history, err := opentofu.Save(ctx, d.Files, dir)
+	if err != nil {
 		return nil, problem{400, "folder_not_empty", "Choose a new or an empty folder."}
 	}
 	in, err := s.ImportProject(ctx, ImportProjectRequestObject{Body: &ImportRequest{Path: dir, Directory: "."}})
@@ -145,14 +149,20 @@ func (s *Server) KeepCode(ctx context.Context, r KeepCodeRequestObject) (KeepCod
 	if err := s.saveGraph(ctx, id, d.Graph); err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	delete(s.drafts, p.ID)
-	s.mu.Unlock()
+	s.forgetDraft(p.ID)
 	if err := s.record(ctx, "code.kept", id, title(code)); err != nil {
 		return nil, err
 	}
 	if code, err = s.Store.Project(id); err != nil {
 		return nil, err
 	}
-	return KeepCode200JSONResponse(project(code)), nil
+	return KeepCode200JSONResponse{Project: project(code), History: history}, nil
+}
+
+// forgetDraft is for when the account is read again or forgotten: what was
+// proven before says nothing of what is there now.
+func (s *Server) forgetDraft(id string) {
+	s.mu.Lock()
+	delete(s.drafts, id)
+	s.mu.Unlock()
 }

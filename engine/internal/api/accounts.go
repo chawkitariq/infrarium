@@ -255,6 +255,7 @@ func (s *Server) refreshAccount(ctx context.Context, p store.Project) error {
 	if err := s.Store.SetProblem(p.ID, ""); err != nil {
 		return err
 	}
+	s.forgetDraft(p.ID)
 	return s.record(ctx, "account.read", p.ID, title(p))
 }
 

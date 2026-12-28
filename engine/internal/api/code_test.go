@@ -28,7 +28,20 @@ func TestCodeIsKeptByAPersonOnly(t *testing.T) {
 	if code, body := r.do(r.agent, "GET", at+"/code", nil); code != 200 || !strings.Contains(body, p.ID+":"+id) {
 		t.Error(code, body)
 	}
+	// Read again, what was proven before says nothing any more.
+	was := r.server.drafts[p.ID]
+	if code, body := r.do(r.human, "POST", at+"/refresh", nil); code != 200 {
+		t.Fatal(code, body)
+	}
+	if code, body := r.do(r.agent, "GET", at+"/code", nil); code != 200 || strings.Contains(body, id) {
+		t.Error("an old proof is still shown", code, body)
+	}
+	r.server.drafts[p.ID] = was
 	dir := filepath.Join(t.TempDir(), "company")
+	// An earlier try that stopped after writing the files does not get in the way.
+	if ok, err := opentofu.Save(t.Context(), was.Files, dir); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
 	keep := map[string]string{"folder": dir}
 	if code, _ := r.do(r.agent, "POST", at+"/keep-code", keep); code != 403 {
 		t.Error("an agent kept it")
@@ -38,7 +51,7 @@ func TestCodeIsKeptByAPersonOnly(t *testing.T) {
 	if code, body := r.do(r.human, "POST", at+"/keep-code", map[string]string{"folder": full}); code != 400 {
 		t.Error(code, body)
 	}
-	if code, body := r.do(r.human, "POST", at+"/keep-code", keep); code != 200 || !strings.Contains(body, `"trusted":true`) || !strings.Contains(body, "lea") {
+	if code, body := r.do(r.human, "POST", at+"/keep-code", keep); code != 200 || !strings.Contains(body, `"trusted":true`) || !strings.Contains(body, "lea") || !strings.Contains(body, `"history":true`) {
 		t.Fatal(code, body)
 	}
 	if b, err := os.ReadFile(filepath.Join(dir, "main.tf")); err != nil || !strings.Contains(string(b), "boutique") {

@@ -57,6 +57,8 @@ type Thing struct {
 	Answers []string `json:"answers,omitempty"`
 	// Import is how a tool for code asks for it, to attach what exists.
 	Import string `json:"import,omitempty"`
+	// MadeBy names what makes and removes it by itself, such as a group of servers.
+	MadeBy string `json:"madeBy,omitempty"`
 }
 
 // Toward is a link to something that another source may know.

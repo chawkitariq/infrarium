@@ -494,7 +494,7 @@ func (r *reader) network(ctx context.Context, in string) {
 }
 
 func (r *reader) servers(ctx context.Context, in string) {
-	system := map[string]bool{}
+	system, owner := map[string]bool{}, map[string]string{}
 	for _, x := range get[struct {
 		ID, Size, Subnet, Zone, IP, DNS, Root, State, Group string
 		Groups                                              []string
@@ -505,12 +505,13 @@ func (r *reader) servers(ctx context.Context, in string) {
 		if x.State == "stopped" {
 			v["instance_state"] = "Stopped"
 		}
-		r.add(opentofu.Found{Type: "aws_instance", ID: x.ID, Region: in, Also: []string{x.IP, x.DNS}, Values: v})
+		r.add(opentofu.Found{Type: "aws_instance", ID: x.ID, Region: in, Also: []string{x.IP, x.DNS}, Values: v, Owner: x.Group})
 		for _, d := range x.Disks {
 			if d.Device == x.Root { // it is made and removed with the server
 				system[d.Volume] = true
 			} else if d.Volume != "" {
-				r.add(opentofu.Found{Type: "aws_volume_attachment", ID: d.Volume + "-" + x.ID, Region: in, Import: d.Device + ":" + d.Volume + ":" + x.ID, Values: map[string]any{"instance_id": x.ID, "volume_id": d.Volume}})
+				owner[d.Volume] = x.Group
+				r.add(opentofu.Found{Type: "aws_volume_attachment", Owner: x.Group, ID: d.Volume + "-" + x.ID, Region: in, Import: d.Device + ":" + d.Volume + ":" + x.ID, Values: map[string]any{"instance_id": x.ID, "volume_id": d.Volume}})
 			}
 		}
 	}
@@ -521,7 +522,7 @@ func (r *reader) servers(ctx context.Context, in string) {
 		Tags           tags
 	}](ctx, r, "Disks", in, "ec2 describe-volumes") {
 		if !system[x.ID] {
-			r.add(opentofu.Found{Type: "aws_ebs_volume", ID: x.ID, Region: in, Values: map[string]any{"size": x.Size, "type": x.Type, "availability_zone": x.Zone, "encrypted": x.Encrypted, "tags": x.Tags.attrs()}})
+			r.add(opentofu.Found{Type: "aws_ebs_volume", Owner: owner[x.ID], ID: x.ID, Region: in, Values: map[string]any{"size": x.Size, "type": x.Type, "availability_zone": x.Zone, "encrypted": x.Encrypted, "tags": x.Tags.attrs()}})
 		}
 	}
 	for _, x := range get[struct {

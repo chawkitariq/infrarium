@@ -148,12 +148,12 @@ paths:
     post:
       operationId: keepCode
       x-human-only: true
-      summary: Put the code that was written in a new or empty folder of this computer, and follow it from there
+      summary: Put the code that was written in a new or empty folder of this computer, and follow it from there. History says whether Git has it
       requestBody:
         required: true
         content: { application/json: { schema: { type: object, required: [folder], properties: { folder: { type: string } } } } }
       responses:
-        "200": { description: The project, content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
+        "200": { description: The project, content: { application/json: { schema: { type: object, required: [project, history], properties: { project: { $ref: "#/components/schemas/Project" }, history: { type: boolean } } } } } }
         default: { $ref: "#/components/responses/Problem" }
   /v1/projects/{projectId}/compare:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
