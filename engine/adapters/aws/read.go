@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -68,11 +69,12 @@ type reader struct {
 	bin, profile string
 	turn         chan struct{} // how many commands run at once
 
-	mu    sync.Mutex
-	found []opentofu.Found
-	notes map[string]bool
-	stop  error           // that ends everything: the sign-in is over
-	lost  map[string]bool // the regions that refused the sign-in
+	mu      sync.Mutex
+	found   []opentofu.Found
+	notes   map[string]bool
+	stop    error                  // that ends everything: the sign-in is over
+	missing map[[2]string][]string // where, for what and why
+	lost    map[string]bool        // the regions that refused the sign-in
 }
 
 func newReader(profile string) (*reader, error) {
@@ -83,7 +85,7 @@ func newReader(profile string) (*reader, error) {
 	if !slices.Contains(Profiles(), profile) || strings.HasPrefix(profile, "-") {
 		return nil, program.ErrSignIn
 	}
-	return &reader{bin: bin, profile: profile, turn: make(chan struct{}, 8), notes: map[string]bool{}, lost: map[string]bool{}}, nil
+	return &reader{bin: bin, profile: profile, turn: make(chan struct{}, min(max(runtime.NumCPU(), 4), 12)), notes: map[string]bool{}, lost: map[string]bool{}, missing: map[[2]string][]string{}}, nil
 }
 
 func (r *reader) ask(ctx context.Context, region, question string, out any, args ...string) error {
@@ -219,11 +221,8 @@ func (r *reader) missed(what, region string, err error) {
 		r.notes[what+" could not be read: "+err.Error()+"."] = true
 		return
 	}
-	in := ""
-	if region != "" {
-		in = " in " + region
-	}
-	r.notes[what+in+" could not be read: "+err.Error()+"."] = true
+	k := [2]string{what, err.Error()}
+	r.missing[k] = append(r.missing[k], region)
 }
 
 func get[T any](ctx context.Context, r *reader, what, region, question string, args ...string) []T {
@@ -270,7 +269,7 @@ func Read(ctx context.Context, profile string) ([]opentofu.Found, []string, erro
 	}
 	each(func() { r.world(ctx) })
 	for _, in := range regions {
-		if !regionName.MatchString(in) {
+		if !regionName.MatchString(in) || only != nil && !slices.Contains(only, in) {
 			continue
 		}
 		for _, part := range []func(context.Context, string){r.network, r.servers, r.balancers, r.databases, r.functions, r.containers, r.others} {
@@ -289,6 +288,16 @@ func Read(ctx context.Context, profile string) ([]opentofu.Found, []string, erro
 	for n := range r.notes {
 		notes = append(notes, n)
 	}
+	for k, where := range r.missing {
+		slices.Sort(where)
+		in := " in " + where[0]
+		if n := len(slices.Compact(where)); n > 1 {
+			in = fmt.Sprintf(" in %d regions", n)
+		} else if where[0] == "" {
+			in = ""
+		}
+		notes = append(notes, k[0]+in+" could not be read: "+k[1]+".")
+	}
 	slices.Sort(notes)
 	slices.SortFunc(found, func(a, b opentofu.Found) int {
 		return cmp.Or(cmp.Compare(a.Region, b.Region), cmp.Compare(a.Type, b.Type), cmp.Compare(a.ID, b.ID))
@@ -296,30 +305,59 @@ func Read(ctx context.Context, profile string) ([]opentofu.Found, []string, erro
 	return found, notes, nil
 }
 
+var only []string // regions, in tests
+
 // The provider puts these in every region by itself.
 var given = []string{"aws_vpc", "aws_subnet", "aws_internet_gateway", "aws_route_table", "aws_route_table_association", "aws_security_group"}
 
-// used leaves out the regions that only hold what the provider put there.
+// used leaves out the networks that the provider put there and nothing uses.
 func (r *reader) used() []opentofu.Found {
-	keep, all := map[string]bool{"": true}, map[string]bool{}
+	in := map[string]string{} // the network that each part of one belongs to
+	unused := map[string]bool{}
 	for _, f := range r.found {
-		all[f.Region] = true
-		if !slices.Contains(given, f.Type) || f.Values["given"] == false {
-			keep[f.Region] = true
+		if f.Type == "aws_vpc" && f.Values["given"] == true {
+			in[f.ID], unused[f.ID] = f.ID, true
 		}
 	}
-	empty := 0
-	for x := range all {
-		if !keep[x] {
-			empty++
+	for _, key := range []string{"vpc_id", "subnet_id"} { // an association only names its subnet
+		for _, f := range r.found {
+			if up, _ := f.Values[key].(string); slices.Contains(given, f.Type) && in[up] != "" {
+				in[f.ID] = in[up]
+			}
 		}
 	}
-	if empty > 0 {
-		r.notes[fmt.Sprintf("%d regions only hold the empty network that AWS puts everywhere. They are not drawn.", empty)] = true
+	var uses func(v any)
+	uses = func(v any) {
+		switch x := v.(type) {
+		case string:
+			delete(unused, in[x])
+		case []string:
+			for _, e := range x {
+				delete(unused, in[e])
+			}
+		case []any:
+			for _, e := range x {
+				uses(e)
+			}
+		case map[string]any:
+			for _, e := range x {
+				uses(e)
+			}
+		}
+	}
+	for _, f := range r.found {
+		if in[f.ID] == "" {
+			uses(f.Values)
+		} else if f.Values["given"] == false { // someone added it there
+			delete(unused, in[f.ID])
+		}
+	}
+	if n := len(unused); n > 0 {
+		r.notes[fmt.Sprintf("%d empty networks that AWS puts in every region by itself are not drawn.", n)] = true
 	}
 	out := []opentofu.Found{}
 	for _, f := range r.found {
-		if keep[f.Region] {
+		if !unused[in[f.ID]] {
 			delete(f.Values, "given")
 			out = append(out, f)
 		}

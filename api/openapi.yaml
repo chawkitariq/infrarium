@@ -21,6 +21,27 @@ paths:
       responses:
         "200": { description: Names, content: { application/json: { schema: { $ref: "#/components/schemas/Discovery" } } } }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/accounts:
+    get:
+      operationId: listAccounts
+      summary: For each provider that can be read, whether its command line is here, and the names of its sign-ins
+      responses:
+        "200":
+          description: Access
+          content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/AccountAccess" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: connectAccount
+      x-human-only: true
+      summary: Read the accounts that a sign-in opens, without changing anything there. An account that is already known gets one more key
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ConnectRequest" } } }
+      responses:
+        "200":
+          description: The accounts
+          content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Project" } } } }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/detect:
     post:
       operationId: detect
@@ -468,6 +489,7 @@ components:
       properties:
         provider: { type: string }
         name: { type: string }
+        root: { type: boolean, description: "It may do everything in its account, even close it" }
     DetectRequest:
       type: object
       required: [path]
@@ -481,6 +503,21 @@ components:
         varFile: { type: string, description: Relative to the directory }
         resources: { type: integer }
         problem: { type: string, description: "Why it cannot be read, with the file and line" }
+    AccountAccess:
+      type: object
+      required: [provider, command, installed, names]
+      properties:
+        provider: { type: string }
+        command: { type: string, description: The command line that Infrarium runs }
+        installed: { type: boolean }
+        names: { type: array, items: { type: string } }
+    ConnectRequest:
+      type: object
+      required: [provider, name]
+      properties:
+        provider: { type: string }
+        name: { type: string, description: Of the sign-in }
+        place: { type: string, description: Where the accounts go in the world. The top when missing }
     Detection:
       type: object
       required: [path, tool, environments]
@@ -505,9 +542,9 @@ components:
         path: { type: string }
         directory: { type: string }
         varFile: { type: string }
-        tool: { type: string, enum: [opentofu, terraform, unknown] }
+        tool: { type: string, enum: [opentofu, terraform, unknown, account], description: "account: read from a provider, not from code" }
         trusted: { type: boolean }
-        connections: { type: array, items: { $ref: "#/components/schemas/Connection" }, description: "Chosen by a human when trusting, at most one for each provider" }
+        connections: { type: array, items: { $ref: "#/components/schemas/Connection" }, description: "Chosen by a human when trusting, at most one for each provider. For an account: all the sign-ins that open it" }
         place: { type: string, description: The place a human put it in }
         problem: { type: string, description: Why it could not be read the last time. What is shown is older }
         importedAt: { type: string, format: date-time }

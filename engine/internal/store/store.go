@@ -36,6 +36,7 @@ type Project struct {
 type Connection struct {
 	Provider string `json:"provider"`
 	Name     string `json:"name"`
+	Root     bool   `json:"root,omitempty"` // it may do everything in its account
 }
 
 // Item is a place, a thing or a link declared by hand. ConfirmedBy is empty

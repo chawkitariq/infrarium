@@ -38,6 +38,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** For each provider that can be read, whether its command line is here, and the names of its sign-ins */
+        get: operations["listAccounts"];
+        put?: never;
+        /** Read the accounts that a sign-in opens, without changing anything there. An account that is already known gets one more key */
+        post: operations["connectAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/detect": {
         parameters: {
             query?: never;
@@ -671,6 +689,8 @@ export interface components {
         Connection: {
             provider: string;
             name: string;
+            /** @description It may do everything in its account, even close it */
+            root?: boolean;
         };
         DetectRequest: {
             path: string;
@@ -684,6 +704,20 @@ export interface components {
             resources: number;
             /** @description Why it cannot be read, with the file and line */
             problem?: string;
+        };
+        AccountAccess: {
+            provider: string;
+            /** @description The command line that Infrarium runs */
+            command: string;
+            installed: boolean;
+            names: string[];
+        };
+        ConnectRequest: {
+            provider: string;
+            /** @description Of the sign-in */
+            name: string;
+            /** @description Where the accounts go in the world. The top when missing */
+            place?: string;
         };
         Detection: {
             path: string;
@@ -703,10 +737,13 @@ export interface components {
             path: string;
             directory: string;
             varFile?: string;
-            /** @enum {string} */
-            tool: "opentofu" | "terraform" | "unknown";
+            /**
+             * @description account: read from a provider, not from code
+             * @enum {string}
+             */
+            tool: "opentofu" | "terraform" | "unknown" | "account";
             trusted: boolean;
-            /** @description Chosen by a human when trusting, at most one for each provider */
+            /** @description Chosen by a human when trusting, at most one for each provider. For an account: all the sign-ins that open it */
             connections: components["schemas"]["Connection"][];
             /** @description The place a human put it in */
             place?: string;
@@ -1304,6 +1341,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Discovery"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Access */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountAccess"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    connectAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectRequest"];
+            };
+        };
+        responses: {
+            /** @description The accounts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"][];
                 };
             };
             default: components["responses"]["Problem"];

@@ -312,7 +312,11 @@ func project(p store.Project) Project {
 		out.VarFile = &p.VarFile
 	}
 	for _, c := range p.Connections {
-		out.Connections = append(out.Connections, Connection{Provider: c.Provider, Name: c.Name})
+		x := Connection{Provider: c.Provider, Name: c.Name}
+		if c.Root {
+			x.Root = &c.Root
+		}
+		out.Connections = append(out.Connections, x)
 	}
 	if p.Place != "" {
 		out.Place = &p.Place
@@ -415,9 +419,12 @@ func (s *Server) GetScene(_ context.Context, r GetSceneRequestObject) (GetSceneR
 	return GetScene200JSONResponse(out), err
 }
 
-// current reads the project and ends a trust that was given to other code.
+// current reads the code of a project and ends a trust that was given to other code.
 func (s *Server) current(ctx context.Context, id string) (store.Project, opentofu.StaticResult, model.Graph, error) {
 	p, err := s.Store.Project(id)
+	if err == nil {
+		err = notAccount(p)
+	}
 	if err != nil {
 		return p, opentofu.StaticResult{}, model.Graph{}, err
 	}
@@ -442,6 +449,15 @@ func (s *Server) current(ctx context.Context, id string) (store.Project, opentof
 }
 
 func (s *Server) RefreshProject(ctx context.Context, r RefreshProjectRequestObject) (RefreshProjectResponseObject, error) {
+	if p, err := s.Store.Project(r.ProjectID); err != nil {
+		return nil, err
+	} else if p.Tool == accountTool {
+		if err := s.refreshAccount(ctx, p); err != nil {
+			return nil, err
+		}
+		out, err := s.scene(p.ID)
+		return RefreshProject200JSONResponse(out), err
+	}
 	p, _, g, err := s.current(ctx, r.ProjectID)
 	if err != nil {
 		return nil, err

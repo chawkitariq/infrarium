@@ -21,6 +21,7 @@ type Source struct {
 	ID      string
 	Place   string // where a person put it, or ""
 	Problem string // why it could not be read the last time
+	Account bool   // read from a provider, not from code
 	Graph   model.Graph
 }
 
@@ -144,6 +145,7 @@ func Compose(places []model.Place, items []Item, sources []Source) World {
 			w.Links = append(w.Links, Link{Link: l, Origin: "code"})
 		}
 	}
+	w.join(sources, items)
 	for _, i := range items {
 		if i.Thing != nil {
 			w.Things = append(w.Things, Thing{Thing: *i.Thing, Origin: "hand", Suggested: i.Suggested, Reach: i.Reach})
@@ -178,6 +180,116 @@ func Compose(places []model.Place, items []Item, sources []Source) World {
 	})
 	w.summarize(sources)
 	return w
+}
+
+// join draws once what is both in code and in an account, and links what one
+// source sends elsewhere to what answers there in another.
+func (w *World) join(sources []Source, items []Item) {
+	account, filed := map[string]bool{}, map[string]bool{}
+	for _, s := range sources {
+		account[s.ID], filed[s.ID] = s.Account, s.Place != ""
+	}
+	coded := map[string]int{} // what exists, by its real name
+	for i, t := range w.Things {
+		if t.Real != "" && !account[t.Source] {
+			if _, there := coded[t.Real]; !there {
+				coded[t.Real] = i
+			}
+		}
+	}
+	same, isThing := map[string]string{}, map[string]bool{}
+	for _, t := range w.Things {
+		isThing[t.ID] = true
+		if i, there := coded[t.Real]; t.Real != "" && there && account[t.Source] {
+			same[t.ID] = w.Things[i].ID
+		}
+	}
+	now := func(x string) string {
+		if y, there := same[x]; there {
+			return y
+		}
+		return x
+	}
+	if len(same) > 0 {
+		left := map[string]bool{} // places that may have nothing any more
+		for _, t := range w.Things {
+			if _, twice := same[t.ID]; !twice {
+				continue
+			}
+			c := &w.Things[coded[t.Real]]
+			c.Answers = append(slices.Clone(c.Answers), t.Answers...)
+			// Code rarely says which account it is for. The account knows.
+			if !filed[c.Source] && !isThing[c.Parent] && t.Parent != "" && now(t.Parent) != c.ID {
+				left[c.Parent] = true
+				c.Parent = t.Parent
+			}
+		}
+		w.Things = slices.DeleteFunc(w.Things, func(t Thing) bool { _, twice := same[t.ID]; return twice })
+		for i := range w.Things {
+			t := &w.Things[i]
+			t.Parent, t.Owner = now(t.Parent), now(t.Owner)
+		}
+		w.dropEmpty(left, items)
+	}
+	known, answers := map[string]bool{}, map[string]string{}
+	for _, t := range w.Things {
+		known[t.ID] = true
+		for _, a := range t.Answers {
+			answers[a] = t.ID
+		}
+	}
+	type ends struct{ from, to, kind string }
+	seen, links := map[ends]bool{}, []Link{}
+	for _, l := range w.Links {
+		_, a := same[l.From]
+		_, b := same[l.To]
+		l.From, l.To = now(l.From), now(l.To)
+		k := ends{l.From, l.To, l.Kind}
+		if (a || b) && (seen[k] || l.From == l.To) {
+			continue
+		}
+		seen[k] = true
+		links = append(links, l)
+	}
+	for _, s := range sources {
+		for _, t := range s.Graph.Toward {
+			from, to := now(ThingID(s.ID, t.From)), answers[t.To]
+			if k := (ends{from, to, "routes_to"}); known[from] && to != "" && from != to && !seen[k] {
+				seen[k] = true
+				links = append(links, Link{Link: model.Link{From: from, To: to, Kind: "routes_to", Label: t.Label, Provenance: model.Delayed}, Origin: "code"})
+			}
+		}
+	}
+	w.Links = links
+}
+
+// dropEmpty removes places that only code named, once nothing is in them.
+func (w *World) dropEmpty(some map[string]bool, items []Item) {
+	for len(some) > 0 {
+		used := map[string]bool{}
+		for _, t := range w.Things {
+			used[t.Parent] = true
+		}
+		for _, p := range w.Places {
+			used[p.Parent] = true
+		}
+		for _, i := range items {
+			if i.Thing != nil {
+				used[i.Thing.Parent] = true
+			} else if i.Link != nil {
+				used[i.Link.From], used[i.Link.To] = true, true
+			}
+		}
+		next := map[string]bool{}
+		w.Places = slices.DeleteFunc(w.Places, func(p Place) bool {
+			gone := some[p.ID] && !used[p.ID] && p.Origin == "code"
+			if gone && p.Parent != "" {
+				next[p.Parent] = true
+			}
+			return gone
+		})
+		some = next
+	}
 }
 
 // inside says whether a place, or one that holds it, already is this step.

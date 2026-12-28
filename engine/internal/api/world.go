@@ -32,7 +32,7 @@ func (s *Server) everything() (world.World, []world.Source, []store.Project, err
 			g = model.Graph{}
 			projects[i].Problem = "What was read before is damaged. Read the files again."
 		}
-		sources = append(sources, world.Source{ID: p.ID, Place: p.Place, Problem: projects[i].Problem, Graph: g})
+		sources = append(sources, world.Source{ID: p.ID, Place: p.Place, Problem: projects[i].Problem, Account: p.Tool == accountTool, Graph: g})
 	}
 	items, err := s.Store.Items()
 	if err != nil {

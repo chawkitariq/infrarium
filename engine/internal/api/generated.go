@@ -469,6 +469,7 @@ func (e PlaceKind) Valid() bool {
 
 // Defines values for ProjectTool.
 const (
+	ProjectToolAccount   ProjectTool = "account"
 	ProjectToolOpentofu  ProjectTool = "opentofu"
 	ProjectToolTerraform ProjectTool = "terraform"
 	ProjectToolUnknown   ProjectTool = "unknown"
@@ -477,6 +478,8 @@ const (
 // Valid indicates whether the value is a known member of the ProjectTool enum.
 func (e ProjectTool) Valid() bool {
 	switch e {
+	case ProjectToolAccount:
+		return true
 	case ProjectToolOpentofu:
 		return true
 	case ProjectToolTerraform:
@@ -1095,6 +1098,15 @@ type Access struct {
 // AccessResult direct: a rule lets it in. through: only by passing through other things. none_found: the rules were read and none allows it. unknown: the code does not say enough; the steps then show a way that is not proven
 type AccessResult string
 
+// AccountAccess defines model for AccountAccess.
+type AccountAccess struct {
+	// Command The command line that Infrarium runs
+	Command   string   `json:"command"`
+	Installed bool     `json:"installed"`
+	Names     []string `json:"names"`
+	Provider  string   `json:"provider"`
+}
+
 // Agent defines model for Agent.
 type Agent struct {
 	AddedAt time.Time `json:"addedAt"`
@@ -1201,10 +1213,23 @@ type ChangePreview struct {
 	World World       `json:"world"`
 }
 
+// ConnectRequest defines model for ConnectRequest.
+type ConnectRequest struct {
+	// Name Of the sign-in
+	Name string `json:"name"`
+
+	// Place Where the accounts go in the world. The top when missing
+	Place    *string `json:"place,omitempty"`
+	Provider string  `json:"provider"`
+}
+
 // Connection A sign-in the user already has, by name only
 type Connection struct {
 	Name     string `json:"name"`
 	Provider string `json:"provider"`
+
+	// Root It may do everything in its account, even close it
+	Root *bool `json:"root,omitempty"`
 }
 
 // Costs defines model for Costs.
@@ -1529,7 +1554,7 @@ type Problem struct {
 
 // Project defines model for Project.
 type Project struct {
-	// Connections Chosen by a human when trusting, at most one for each provider
+	// Connections Chosen by a human when trusting, at most one for each provider. For an account: all the sign-ins that open it
 	Connections []Connection `json:"connections"`
 	Directory   string       `json:"directory"`
 	Environment string       `json:"environment"`
@@ -1542,13 +1567,15 @@ type Project struct {
 	Place *string `json:"place,omitempty"`
 
 	// Problem Why it could not be read the last time. What is shown is older
-	Problem *string     `json:"problem,omitempty"`
+	Problem *string `json:"problem,omitempty"`
+
+	// Tool account: read from a provider, not from code
 	Tool    ProjectTool `json:"tool"`
 	Trusted bool        `json:"trusted"`
 	VarFile *string     `json:"varFile,omitempty"`
 }
 
-// ProjectTool defines model for Project.Tool.
+// ProjectTool account: read from a provider, not from code
 type ProjectTool string
 
 // Provenance defines model for Provenance.
@@ -1929,6 +1956,9 @@ type GetWorldParams struct {
 	Within *string `form:"within,omitempty" json:"within,omitempty"`
 }
 
+// ConnectAccountJSONRequestBody defines body for ConnectAccount for application/json ContentType.
+type ConnectAccountJSONRequestBody = ConnectRequest
+
 // AddAgentJSONRequestBody defines body for AddAgent for application/json ContentType.
 type AddAgentJSONRequestBody = NewAgent
 
@@ -1985,6 +2015,12 @@ type ServerInterface interface {
 	// ExplainAccess Whether one thing can reach another, according to the code
 	// (GET /v1/access)
 	ExplainAccess(w http.ResponseWriter, r *http.Request, params ExplainAccessParams)
+	// ListAccounts For each provider that can be read, whether its command line is here, and the names of its sign-ins
+	// (GET /v1/accounts)
+	ListAccounts(w http.ResponseWriter, r *http.Request)
+	// ConnectAccount Read the accounts that a sign-in opens, without changing anything there. An account that is already known gets one more key
+	// (POST /v1/accounts)
+	ConnectAccount(w http.ResponseWriter, r *http.Request)
 	// ListActivity Who did what, to what and when. What was refused is there too
 	// (GET /v1/activity)
 	ListActivity(w http.ResponseWriter, r *http.Request, params ListActivityParams)
@@ -2171,6 +2207,34 @@ func (siw *ServerInterfaceWrapper) ExplainAccess(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ExplainAccess(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAccounts operation middleware
+func (siw *ServerInterfaceWrapper) ListAccounts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAccounts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConnectAccount operation middleware
+func (siw *ServerInterfaceWrapper) ConnectAccount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConnectAccount(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3308,6 +3372,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/status", wrapper.GetStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/discover", wrapper.Discover)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/accounts", wrapper.ListAccounts)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/accounts", wrapper.ConnectAccount)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/detect", wrapper.Detect)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/projects", wrapper.ListProjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects", wrapper.ImportProject)
@@ -3387,6 +3453,83 @@ type ExplainAccessdefaultJSONResponse struct {
 }
 
 func (response ExplainAccessdefaultJSONResponse) VisitExplainAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccountsRequestObject struct {
+}
+
+type ListAccountsResponseObject interface {
+	VisitListAccountsResponse(w http.ResponseWriter) error
+}
+
+type ListAccounts200JSONResponse []AccountAccess
+
+func (response ListAccounts200JSONResponse) VisitListAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccountsdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAccountsdefaultJSONResponse) VisitListAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConnectAccountRequestObject struct {
+	Body *ConnectAccountJSONRequestBody
+}
+
+type ConnectAccountResponseObject interface {
+	VisitConnectAccountResponse(w http.ResponseWriter) error
+}
+
+type ConnectAccount200JSONResponse []Project
+
+func (response ConnectAccount200JSONResponse) VisitConnectAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConnectAccountdefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ConnectAccountdefaultJSONResponse) VisitConnectAccountResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -5186,6 +5329,12 @@ type StrictServerInterface interface {
 	// ExplainAccess Whether one thing can reach another, according to the code
 	// (GET /v1/access)
 	ExplainAccess(ctx context.Context, request ExplainAccessRequestObject) (ExplainAccessResponseObject, error)
+	// ListAccounts For each provider that can be read, whether its command line is here, and the names of its sign-ins
+	// (GET /v1/accounts)
+	ListAccounts(ctx context.Context, request ListAccountsRequestObject) (ListAccountsResponseObject, error)
+	// ConnectAccount Read the accounts that a sign-in opens, without changing anything there. An account that is already known gets one more key
+	// (POST /v1/accounts)
+	ConnectAccount(ctx context.Context, request ConnectAccountRequestObject) (ConnectAccountResponseObject, error)
 	// ListActivity Who did what, to what and when. What was refused is there too
 	// (GET /v1/activity)
 	ListActivity(ctx context.Context, request ListActivityRequestObject) (ListActivityResponseObject, error)
@@ -5387,6 +5536,61 @@ func (sh *strictHandler) ExplainAccess(w http.ResponseWriter, r *http.Request, p
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExplainAccessResponseObject); ok {
 		if err := validResponse.VisitExplainAccessResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAccounts operation middleware
+func (sh *strictHandler) ListAccounts(w http.ResponseWriter, r *http.Request) {
+	var request ListAccountsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAccounts(ctx, request.(ListAccountsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAccounts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAccountsResponseObject); ok {
+		if err := validResponse.VisitListAccountsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConnectAccount operation middleware
+func (sh *strictHandler) ConnectAccount(w http.ResponseWriter, r *http.Request) {
+	var request ConnectAccountRequestObject
+
+	var body ConnectAccountJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConnectAccount(ctx, request.(ConnectAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConnectAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConnectAccountResponseObject); ok {
+		if err := validResponse.VisitConnectAccountResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
