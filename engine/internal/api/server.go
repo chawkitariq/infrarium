@@ -48,8 +48,9 @@ type Server struct {
 	seen    map[string]time.Time // the last call of each agent that was kept
 	shown   Shown
 
-	mu   sync.Mutex
-	busy map[string]bool // projects being compared
+	mu     sync.Mutex
+	busy   map[string]bool           // projects being compared
+	drafts map[string]opentofu.Draft // code that was written and not kept yet
 
 	items sync.Mutex // one change of the tree at a time
 	edits sync.Mutex // one change that can be undone at a time. Taken before items
@@ -60,7 +61,7 @@ type Server struct {
 }
 
 func NewServer(s *store.Store, workDir string) *Server {
-	return &Server{Store: s, WorkDir: workDir, callers: map[[32]byte]policy.Caller{}, seen: map[string]time.Time{}, shown: Shown{Ids: []string{}}, busy: map[string]bool{}, work: map[string]Work{}}
+	return &Server{Store: s, WorkDir: workDir, callers: map[[32]byte]policy.Caller{}, seen: map[string]time.Time{}, shown: Shown{Ids: []string{}}, busy: map[string]bool{}, drafts: map[string]opentofu.Draft{}, work: map[string]Work{}}
 }
 
 // Issue creates a token for a caller. Only its hash is kept.

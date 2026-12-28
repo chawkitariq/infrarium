@@ -127,6 +127,34 @@ paths:
       responses:
         "200": { description: The account, content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/projects/{projectId}/code:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      operationId: getCode
+      summary: The code that was last written for an account, until it is kept or Infrarium closes
+      responses:
+        "200": { description: The code and its proof, content: { application/json: { schema: { $ref: "#/components/schemas/CodeDraft" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: writeCode
+      summary: >
+        Write the code of what an account was read to hold, and prove with a plan that it changes nothing.
+        What cannot be proven is left out. Nothing is applied, and nothing is written outside Infrarium
+      responses:
+        "200": { description: The code and its proof, content: { application/json: { schema: { $ref: "#/components/schemas/CodeDraft" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/projects/{projectId}/keep-code:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      operationId: keepCode
+      x-human-only: true
+      summary: Put the code that was written in a new or empty folder of this computer, and follow it from there
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [folder], properties: { folder: { type: string } } } } }
+      responses:
+        "200": { description: The project, content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/projects/{projectId}/compare:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     post:
@@ -561,6 +589,16 @@ components:
         place: { type: string, description: The place a human put it in }
         problem: { type: string, description: Why it could not be read the last time. What is shown is older }
         importedAt: { type: string, format: date-time }
+    CodeDraft:
+      type: object
+      description: The plan of this code attaches what exists, and creates, changes and destroys nothing. Otherwise there is no draft
+      required: [files, things, left, untold, writtenAt]
+      properties:
+        files: { type: array, items: { type: object, required: [name, text], properties: { name: { type: string }, text: { type: string } } } }
+        things: { type: array, items: { type: string }, description: What is in the code }
+        left: { type: array, items: { type: object, required: [id, name, why], properties: { id: { type: string }, name: { type: string }, why: { type: string } } }, description: "What stays seen only, and why" }
+        untold: { type: array, items: { type: string }, description: "Values that stay as they are without being in the code, such as aws_lambda_function.mail: environment" }
+        writtenAt: { type: string, format: date-time }
     TrustRequest:
       type: object
       properties:

@@ -1222,6 +1222,28 @@ type ChangePreview struct {
 	World World       `json:"world"`
 }
 
+// CodeDraft The plan of this code attaches what exists, and creates, changes and destroys nothing. Otherwise there is no draft
+type CodeDraft struct {
+	Files []struct {
+		Name string `json:"name"`
+		Text string `json:"text"`
+	} `json:"files"`
+
+	// Left What stays seen only, and why
+	Left []struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+		Why  string `json:"why"`
+	} `json:"left"`
+
+	// Things What is in the code
+	Things []string `json:"things"`
+
+	// Untold Values that stay as they are without being in the code, such as aws_lambda_function.mail: environment
+	Untold    []string  `json:"untold"`
+	WrittenAt time.Time `json:"writtenAt"`
+}
+
 // ConnectRequest defines model for ConnectRequest.
 type ConnectRequest struct {
 	// Name Of the sign-in
@@ -1968,6 +1990,11 @@ type ForgetKeyJSONBody struct {
 	Name string `json:"name"`
 }
 
+// KeepCodeJSONBody defines body for KeepCode for application/json ContentType.
+type KeepCodeJSONBody struct {
+	Folder string `json:"folder"`
+}
+
 // GetWorldParams defines parameters for GetWorld.
 type GetWorldParams struct {
 	// Within Only this place, or this network, and what it holds
@@ -2000,6 +2027,9 @@ type ImportProjectJSONRequestBody = ImportRequest
 
 // ForgetKeyJSONRequestBody defines body for ForgetKey for application/json ContentType.
 type ForgetKeyJSONRequestBody ForgetKeyJSONBody
+
+// KeepCodeJSONRequestBody defines body for KeepCode for application/json ContentType.
+type KeepCodeJSONRequestBody KeepCodeJSONBody
 
 // MoveProjectJSONRequestBody defines body for MoveProject for application/json ContentType.
 type MoveProjectJSONRequestBody = MoveRequest
@@ -2111,12 +2141,21 @@ type ServerInterface interface {
 	// RemoveProject Forget a project. Its files, and what it manages, stay as they are
 	// (DELETE /v1/projects/{projectId})
 	RemoveProject(w http.ResponseWriter, r *http.Request, projectID ProjectID)
+	// GetCode The code that was last written for an account, until it is kept or Infrarium closes
+	// (GET /v1/projects/{projectId}/code)
+	GetCode(w http.ResponseWriter, r *http.Request, projectID ProjectID)
+	// WriteCode Write the code of what an account was read to hold, and prove with a plan that it changes nothing. What cannot be proven is left out. Nothing is applied, and nothing is written outside Infrarium
+	// (POST /v1/projects/{projectId}/code)
+	WriteCode(w http.ResponseWriter, r *http.Request, projectID ProjectID)
 	// CompareProject Plan in a private copy, to compare the code with what exists. Applies nothing
 	// (POST /v1/projects/{projectId}/compare)
 	CompareProject(w http.ResponseWriter, r *http.Request, projectID ProjectID)
 	// ForgetKey Stop reading an account with one of its sign-ins. The sign-in itself stays on this computer
 	// (POST /v1/projects/{projectId}/forget-key)
 	ForgetKey(w http.ResponseWriter, r *http.Request, projectID ProjectID)
+	// KeepCode Put the code that was written in a new or empty folder of this computer, and follow it from there
+	// (POST /v1/projects/{projectId}/keep-code)
+	KeepCode(w http.ResponseWriter, r *http.Request, projectID ProjectID)
 	// MoveProject Put a project inside a place, or at the top. Only the view changes
 	// (PUT /v1/projects/{projectId}/place)
 	MoveProject(w http.ResponseWriter, r *http.Request, projectID ProjectID)
@@ -2813,6 +2852,58 @@ func (siw *ServerInterfaceWrapper) RemoveProject(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetCode operation middleware
+func (siw *ServerInterfaceWrapper) GetCode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectID ProjectID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCode(w, r, projectID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WriteCode operation middleware
+func (siw *ServerInterfaceWrapper) WriteCode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectID ProjectID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WriteCode(w, r, projectID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CompareProject operation middleware
 func (siw *ServerInterfaceWrapper) CompareProject(w http.ResponseWriter, r *http.Request) {
 
@@ -2856,6 +2947,32 @@ func (siw *ServerInterfaceWrapper) ForgetKey(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ForgetKey(w, r, projectID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// KeepCode operation middleware
+func (siw *ServerInterfaceWrapper) KeepCode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectID ProjectID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.KeepCode(w, r, projectID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3433,6 +3550,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects/{projectId}/refresh", wrapper.RefreshProject)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects/{projectId}/trust", wrapper.TrustProject)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects/{projectId}/forget-key", wrapper.ForgetKey)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/projects/{projectId}/code", wrapper.GetCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects/{projectId}/code", wrapper.WriteCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects/{projectId}/keep-code", wrapper.KeepCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects/{projectId}/compare", wrapper.CompareProject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/world", wrapper.GetWorld)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/world/items", wrapper.AddItem)
@@ -4480,6 +4600,84 @@ func (response RemoveProjectdefaultJSONResponse) VisitRemoveProjectResponse(w ht
 	return err
 }
 
+type GetCodeRequestObject struct {
+	ProjectID ProjectID `json:"projectId"`
+}
+
+type GetCodeResponseObject interface {
+	VisitGetCodeResponse(w http.ResponseWriter) error
+}
+
+type GetCode200JSONResponse CodeDraft
+
+func (response GetCode200JSONResponse) VisitGetCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCodedefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetCodedefaultJSONResponse) VisitGetCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WriteCodeRequestObject struct {
+	ProjectID ProjectID `json:"projectId"`
+}
+
+type WriteCodeResponseObject interface {
+	VisitWriteCodeResponse(w http.ResponseWriter) error
+}
+
+type WriteCode200JSONResponse CodeDraft
+
+func (response WriteCode200JSONResponse) VisitWriteCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WriteCodedefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response WriteCodedefaultJSONResponse) VisitWriteCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CompareProjectRequestObject struct {
 	ProjectID ProjectID `json:"projectId"`
 }
@@ -4548,6 +4746,46 @@ type ForgetKeydefaultJSONResponse struct {
 }
 
 func (response ForgetKeydefaultJSONResponse) VisitForgetKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type KeepCodeRequestObject struct {
+	ProjectID ProjectID `json:"projectId"`
+	Body      *KeepCodeJSONRequestBody
+}
+
+type KeepCodeResponseObject interface {
+	VisitKeepCodeResponse(w http.ResponseWriter) error
+}
+
+type KeepCode200JSONResponse Project
+
+func (response KeepCode200JSONResponse) VisitKeepCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type KeepCodedefaultJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response KeepCodedefaultJSONResponse) VisitKeepCodeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -5495,12 +5733,21 @@ type StrictServerInterface interface {
 	// RemoveProject Forget a project. Its files, and what it manages, stay as they are
 	// (DELETE /v1/projects/{projectId})
 	RemoveProject(ctx context.Context, request RemoveProjectRequestObject) (RemoveProjectResponseObject, error)
+	// GetCode The code that was last written for an account, until it is kept or Infrarium closes
+	// (GET /v1/projects/{projectId}/code)
+	GetCode(ctx context.Context, request GetCodeRequestObject) (GetCodeResponseObject, error)
+	// WriteCode Write the code of what an account was read to hold, and prove with a plan that it changes nothing. What cannot be proven is left out. Nothing is applied, and nothing is written outside Infrarium
+	// (POST /v1/projects/{projectId}/code)
+	WriteCode(ctx context.Context, request WriteCodeRequestObject) (WriteCodeResponseObject, error)
 	// CompareProject Plan in a private copy, to compare the code with what exists. Applies nothing
 	// (POST /v1/projects/{projectId}/compare)
 	CompareProject(ctx context.Context, request CompareProjectRequestObject) (CompareProjectResponseObject, error)
 	// ForgetKey Stop reading an account with one of its sign-ins. The sign-in itself stays on this computer
 	// (POST /v1/projects/{projectId}/forget-key)
 	ForgetKey(ctx context.Context, request ForgetKeyRequestObject) (ForgetKeyResponseObject, error)
+	// KeepCode Put the code that was written in a new or empty folder of this computer, and follow it from there
+	// (POST /v1/projects/{projectId}/keep-code)
+	KeepCode(ctx context.Context, request KeepCodeRequestObject) (KeepCodeResponseObject, error)
 	// MoveProject Put a project inside a place, or at the top. Only the view changes
 	// (PUT /v1/projects/{projectId}/place)
 	MoveProject(ctx context.Context, request MoveProjectRequestObject) (MoveProjectResponseObject, error)
@@ -6319,6 +6566,58 @@ func (sh *strictHandler) RemoveProject(w http.ResponseWriter, r *http.Request, p
 	}
 }
 
+// GetCode operation middleware
+func (sh *strictHandler) GetCode(w http.ResponseWriter, r *http.Request, projectID ProjectID) {
+	var request GetCodeRequestObject
+
+	request.ProjectID = projectID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCode(ctx, request.(GetCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCodeResponseObject); ok {
+		if err := validResponse.VisitGetCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WriteCode operation middleware
+func (sh *strictHandler) WriteCode(w http.ResponseWriter, r *http.Request, projectID ProjectID) {
+	var request WriteCodeRequestObject
+
+	request.ProjectID = projectID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WriteCode(ctx, request.(WriteCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WriteCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WriteCodeResponseObject); ok {
+		if err := validResponse.VisitWriteCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CompareProject operation middleware
 func (sh *strictHandler) CompareProject(w http.ResponseWriter, r *http.Request, projectID ProjectID) {
 	var request CompareProjectRequestObject
@@ -6371,6 +6670,39 @@ func (sh *strictHandler) ForgetKey(w http.ResponseWriter, r *http.Request, proje
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ForgetKeyResponseObject); ok {
 		if err := validResponse.VisitForgetKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// KeepCode operation middleware
+func (sh *strictHandler) KeepCode(w http.ResponseWriter, r *http.Request, projectID ProjectID) {
+	var request KeepCodeRequestObject
+
+	request.ProjectID = projectID
+
+	var body KeepCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.KeepCode(ctx, request.(KeepCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "KeepCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(KeepCodeResponseObject); ok {
+		if err := validResponse.VisitKeepCodeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

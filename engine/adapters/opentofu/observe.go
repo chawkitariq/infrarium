@@ -1,6 +1,7 @@
 package opentofu
 
 import (
+	"cmp"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -20,6 +21,7 @@ type Found struct {
 	// address on the internet.
 	Also   []string
 	Values map[string]any
+	Import string // how a tool for code asks for it, when that is not its ID
 	// Implied is how things are by default, such as the main route table of a
 	// subnet. It helps to understand the rest and is not drawn.
 	Implied bool
@@ -35,7 +37,7 @@ type Reading struct {
 // Observe draws what exists in an account.
 func Observe(account string, got Reading, now time.Time) model.Graph {
 	found := got.Found
-	ids, answers, real := map[string]Linked{}, map[string][]string{}, map[string]string{}
+	ids, answers, real, from := map[string]Linked{}, map[string][]string{}, map[string]string{}, map[string]string{}
 	address := func(f Found) string {
 		a := f.Type + "." + f.ID
 		if f.Region != "" { // the same name may exist in two regions
@@ -76,6 +78,7 @@ func Observe(account string, got Reading, now time.Time) model.Graph {
 		}
 		slices.Sort(r.Uses)
 		implied[r.Address], real[r.Address] = f.Implied, realID(f.Type, f.ID, arn(f.Also), word(f.Values["account_id"]))
+		from[r.Address] = cmp.Or(f.Import, f.ID)
 		rs = append(rs, r)
 	}
 	g := BuildGraph(rs, got.Notes)
@@ -84,7 +87,7 @@ func Observe(account string, got Reading, now time.Time) model.Graph {
 	g.Links = slices.DeleteFunc(g.Links, func(l model.Link) bool { return implied[l.From] || implied[l.To] })
 	for i := range g.Things {
 		t := &g.Things[i]
-		t.Address, t.Real, t.Answers = "", real[t.ID], answers[t.ID]
+		t.Address, t.Real, t.Answers, t.Import = "", real[t.ID], answers[t.ID], from[t.ID]
 		if t.ID != InternetID {
 			t.Provenance = model.Delayed
 		}

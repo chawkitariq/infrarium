@@ -55,6 +55,8 @@ type Thing struct {
 	// account is drawn once. Answers lists its addresses on the internet.
 	Real    string   `json:"real,omitempty"`
 	Answers []string `json:"answers,omitempty"`
+	// Import is how a tool for code asks for it, to attach what exists.
+	Import string `json:"import,omitempty"`
 }
 
 // Toward is a link to something that another source may know.

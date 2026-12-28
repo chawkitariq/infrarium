@@ -101,14 +101,7 @@ func Compare(ctx context.Context, o CompareOptions, static []Resource) ([]Resour
 	if err != nil {
 		return nil, nil, err
 	}
-	defer func() { // created just above; it may hold secrets
-		for range 20 { // on Windows, a program that just ended can hold a file for a moment
-			if os.RemoveAll(work) == nil {
-				return
-			}
-			time.Sleep(100 * time.Millisecond)
-		}
-	}()
+	defer removeSoon(work) // created just above; it may hold secrets
 	project := filepath.Join(work, "project")
 	c := copier{root: o.Root, to: project, data: filepath.Dir(o.WorkDir)}
 	if err := c.copy(); err != nil {
@@ -119,23 +112,8 @@ func Compare(ctx context.Context, o CompareOptions, static []Resource) ([]Resour
 		return nil, nil, err
 	}
 	dir := filepath.Join(project, filepath.FromSlash(o.Directory))
-	env := append(environment(o.Variables), "TF_IN_AUTOMATION=1", "CHECKPOINT_DISABLE=1", "TF_INPUT=0",
-		"TF_PLUGIN_CACHE_DIR="+filepath.Join(o.WorkDir, "providers"), "TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE=1")
-
-	run := func(step string, args ...string) ([]byte, error) {
-		cmd := exec.CommandContext(ctx, tool, args...)
-		cmd.Dir, cmd.Env = dir, env
-		var stdout, stderr bytes.Buffer
-		cmd.Stdout, cmd.Stderr = &stdout, &stderr
-		cmd.WaitDelay = 5 * time.Second // providers can outlive the tool
-		if err := cmd.Run(); err != nil {
-			if ctx.Err() != nil {
-				return nil, fmt.Errorf("%s took too long and was stopped", step)
-			}
-			return nil, fmt.Errorf("%s failed: %s", step, summary(stderr.Bytes()))
-		}
-		return stdout.Bytes(), nil
-	}
+	env := toolEnvironment(o.WorkDir, o.Variables)
+	run := func(step string, args ...string) ([]byte, error) { return runTool(ctx, tool, dir, env, step, args...) }
 	initArgs := []string{"init", "-input=false", "-no-color"}
 	if _, err := os.Stat(filepath.Join(dir, ".terraform.lock.hcl")); err == nil {
 		initArgs = append(initArgs, "-lockfile=readonly")
@@ -173,6 +151,35 @@ func Compare(ctx context.Context, o CompareOptions, static []Resource) ([]Resour
 		notes = append(notes, "Compared with the state this folder is set up for, using the values in "+o.VarFile+". If each environment has its own state, check that the right one is set up.")
 	}
 	return merged, notes, nil
+}
+
+func toolEnvironment(work string, variables []string) []string {
+	return append(environment(variables), "TF_IN_AUTOMATION=1", "CHECKPOINT_DISABLE=1", "TF_INPUT=0",
+		"TF_PLUGIN_CACHE_DIR="+filepath.Join(work, "providers"), "TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE=1")
+}
+
+func runTool(ctx context.Context, tool, dir string, env []string, step string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, tool, args...)
+	cmd.Dir, cmd.Env = dir, env
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	cmd.WaitDelay = 5 * time.Second // providers can outlive the tool
+	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return nil, fmt.Errorf("%s took too long and was stopped", step)
+		}
+		return nil, fmt.Errorf("%s failed: %s", step, summary(stderr.Bytes()))
+	}
+	return stdout.Bytes(), nil
+}
+
+func removeSoon(work string) {
+	for range 20 { // on Windows, a program that just ended can hold a file for a moment
+		if os.RemoveAll(work) == nil {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 // adoptBackend gives the private copy the state settings that the user's own

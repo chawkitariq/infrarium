@@ -37,6 +37,8 @@ const usage = `Usage: infrarium [--data-dir DIR] <command> [--json]
   accounts                      List what can be read of AWS and Cloudflare, and the accesses on this computer
   read-account PROVIDER ACCESS [PLACE]  Read the account it opens, without changing anything there (human only)
   forget-key PROJECT ACCESS     Stop reading an account with one of its accesses (human only)
+  write-code ACCOUNT            Write the code of what the account holds, and prove that it changes nothing
+  keep-code ACCOUNT FOLDER      Put that code in a new or empty folder (human only)
   detect FOLDER                 Look for projects in a folder
   import FOLDER [ENVIRONMENT]   Import a project, read only
   world [PLACE]                 Show the whole infrastructure, or one part of it
@@ -424,6 +426,32 @@ func (c client) run(cmd string, a []string) error {
 			fmt.Fprintf(w, "%s\t%s / %s\n", p.ID, p.Name, p.Environment)
 		}
 		return nil
+	case "write-code":
+		if err := need(1, "an account"); err != nil {
+			return err
+		}
+		var d api.CodeDraft
+		if err := c.call("agent", "POST", "/v1/projects/"+a[0]+"/code", nil, &d); err != nil || c.json {
+			return err
+		}
+		fmt.Fprintf(w, "%d in the code. Nothing real would be created, changed or destroyed.\n", len(d.Things))
+		for _, l := range d.Left {
+			fmt.Fprintf(w, "left out\t%s\t%s\n", l.Name, l.Why)
+		}
+		return nil
+	case "keep-code":
+		if err := need(2, "an account and a folder"); err != nil {
+			return err
+		}
+		if err := human("The code will be put in this folder.", "keep-code"); err != nil {
+			return err
+		}
+		dir, err := filepath.Abs(a[1])
+		if err != nil {
+			return err
+		}
+		var p api.Project
+		return c.call("human", "POST", "/v1/projects/"+a[0]+"/keep-code", map[string]string{"folder": dir}, &p)
 	case "forget-key":
 		if err := need(2, "an account and an access"); err != nil {
 			return err

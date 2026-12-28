@@ -447,7 +447,7 @@ func (r *reader) network(ctx context.Context, in string) {
 				main[x.VPC] = x.ID
 			} else if u.Subnet != "" {
 				own[u.Subnet] = true
-				r.add(opentofu.Found{Type: "aws_route_table_association", ID: u.ID, Region: in, Values: map[string]any{"subnet_id": u.Subnet, "route_table_id": x.ID}})
+				r.add(opentofu.Found{Type: "aws_route_table_association", ID: u.ID, Region: in, Import: u.Subnet + "/" + x.ID, Values: map[string]any{"subnet_id": u.Subnet, "route_table_id": x.ID}})
 			}
 		}
 	}
@@ -510,7 +510,7 @@ func (r *reader) servers(ctx context.Context, in string) {
 			if d.Device == x.Root { // it is made and removed with the server
 				system[d.Volume] = true
 			} else if d.Volume != "" {
-				r.add(opentofu.Found{Type: "aws_volume_attachment", ID: d.Volume + "-" + x.ID, Region: in, Values: map[string]any{"instance_id": x.ID, "volume_id": d.Volume}})
+				r.add(opentofu.Found{Type: "aws_volume_attachment", ID: d.Volume + "-" + x.ID, Region: in, Import: d.Device + ":" + d.Volume + ":" + x.ID, Values: map[string]any{"instance_id": x.ID, "volume_id": d.Volume}})
 			}
 		}
 	}
@@ -549,7 +549,7 @@ func (r *reader) balancers(ctx context.Context, in string) {
 		Subnets, Groups              []string
 	}](ctx, r, "Load balancers", in, "elbv2 describe-load-balancers")
 	for _, x := range list {
-		r.add(opentofu.Found{Type: "aws_lb", ID: x.Name, Region: in, Also: []string{x.ARN, x.DNS, "dualstack." + x.DNS}, Values: map[string]any{"name": x.Name, "load_balancer_type": x.Type, "internal": x.Scheme == "internal", "subnets": x.Subnets, "security_groups": x.Groups}})
+		r.add(opentofu.Found{Type: "aws_lb", ID: x.Name, Region: in, Import: x.ARN, Also: []string{x.ARN, x.DNS, "dualstack." + x.DNS}, Values: map[string]any{"name": x.Name, "load_balancer_type": x.Type, "internal": x.Scheme == "internal", "subnets": x.Subnets, "security_groups": x.Groups}})
 		for _, l := range get[struct {
 			ARN, Protocol string
 			Port          int
@@ -636,7 +636,7 @@ func (r *reader) functions(ctx context.Context, in string) {
 
 func (r *reader) containers(ctx context.Context, in string) {
 	for _, c := range get[string](ctx, r, "Container clusters", in, "ecs list-clusters") {
-		r.add(opentofu.Found{Type: "aws_ecs_cluster", ID: c, Region: in, Values: map[string]any{"name": last(c)}})
+		r.add(opentofu.Found{Type: "aws_ecs_cluster", ID: c, Region: in, Import: last(c), Values: map[string]any{"name": last(c)}})
 		names := get[string](ctx, r, "Container services", in, "ecs list-services", "--cluster", c)
 		for some := range slices.Chunk(names, 10) {
 			for _, x := range get[struct {
@@ -648,7 +648,7 @@ func (r *reader) containers(ctx context.Context, in string) {
 				if len(x.Subnets) > 0 {
 					v["network_configuration"] = []any{map[string]any{"subnets": x.Subnets, "security_groups": x.Groups}}
 				}
-				r.add(opentofu.Found{Type: "aws_ecs_service", ID: x.ARN, Region: in, Values: v})
+				r.add(opentofu.Found{Type: "aws_ecs_service", ID: x.ARN, Region: in, Import: last(c) + "/" + x.Name, Values: v})
 			}
 		}
 	}

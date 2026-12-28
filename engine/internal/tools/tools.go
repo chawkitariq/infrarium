@@ -222,6 +222,8 @@ var All = []Tool{
 		Description: "Forget a source of code. Its files and what they run stay as they are. The person can undo it, and then has to trust it again to compare."}, removeProject),
 	tool(Tool{Name: "project_compare", Title: "Compare code and reality", Covers: []string{"compareProject"},
 		Description: "Compare a project's code with what really exists, with a plan in a private copy. Applies nothing. A human must have trusted the project first. It can take minutes."}, compare),
+	tool(Tool{Name: "code_write", Title: "Write the code of an account", Covers: []string{"writeCode", "getCode"},
+		Description: "Write the OpenTofu code of what an account was read to hold, and prove with a plan that it changes nothing. What cannot be proven is listed and left out. Nothing is applied or kept: the person looks at it in Infrarium and keeps it. It can take many minutes. With last, it only shows what was written before."}, writeCode),
 }
 
 // NotTools says why an operation has no tool. A test checks that each
@@ -881,6 +883,36 @@ func scene(ctx context.Context, call Call, project, what string) (string, error)
 
 func refresh(ctx context.Context, call Call, in projectIn) (string, error) {
 	return scene(ctx, call, in.Project, "refresh")
+}
+
+type codeIn struct {
+	Project string `json:"project" jsonschema:"The id of the account, as in projects_list"`
+	Last    bool   `json:"last,omitempty" jsonschema:"Only show the code that was written last"`
+}
+
+func writeCode(ctx context.Context, call Call, in codeIn) (string, error) {
+	method := "POST"
+	if in.Last {
+		method = "GET"
+	}
+	var d api.CodeDraft
+	if err := call(ctx, method, "/v1/projects/"+url.PathEscape(in.Project)+"/code", nil, &d); err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%d in the code. A plan of it creates, changes and destroys nothing.\n", len(d.Things))
+	for _, l := range d.Left {
+		fmt.Fprintf(&b, "Left out: %s, %s\n", l.Name, l.Why)
+	}
+	for _, u := range d.Untold {
+		fmt.Fprintf(&b, "Stays as it is, not said in the code: %s\n", u)
+	}
+	for _, f := range d.Files {
+		if strings.HasSuffix(f.Name, ".tf") {
+			fmt.Fprintf(&b, "\n%s\n%s", f.Name, f.Text)
+		}
+	}
+	return b.String(), nil
 }
 
 func compare(ctx context.Context, call Call, in projectIn) (string, error) {

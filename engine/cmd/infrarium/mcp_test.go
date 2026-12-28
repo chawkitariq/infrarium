@@ -40,7 +40,7 @@ func TestAnAgentOverMCP(t *testing.T) {
 	}
 	defer s.Close()
 	list, err := s.ListTools(t.Context(), nil)
-	if err != nil || len(list.Tools) != 27 {
+	if err != nil || len(list.Tools) != 28 {
 		t.Fatal(list, err)
 	}
 	use := func(name string, args map[string]any) (string, bool) {
@@ -183,7 +183,7 @@ func TestAnAgentOverHTTP(t *testing.T) {
 		}
 		defer s.Close()
 		list, err := s.ListTools(t.Context(), nil)
-		if err != nil || len(list.Tools) != 27 {
+		if err != nil || len(list.Tools) != 28 {
 			t.Fatal(list, err)
 		}
 		r, err := s.CallTool(t.Context(), &mcp.CallToolParams{Name: "world_overview"})

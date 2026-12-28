@@ -203,6 +203,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{projectId}/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        /** The code that was last written for an account, until it is kept or Infrarium closes */
+        get: operations["getCode"];
+        put?: never;
+        /** Write the code of what an account was read to hold, and prove with a plan that it changes nothing. What cannot be proven is left out. Nothing is applied, and nothing is written outside Infrarium */
+        post: operations["writeCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/keep-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put the code that was written in a new or empty folder of this computer, and follow it from there */
+        post: operations["keepCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{projectId}/compare": {
         parameters: {
             query?: never;
@@ -772,6 +811,25 @@ export interface components {
             problem?: string;
             /** Format: date-time */
             importedAt: string;
+        };
+        /** @description The plan of this code attaches what exists, and creates, changes and destroys nothing. Otherwise there is no draft */
+        CodeDraft: {
+            files: {
+                name: string;
+                text: string;
+            }[];
+            /** @description What is in the code */
+            things: string[];
+            /** @description What stays seen only, and why */
+            left: {
+                id: string;
+                name: string;
+                why: string;
+            }[];
+            /** @description Values that stay as they are without being in the code, such as aws_lambda_function.mail: environment */
+            untold: string[];
+            /** Format: date-time */
+            writtenAt: string;
         };
         TrustRequest: {
             /** @description At most one for each provider. Without one, the project's own setting is used */
@@ -1628,6 +1686,81 @@ export interface operations {
         };
         responses: {
             /** @description The account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The code and its proof */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeDraft"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    writeCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The code and its proof */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeDraft"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    keepCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    folder: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The project */
             200: {
                 headers: {
                     [name: string]: unknown;
