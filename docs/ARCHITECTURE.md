@@ -1,9 +1,7 @@
 # Architecture
 
-Status: **approved** 2026-12-26 (Milestone 0).
+Status: **approved** 2026-12-26 (Milestone 0), then updated with the decisions made since.
 Companions: [data model](DATA-MODEL.md), [threat model](THREAT-MODEL.md), [stack](STACK.md), [stories](STORIES.md), [performance test](PERFORMANCE-TEST.md), [decisions](DECISIONS.md), [as code or directly](CODE-OR-DIRECT.md) (proposed 2026-12-28).
-
-Milestone numbers in this document are those of Milestone 0. Since [D-43](DECISIONS.md), what was 3, 4, 5 and 6 is 4, 5, 6 and 7.
 
 ## 1. Shape
 
@@ -11,7 +9,7 @@ One Go executable, `infrarium`, plays every non-visual role. The desktop app is 
 
 ```
 Agent of Infrarium (your AI key or a local model) ┐
-Desktop app (Electron) ───────────────────────────┼─ HTTP + WebSocket ─> ENGINE ─> adapters ─> tofu, aws, ssh ─> infrastructure
+Desktop app (Electron) ───────────────────────────┼─ HTTP + WebSocket ─> ENGINE ─> adapters ─> tofu, cloud CLIs, ssh ─> infrastructure
 Terminal ────────────────────────> infrarium ... ─┤                        │
 Option: Claude Code, Codex, ... ──MCP over HTTP───┘                        │
                                                                            └─ SQLite: journal, audit, rules, approvals
@@ -36,7 +34,7 @@ The engine refuses them to any agent token, on every surface: API, CLI and MCP. 
 - **Runner**: the same engine as a system service on a server the user owns. It also listens on loopback only. The desktop reaches it through an SSH tunnel built from the user's own SSH config, so there is no new open port or certificate to manage.
 - **One governing engine per environment.** Autonomy and approvals live in one place. Moving an environment to a runner is an explicit handover; the old engine becomes read-only for it. If two engines act anyway, the state lock and the stale-plan check still protect the infrastructure.
 
-**Open, to settle before Milestone 5:** how the desktop app first obtains its token from a runner. The SSH tunnel proves access to the server, not which human is asking, so the pairing step still has to be designed.
+**Open, to settle before Milestone 6:** how the desktop app first obtains its token from a runner. The SSH tunnel proves access to the server, not which human is asking, so the pairing step still has to be designed.
 
 ### Where credentials come from
 
@@ -49,7 +47,7 @@ This concerns cloud and Git access; the AI key is covered in section 5. We store
 | Runner on AWS | Instance role | Deploy key limited to the repository | Renewed by AWS |
 | Runner elsewhere | User-managed profile, or IAM Roles Anywhere | Same | Pause, open an incident |
 
-In the protected and runner setups, a credential does exist in the engine's OS account. It is placed there by the user with standard tools, and Infrarium only knows its name. I read principle 5 as allowing this; it is listed as [D-16](DECISIONS.md). Exact setup steps for the three systems are Milestone 4 work.
+In the protected and runner setups, a credential does exist in the engine's OS account. It is placed there by the user with standard tools, and Infrarium only knows its name. I read principle 5 as allowing this; it is listed as [D-16](DECISIONS.md). Exact setup steps for the three systems are Milestone 5 work.
 
 ## 2. Inside the engine
 
@@ -81,7 +79,7 @@ type Observer interface { Observe(ctx, Target, EventSink) error }              /
 | v1 adapter | detect | read | plan | act | observe |
 |---|:-:|:-:|:-:|:-:|:-:|
 | OpenTofu / Terraform | yes | yes | yes | yes | drift |
-| AWS CLI | profiles | yes | | database and disk snapshots, server restart | health, metrics |
+| Cloud command line, one per provider | connections | yes | | database and disk snapshots, server restart | health, metrics |
 | SSH | host aliases | basic facts | | | reachability |
 | Cost | | | estimate | | |
 | Rehearsal | | | rehearse | | |
@@ -127,7 +125,7 @@ applying | verifying → failed | needs_reconcile
 
 I tested OpenTofu 1.13.13 directly with built-in resources and local state, because this is where a wrong assumption does the most harm.
 
-These results are for Linux, local state and built-in resources. A real provider with an S3 backend must be tested on the emulator **before** the Milestone 3 design is considered settled.
+These results are for Linux, local state and built-in resources. A real provider with an S3 backend must be tested on the emulator **before** the Milestone 4 design is considered settled.
 
 | Experiment | Observed | Consequence for the design |
 |---|---|---|
@@ -149,7 +147,7 @@ Resulting design:
 - A leftover state lock is released only if its id is the one we journaled *and* that process is proven dead. Otherwise a human decides.
 - Then, and only then, make a new plan.
 
-The **stop button** prevents new work immediately. By default a running apply is allowed to finish, because killing it causes the orphan problem above. The human may choose "interrupt now", which asks the tool to stop gracefully. *Untested so far on all three systems; it is a Milestone 3 test.*
+The **stop button** prevents new work immediately. By default a running apply is allowed to finish, because killing it causes the orphan problem above. The human may choose "interrupt now", which asks the tool to stop gracefully. *Untested so far on all three systems; it is a Milestone 4 test.*
 
 ## 4. Policy engine
 
@@ -280,13 +278,13 @@ Generated infrastructure is plain HCL without any Infrarium module or provider.
 
 ## 7. Interface
 
-- **Reference:** the approved [wireframes](https://claude.ai/artifact/KioxyH4A9NKef59XGdbVYR) (private link).
+- **Reference:** the approved [prototype](https://claude.ai/artifact/PmD9MDkxwEqmbsz9gGPtRs) (private link) and the rules in `desktop/src/ds/README.md`.
 - **Every proposed change is shown in the world, not only described.** Approve, destroy, rollback and simulation play from Now to After, with numbered steps matching the text. The text complements the scene.
 - **Two views, one scene graph.** A pure TypeScript function turns the model into positioned zones and blocks. The 2D and 3D renderers draw the same result, so they cannot disagree. Layout is deterministic: the same project always looks the same, and small changes move little.
 - **Nesting:** region → VPC → availability zone → subnet → resource. Things without a place (IAM, DNS) sit in a side area.
 - **Security groups** appear on demand: selecting a resource, or a toggle, draws who may reach whom.
 - **Agents** are small drones, one per active agent, placed beside the resource they work on. Each shows its role, current step and reason in the agent's own words. Idle agents wait in a dock. They are driven by journal events, never by decoration.
-- **Themes** are data files: colors, shapes by kind, labels. v1 has an AWS theme and a generic one for VPS and custom resources.
+- **Themes** are data files: colors, shapes by kind, labels. Shapes and words are the same for every provider.
 - **Timeline.** A slider moves through revisions. Comparing two of them shows added, removed and changed blocks in one scene, with the cost difference.
 - **Rendering:** instanced meshes, on-demand frames, few draw calls. See the [performance test](PERFORMANCE-TEST.md). Without usable GPU acceleration, the app starts in 2D and says why.
 - **Honest display:** every value carries a provenance, and shape and text differ, not only color.
@@ -303,6 +301,7 @@ Generated infrastructure is plain HCL without any Infrarium module or provider.
 
   Traffic particles are only "live" when driven by a real metric. Otherwise they are labeled illustrative.
 
+- **Dropping a resource** (Milestone 3). The person drags a resource into a place, or clicks it to put it where they are. Its place and likely links are named before it is dropped, by simple rules of the engine, without an AI. Then the agent of Infrarium reads what is around and proposes its links one by one, each with a reason, all adjustable. It asks at most one question, about use and never about technique, with the likely answer already marked "Supposed". Something that exists is attached without being changed. Without an agent, the person links it by hand. Nothing real is created before the usual approval.
 - **Agent intents.** `focus` and `replay` are suggestions. If the human has moved the camera in the last 10 seconds, or is exploring, a small "Show me" button appears instead. If the human asked the question, the camera moves.
 - **Views** are versioned files in `infrarium/views/`, validated against a schema: filters, grouping, panels, camera marks.
 - **Custom experiences** have two tiers. Tier 1, declarative views, covers most needs. Tier 2, generated code, runs in a sandboxed frame with an opaque origin, no network, no Node and a narrow message API. It receives redacted data and can *request* a change that then needs a human click.
@@ -320,7 +319,7 @@ Sandbox and context isolation on, Node integration off, strict content security 
   |---|---|---|---|---|
   | 1 | Official: the provider's public price list or API, or Infracost if the user has it | "≈", with source and date | Yes | 2, AWS first |
   | 2 | The user's own price, such as "this VPS costs €6 a month" | "≈", "your price", with date | Yes | 2 |
-  | 3 | Researched by an AI agent, with link and date | **"AI estimate, not verified"** | **No**, until a human confirms it. It then becomes source 2 | 5 |
+  | 3 | Researched by an AI agent, with link and date | **"AI estimate, not verified"** | **No**, until a human confirms it. It then becomes source 2 | 6 |
   | 4 | None | **"Price unknown"**, and the total is marked incomplete | No, see "Unknown means ask" | 2 |
 
   Infrarium's own code does every calculation. An AI may find a price, explain costs or suggest savings, but never supplies a total. An AI-researched price without a link is refused. Entering or confirming a price is human-only, so an agent cannot make its own change affordable. Prices keep their currency; mixed currencies are shown as separate totals rather than converted silently.
@@ -347,14 +346,14 @@ fixtures/  sample IaC projects and recorded plans, no real account data
 | Principle | Test | Milestone |
 |---|---|---|
 | No side effects | Hash the project tree and state before and after import; `plan` output unchanged | 1 |
-| Idempotent | Submit the same request twice; second changes nothing | 3 |
-| Recoverable | Kill engine, then tool, then both, at each step of an apply; restart the service during an apply | 3, 5 |
-| Safe concurrency | Two changes at once; an outdated plan; a foreign lock | 3, 5 |
-| Rules not bypassable | From the agent's account, attempt the action by API, CLI, MCP, file edits, Git hooks and hostile HCL | 4 |
+| Idempotent | Submit the same request twice; second changes nothing | 4 |
+| Recoverable | Kill engine, then tool, then both, at each step of an apply; restart the service during an apply | 4, 6 |
+| Safe concurrency | Two changes at once; an outdated plan; a foreign lock | 4, 6 |
+| Rules not bypassable | From the agent's account, attempt the action by API, CLI, MCP, file edits, Git hooks and hostile HCL | 5 |
 | No secrets | Seed fixture secrets, then search database, logs, API and MCP output | 1 onward |
-| Tamper-evident | Alter an audit row; verification reports it | 3 |
-| One manager per resource (proposed) | A direct change on a resource managed by code is refused | 4 since D-43 |
+| Tamper-evident | Alter an audit row; verification reports it | 4 |
+| One manager per resource (proposed) | A direct change on a resource managed by code is refused | 4 |
 | Conversion changes nothing real (proposed) | Same readings before and after; a wrong value is caught | 4b |
-| Not a point of failure | Stop and uninstall the platform; the deployed app still answers | 6 |
+| Not a point of failure | Stop and uninstall the platform; the deployed app still answers | 7 |
 
 Fault-injection tests run against fixtures and emulators. Nothing touches a real account without explicit approval for that action.

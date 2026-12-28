@@ -122,12 +122,8 @@ func Compose(places []model.Place, items []Item, sources []Source) World {
 				internet = true
 				continue
 			}
-			steps := t.Location
-			if len(steps) == 0 { // read by an older version
-				steps = []model.Step{{Kind: "service", Name: t.Provider, Provider: t.Provider}}
-			}
 			here := start
-			for _, step := range steps {
+			for _, step := range t.Location {
 				if step.Provider != "" && w.inside(at, start, step) {
 					continue // someone already put it in a place that stands for that cloud or region
 				}

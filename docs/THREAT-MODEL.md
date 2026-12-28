@@ -1,6 +1,6 @@
 # Threat model
 
-Status: **approved** 2026-12-26 (Milestone 0). To be revisited at every milestone that adds an entry point.
+Status: **approved** 2026-12-26 (Milestone 0), then updated. To be revisited at every milestone that adds an entry point.
 
 ## 1. What we protect
 
@@ -64,7 +64,7 @@ This is the least obvious risk, and the hardest part of protected mode. Infrastr
 | B5 | Code changed between check and use | Checks and execution use the same exported commit |
 | B6 | Data exfiltrated by a permitted provider | Allow-list limits it. Network restriction on the runner is a later improvement |
 
-The check in B2 is a filter on a complex language, so it must **fail closed**: anything the parser does not understand is refused in protected mode. Every row above becomes a hostile test case in Milestone 4. The isolation method differs by system and is unproven, above all on Windows: **if it cannot be made solid there, local protected mode will not be offered on that system, and the runner will be the answer.** Simple mode has none of these protections.
+The check in B2 is a filter on a complex language, so it must **fail closed**: anything the parser does not understand is refused in protected mode. Every row above becomes a hostile test case in Milestone 5. The isolation method differs by system and is unproven, above all on Windows: **if it cannot be made solid there, local protected mode will not be offered on that system, and the runner will be the answer.** Simple mode has none of these protections.
 
 ### C. Local interface
 
@@ -116,7 +116,7 @@ Built-in agents have no terminal, no file access outside the change they are dra
 | F9 | Agent invents or misreads a price to fit the budget | Source, link and date required; labeled unverified; never within budget until a human confirms |
 | F5 | Audit altered | Hash chain anchored in Git, when pushed |
 | F6 | Runner compromised | Role limited to the environment, no inbound port beyond SSH, approvals for destructive actions still need the passphrase. Deny rules on the cloud side are recommended as an independent limit |
-| F7 | Malicious dependency or tool | Lock files, checksum verification, minimal dependencies, signed releases (Milestone 6) |
+| F7 | Malicious dependency or tool | Lock files, checksum verification, minimal dependencies, signed releases (Milestone 7) |
 
 ### G. Managing directly (proposed 2026-12-28, not built)
 

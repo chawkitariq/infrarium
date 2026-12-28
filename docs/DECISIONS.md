@@ -23,33 +23,32 @@
 | D-17 | An imported environment is read-only until a human enables changes, then Automatic with a budget | Accepted |
 | D-18 | Protected mode is recommended at setup, simple mode is always labeled advisory; local protected mode is dropped on any system where isolation cannot be proven | Accepted |
 | D-19 | No backup method means a human is asked, even in Full access | Accepted |
+| D-20 | The engine's own cloud identity can only be changed by a human, even in Full access | Accepted |
 | D-21 | The AI API key stays in the operating system's credential store, or is supplied by the service manager on a runner; Infrarium keeps only a reference | Accepted |
 | D-22 | Built-in agents get only Infrarium's tools, with no terminal, and have a separate AI spending limit | Accepted |
-| D-20 | The engine's own cloud identity can only be changed by a human, even in Full access | Accepted |
 | D-23 | Every proposed change is played in the 3D world beside its text | Decided by the owner, 2026-12-26 |
 | D-24 | Prepare for teams now, build team features later: every action and approval names a person, and permissions are checked per person, even when there is only one | Decided by the owner, 2026-12-26 |
-| D-25 | How the desktop first gets its token from a runner | Open, needed by Milestone 5 |
+| D-25 | How the desktop first gets its token from a runner | Open, needed by Milestone 6 |
 | D-26 | Project files are read in a separate process with time and memory limits, because a folder is not trusted yet when it is read | Accepted |
-| D-27 | Trust is given to a project together with one AWS profile, and ends when what its code runs changes | Accepted |
+| D-27 | Trust is given to a project together with its connections, one per provider at most, and ends when what its code runs changes | Accepted |
 | D-28 | GitHub Actions runs once at the end of each milestone, not on small changes. Every run needs the owner's yes | Decided by the owner, 2026-12-26 |
-| D-29 | A new Milestone 1b: one world, first launch, menu, settings, and agents connected **read-only**. Acting stays in Milestone 4 | Decided by the owner, 2026-12-26 |
-| D-30 | No provider has a special place. Version 1 manages whatever is described in code, with one autonomy rule everywhere: a known effect may be automatic within the limits, an unknown one asks | Decided by the owner, 2026-12-26 |
+| D-29 | A new Milestone 1b: one world, first launch, menu, settings, and agents that build the description (D-40). Acting on what is real comes with Milestone 4 | Decided by the owner, 2026-12-26 |
+| D-30 | No provider has a special place. One autonomy rule everywhere: a known effect may be automatic within the limits, an unknown one asks | Decided by the owner, 2026-12-26 |
 | D-31 | The whole infrastructure is made of infrastructures inside infrastructures, to any depth, and grows by importing or creating | Decided by the owner, 2026-12-26 |
 | D-32 | No AI has a special place. Known agents and models are offered as an equal list, plus any compatible one | Decided by the owner, 2026-12-26 |
 | D-33 | Four menu entries: World, Changes, Agents, Settings | Decided by the owner, 2026-12-26 |
-| D-34 | Trust names one connection per provider at most, instead of one AWS profile (replaces that part of D-27) | Chosen by Claude, easy to change |
-| D-35 | Built-in agents speak the three HTTP formats directly, without a provider's library. Replaces the planned `anthropic-sdk-go`, which would have given one provider a path of its own | Chosen by Claude, easy to change |
-| D-36 | A built-in agent has **no limit of tokens** unless the person sets one, by month. A limit is in tokens, not a price, because prices per model are not known yet. Infrarium counts either way | Asked by the owner, 2026-12-27. Replaces the default limit chosen by Claude |
+| D-35 | Built-in agents speak the three HTTP formats directly, without a provider's library, which would give one provider a path of its own | Chosen by Claude, easy to change |
+| D-36 | A built-in agent has **no limit of tokens** unless the person sets one, by month. A limit is in tokens, not a price, because prices per model are not known yet. Infrarium counts either way | Asked by the owner, 2026-12-27 |
 | D-37 | The new interface uses Base UI and Lucide. They come in with it, once the owner approved its design | Accepted by the owner, 2026-12-26 |
 | D-38 | Agents of the person connect over HTTP by default, on this computer only, with a key of their own. Starting a command stays for programs that cannot | Decided by the owner, 2026-12-27 |
 | D-39 | One family of AI at a time for the whole app, the same with a key and over MCP. Infrarium still favours none. It cannot check what a program of the person really uses, and says so | Decided by the owner, 2026-12-27 |
-| D-40 | Agents add, change, move and remove what is **described** in Infrarium, without asking first. Each change has its author and can be undone. A person's change cannot be undone by an agent. Replaces the read-only part of D-29 for the description only: creating or changing anything real still needs its milestone and the person's approval | Decided by the owner, 2026-12-27; undo instead of a question was chosen by Claude |
+| D-40 | Agents add, change, move and remove what is **described** in Infrarium, without asking first. Each change has its author and can be undone. A person's change cannot be undone by an agent. Creating or changing anything real still needs its milestone and the person's approval | Decided by the owner, 2026-12-27; undo instead of a question was chosen by Claude |
 | D-41 | The Agents page shows work only. The AI, keys and connections are in Settings. The agent inside Infrarium and a program of the person are never in one list | Asked by the owner, 2026-12-27; solution chosen by Claude |
 | D-42 | **The agent of Infrarium is the central part of the platform. MCP is a secondary option.** Both keep the same tools, rules and approvals. The platform must stay usable without any AI: seeing, drawing and undoing never need one | First sentence and MCP decided by the owner, 2026-12-27; the rest is how Claude reads it |
 | D-43 | After Milestone 1b: simulation and cost first, as planned. A more solid agent, with a resource dropped and linked by it, comes next | Order decided by the owner, 2026-12-27. The start of Milestone 2 waits for the approval of 1b |
 | D-44 | Claude, Codex, DeepSeek, Gemini and any compatible AI are offered on equal terms to the built-in agent, in alphabetical order. The model that answers is always shown, under the name its provider gives | Asked by the owner, 2026-12-27 |
 | D-45 | Back to simplicity. Each screen has a budget of words and controls (`desktop/src/ds/README.md`), measured before it is delivered. Activating the agent is three gestures: AI, key, model. "Add" opens its list at once. MCP and rare settings are folded under Advanced | Asked by the owner, 2026-12-27; solution chosen by Claude |
-| D-46 | Real resources are managed **as code or directly** through native tools, chosen by the person. Widens version 1: servers and clouds without code can be managed, not only seen | Asked by the owner, 2026-12-28. Replaces the version 1 limit of D-30 |
+| D-46 | Real resources are managed **as code or directly** through native tools, chosen by the person. Servers and clouds without code can be managed, not only seen | Asked by the owner, 2026-12-28 |
 | D-47 | Each resource has one manager, never two. Its truth is the code, or the provider itself when managed directly; never Infrarium's record | Proposed |
 | D-48 | As code means OpenTofu or Terraform, or the provider's own format such as CloudFormation or Bicep. One format per project | Choice asked by the owner, 2026-12-28; "proprietary" read by Claude as the provider's own format |
 | D-49 | A direct change is a known action from a catalogue, whose effect Infrarium estimates, or a free command, whose effect is unknown and which a human approves each time at every level | Proposed |
@@ -58,6 +57,8 @@
 | D-52 | What is direct can be turned into code. It is attached only after a proof that nothing real changes, and readings before and after must match | Conversion asked by the owner, 2026-12-28; the proof is proposed |
 | D-53 | The inside of a server becomes an Ansible playbook. Adds a tool to the stack, and needs WSL or the runner on Windows | **Open**, recommended |
 | D-54 | Which provider and servers come first: what the owner really uses | **Open** |
+| D-55 | Until something is published, nothing keeps working with an earlier version: no conversion, no old format, no old interface. If the way data is stored changes, the earlier data is set aside, not deleted | Asked by the owner, 2026-12-28; setting it aside is chosen by Claude |
+| D-56 | On the owner's computer, the app stays in one folder and opens from one shortcut. A new version is put beside it and takes its place at the next opening. The data is elsewhere, so it stays | Asked by the owner, 2026-12-28; solution chosen by Claude |
 
 D-46 to D-54 are explained in [As code, or directly](CODE-OR-DIRECT.md).
 
@@ -69,13 +70,13 @@ D-12, D-19 and D-20 are slightly **stricter than the brief's table** in Full acc
 
 ## D-06 Who runs the AI?
 
-**Decided by the owner on 2026-12-26: both.** External agents use the platform through MCP or CLI, and the platform can also run its own agents with the user's AI API key. This widens an earlier choice the same day, "your own agent program" only.
+**Decided by the owner on 2026-12-26: both.** External agents use the platform through MCP or CLI, and the platform can also run its own agents with the user's AI API key.
 
 **How it is built.** Built-in agents run in a separate process, never in the engine. They have the same tools and limits as external ones. The engine keeps working without any AI.
 
 **Cost of this choice.** We maintain an agent loop and provider adapters, users pay their provider directly, and one kind of secret now needs a safe place (D-21).
 
-**Order.** Changed by D-29: both connect in Milestone 1b, read-only, and may act from Milestone 4. The original reason was: external agents in Milestone 4, built-in agents in Milestone 5. The rules must first be proven against agents we do not control, and unattended repair in Milestone 5 is where built-in agents matter most.
+**Order.** Both connect in Milestone 1b and may act from Milestone 4, with an approval each time. Autonomy comes in Milestone 5, unattended repair in Milestone 6.
 
 ## D-07 Where do prices come from?
 
@@ -90,7 +91,7 @@ D-12, D-19 and D-20 are slightly **stricter than the brief's table** in Full acc
 
 **Built-in source for AWS.** AWS's public price files, with no account needed. We maintain the mapping for about 12 resource types: servers, disks, load balancers, NAT gateways, databases, public addresses, storage and data transfer. Infracost covers more but requires signing in, so it is optional.
 
-**Order.** Sources 1, 2 and 4 in Milestone 2; source 3 with the built-in agents in Milestone 5.
+**Order.** Sources 1, 2 and 4 in Milestone 2; source 3 with the built-in agents in Milestone 6.
 
 ## D-11 IAM
 
@@ -102,8 +103,8 @@ The brief's autonomy table does not mention IAM. A role change can grant more th
 |---|---|
 | Every small change | Nothing. Tests run on Linux in the development environment |
 | End of each milestone, before merging into main | Tests on Windows, macOS and Linux |
-| Work that behaves differently on each system | An extra run on that system, mostly crash recovery (Milestone 3), protected mode (4) and the runner (5) |
-| Milestone 6 and each public release | Tests and the installers for the three systems |
+| Work that behaves differently on each system | An extra run on that system, mostly crash recovery (Milestone 4), protected mode (5) and the runner (6) |
+| Milestone 7 and each public release | Tests and the installers for the three systems |
 
 This is a schedule, not a permission: **the owner is asked before every run**. Prefer Windows to macOS for extra runs, because macOS costs more per minute. Reconsider once the repository is public, where GitHub's standard machines are free.
 

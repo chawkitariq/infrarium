@@ -41,7 +41,7 @@ type rig struct {
 func start(t *testing.T) *rig {
 	t.Helper()
 	dir := t.TempDir()
-	st, err := store.Open(dir)
+	st, _, err := store.Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}

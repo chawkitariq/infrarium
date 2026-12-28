@@ -1,6 +1,6 @@
 # Infrarium design system
 
-The only source of looks and behaviour for the interface and the 3D world. The app, the prototype and the reference page all use these files, so they cannot drift apart.
+The only source of looks and behaviour for the interface and the 3D world. The prototype, kept on its own branch, uses these files too.
 
 | File | What it holds |
 |---|---|
@@ -62,10 +62,6 @@ The wheel zooms wherever the pointer is, also over what floats in the same holde
 
 Things must be stable between renders (`useMemo`), or the layout is computed again.
 
-## Prototype and reference page
-
-`npx vite build -c prototype/vite.config.ts` writes one self-contained `out/prototype/index.html`. With `PAGE=design` in the environment it writes `design.html`. The prototype's data is made up (`prototype/data.ts`).
-
 ## Libraries, agreed by the owner on 2026-12-26
 
 | Library | Version | License | Why |
@@ -78,5 +74,5 @@ No code was copied from another product.
 ## Not verified
 
 - Speed on a real graphics card, on Windows above all. With software drawing, zooming into 3,000 things in 320 places: 10 draw calls, 233,000 triangles, about 230 ms a frame (530 ms before plates, links and far shapes were joined and simplified). 10,000 things: 10 draw calls, about 360 ms. Nothing is drawn at rest.
-- Every component under the app's content security policy. The prototype's pages passed in the real Electron app; still set Base UI's `CSPProvider` with `disableStyleElements`.
+- Every component under the app's content security policy. Still to set: Base UI's `CSPProvider` with `disableStyleElements`.
 - A screen reader.

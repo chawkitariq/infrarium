@@ -1,6 +1,6 @@
 # Early performance test: the 3D scene
 
-Status: **built, waiting for a real Windows computer**. It is the first task of Milestone 1, before any real interface is built on the scene. It may change how the scene is made, but is not product code.
+Status: **built, waiting for a real Windows computer**. It is not product code.
 
 ## Question
 
@@ -18,7 +18,7 @@ Generated from a fixed seed, so every machine draws the same thing.
 
 20 % ghosts, 5 % highlighted, readable labels for the 50 nearest blocks. A scripted camera runs for 30 seconds per size: overview, dive, two full turns, back out, then 5 seconds idle.
 
-Two builds are compared: one mesh per block, as a baseline, and instanced meshes. The R3F guide advises staying below 1,000 draw calls, ideally a few hundred, so the baseline is expected to fail at size M.
+The R3F guide advises staying below 1,000 draw calls, ideally a few hundred, so blocks are drawn as instanced meshes.
 
 ## Machines
 
@@ -55,9 +55,9 @@ These thresholds are my proposal, not measurements.
 
 ## Result and decision
 
-The world was drawn again for the new interface. The test now measures that one: 300, 3,000 and 10,000 things in nested places, with about four links for three things. The table of the first version is kept below it.
+The test draws 300, 3,000 and 10,000 things in nested places, with about four links for three things.
 
-**New world, without any graphics card** (software drawing on a 4-core cloud machine, short run, middle of three):
+**Without any graphics card** (software drawing on a 4-core cloud machine, short run, middle of three):
 
 | Things | 95 % of frames within | Draw calls | Frames while idle | Click to selection | Memory |
 |---|---|---|---|---|---|
@@ -66,21 +66,6 @@ The world was drawn again for the new interface. The test now measures that one:
 | 10,000 | 167 ms | 10 | 0 | 187 ms | 695 MB |
 
 The time targets are for real graphics cards, and are **still not measured on one**.
-
-### First version of the world
-
-As built, moving dashes on the links stand in for particles, drawn by the graphics card. Timeline scrubbing is left out because the timeline does not exist yet.
-
-First result, **without any graphics card** (software drawing on a 4-core cloud machine, 4 seconds per size). It shows the cost to the processor, not what a person will see:
-
-| Blocks | 95 % of frames within | Draw calls | Frames while idle | Memory |
-|---|---|---|---|---|
-| 300 | 104 ms | 2 | 0 | 599 MB |
-| 3,000 | 134 ms | 2 | 0 | 618 MB |
-| 10,000 | 179 ms | 2 | 0 | 649 MB |
-| 3,000, one mesh per block | 109 ms | 3,003 | 0 | 628 MB |
-
-Without a graphics card, instancing brings no speed: its gain is on real cards, which the Windows run must confirm.
 
 The test prints a JSON report with machine, graphics driver, renderer and measures. Reports go in `docs/perf/`.
 

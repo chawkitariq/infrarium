@@ -9,9 +9,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/chawkitariq/infrarium/engine/internal/policy"
-	"github.com/chawkitariq/infrarium/engine/internal/world"
 )
 
 func (r *rig) world(within string) World {
@@ -398,55 +395,6 @@ func TestABrokenFileIsExplainedBeforeImport(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(dir, "main.tf"), []byte("resource \"x\" \"y\" {\n"), 0o644)
 	if code, out := r.do(r.agent, "POST", "/v1/detect", DetectRequest{Path: dir}); code != 200 || !strings.Contains(out, `"problem":"`) || !strings.Contains(out, "main.tf") {
 		t.Error(code, out)
-	}
-}
-
-// A graph kept by Milestone 1 says of each thing which provider it has, not
-// where it is.
-func TestWhatAnOlderVersionReadIsPlaced(t *testing.T) {
-	r := start(t)
-	here, gone := t.TempDir(), t.TempDir()
-	code := []byte("resource \"null_resource\" \"fake\" {}\nresource \"aws_instance\" \"web\" {}\n")
-	for _, dir := range []string{here, gone} {
-		if err := os.WriteFile(filepath.Join(dir, "main.tf"), code, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		p := r.importProject(dir, "")
-		g, err := r.server.Store.Graph(p.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for i, x := range g.Things {
-			if x.ID != world.Internet && len(x.Location) == 0 {
-				t.Errorf("%s has no place, so it would be read again at every start", x.ID)
-			}
-			g.Things[i].Location = nil
-		}
-		if err := r.server.Store.SaveGraph(p.ID, g); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// Something was filed in the wrong place meanwhile. It must not get lost.
-	null := place(t, r.world(""), "null").ID
-	r.add(r.human, NewItem{Sort: "thing", Kind: p("other"), Name: p("Mine"), Parent: &null})
-	if err := os.RemoveAll(gone); err != nil {
-		t.Fatal(err)
-	}
-	o, err := r.server.Store.Owner("Sara")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := r.server.ReadOld(t.Context(), policy.Caller{Person: o.ID, Actor: "human"}); err != nil {
-		t.Fatal(err)
-	}
-	w := r.world("")
-	if w.Summary.Resources != 4 || w.Summary.Unreadable != 1 {
-		t.Errorf("%+v", w.Summary)
-	}
-	for _, x := range w.Things {
-		if x.Address == "null_resource.fake" && path(w, *x.Parent) != path(w, place(t, w, "Only in the code").ID) || x.Address == "aws_instance.web" && path(w, *x.Parent) != path(w, place(t, w, "AWS").ID) {
-			t.Errorf("%s is in %s", x.Address, path(w, *x.Parent))
-		}
 	}
 }
 

@@ -33,6 +33,7 @@ Policy is enforced in the engine, never by instructions to an agent. When an eff
 - State what is unfinished, simulated or untested.
 - The stack is decided: ask before changing it. Check license and version before adding a dependency. No project license yet; do not add one.
 - Do not commit provider icons.
+- Nothing is published yet: no backward compatibility, no migrations, no leftovers (D-55). Remove what a decision replaces, in code and documents. Keep the owner's data when the schema does not change.
 - At the end of a milestone, have a fresh subagent review it, then update this file and `docs/PROGRESS.md`.
 
 ## Build and test

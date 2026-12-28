@@ -85,120 +85,107 @@ type Store struct {
 	subs map[chan struct{}]bool
 }
 
-// Migrations only go forward. Never edit one that was released.
-var migrations = []string{`
+// While nothing is published, data written with another schema is not converted:
+// it is set aside and Infrarium starts empty. Raise the version with every change.
+const schemaVersion = 5
+
+const schema = `
 CREATE TABLE person (id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL);
 CREATE TABLE project (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, environment TEXT NOT NULL, path TEXT NOT NULL,
   directory TEXT NOT NULL, var_file TEXT NOT NULL, tool TEXT NOT NULL,
-  trusted_by TEXT REFERENCES person(id), trusted_at INTEGER,
-  trusted_code TEXT NOT NULL DEFAULT '', aws_profile TEXT NOT NULL DEFAULT '', imported_at INTEGER NOT NULL,
+  trusted_by TEXT REFERENCES person(id), trusted_at INTEGER, trusted_code TEXT NOT NULL DEFAULT '',
+  connections TEXT NOT NULL DEFAULT '[]', place TEXT NOT NULL DEFAULT '', problem TEXT NOT NULL DEFAULT '',
+  imported_at INTEGER NOT NULL,
   UNIQUE (path, directory, var_file));
 CREATE TABLE scene (project_id TEXT PRIMARY KEY REFERENCES project(id), graph TEXT NOT NULL);
 CREATE TABLE event (
   seq INTEGER PRIMARY KEY AUTOINCREMENT, time INTEGER NOT NULL, project_id TEXT,
-  type TEXT NOT NULL, actor TEXT NOT NULL, person_id TEXT NOT NULL REFERENCES person(id));
-`, `
-ALTER TABLE project ADD COLUMN connections TEXT NOT NULL DEFAULT '[]';
-UPDATE project SET connections = json_array(json_object('provider', 'aws', 'name', aws_profile)) WHERE aws_profile <> '';
-ALTER TABLE project DROP COLUMN aws_profile;
-ALTER TABLE project ADD COLUMN place TEXT NOT NULL DEFAULT '';
-ALTER TABLE project ADD COLUMN problem TEXT NOT NULL DEFAULT '';
+  type TEXT NOT NULL, actor TEXT NOT NULL, person_id TEXT NOT NULL REFERENCES person(id),
+  agent TEXT NOT NULL DEFAULT '', target TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  edit TEXT NOT NULL DEFAULT '', undone INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX event_target ON event (target, seq);
 CREATE TABLE item (
   id TEXT PRIMARY KEY, sort TEXT NOT NULL, parent TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, provider TEXT NOT NULL,
   from_id TEXT NOT NULL, to_id TEXT NOT NULL, host TEXT NOT NULL DEFAULT '',
   facts TEXT NOT NULL DEFAULT '[]', asked_at INTEGER NOT NULL DEFAULT 0, problem TEXT NOT NULL DEFAULT '',
-  added_by TEXT NOT NULL REFERENCES person(id), confirmed_by TEXT REFERENCES person(id), added_at INTEGER NOT NULL);
+  added_by TEXT NOT NULL REFERENCES person(id), confirmed_by TEXT REFERENCES person(id), added_at INTEGER NOT NULL,
+  known TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE agent (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, program TEXT NOT NULL, places TEXT NOT NULL,
   added_by TEXT NOT NULL REFERENCES person(id), added_at INTEGER NOT NULL,
   seen_at INTEGER NOT NULL DEFAULT 0, removed_at INTEGER NOT NULL DEFAULT 0,
-  ai TEXT NOT NULL DEFAULT '', month TEXT NOT NULL DEFAULT '', used INTEGER NOT NULL DEFAULT 0);
+  ai TEXT NOT NULL DEFAULT '', month TEXT NOT NULL DEFAULT '', used INTEGER NOT NULL DEFAULT 0,
+  key_hash TEXT NOT NULL DEFAULT '');
 CREATE TABLE request (
   id TEXT PRIMARY KEY, agent TEXT NOT NULL, person_id TEXT NOT NULL REFERENCES person(id), text TEXT NOT NULL, about TEXT NOT NULL,
   asked_at INTEGER NOT NULL, answer TEXT NOT NULL DEFAULT '', answered_by TEXT REFERENCES person(id), answered_at INTEGER NOT NULL DEFAULT 0);
-ALTER TABLE event ADD COLUMN agent TEXT NOT NULL DEFAULT '';
-`, `
-ALTER TABLE event ADD COLUMN target TEXT NOT NULL DEFAULT '';
-ALTER TABLE event ADD COLUMN name TEXT NOT NULL DEFAULT '';
-UPDATE event SET target = coalesce(project_id, ''), name = coalesce((SELECT name || ' / ' || environment FROM project WHERE id = project_id), '');
-CREATE INDEX event_target ON event (target, seq);
-`, `
-ALTER TABLE agent ADD COLUMN key_hash TEXT NOT NULL DEFAULT '';
 CREATE TABLE setting (name TEXT PRIMARY KEY, value TEXT NOT NULL);
-ALTER TABLE item ADD COLUMN known TEXT NOT NULL DEFAULT '[]';
-ALTER TABLE event ADD COLUMN edit TEXT NOT NULL DEFAULT '';
-ALTER TABLE event ADD COLUMN undone INTEGER NOT NULL DEFAULT 0;
-`, `
--- These two were set by Infrarium, not by a person. There is no limit unless a person asks for one.
-UPDATE agent SET ai = json_remove(ai, '$.monthlyTokens') WHERE ai <> '' AND json_extract(ai, '$.monthlyTokens') IN (200000, 1000000);
-`}
+`
 
-func Open(dir string) (*Store, error) {
+// Open opens the data in dir. The second answer is where data of another
+// schema was set aside, if there was any.
+func Open(dir string) (*Store, string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	path := filepath.Join(dir, "infrarium.db")
+	db, version, err := open(path)
+	if err != nil {
+		return nil, "", err
+	}
+	aside := ""
+	if version != 0 && version != schemaVersion {
+		// Closing writes everything into the one file that is then renamed.
+		if err := db.Close(); err != nil {
+			return nil, "", err
+		}
+		aside = fmt.Sprintf("%s.schema-%d-%s", path, version, time.Now().UTC().Format("20060102-150405.000"))
+		if err := os.Rename(path, aside); err != nil {
+			return nil, "", fmt.Errorf("the data of another version could not be set aside: %w", err)
+		}
+		if db, version, err = open(path); err != nil {
+			return nil, "", err
+		}
+	}
+	if version == 0 {
+		if err := create(db); err != nil {
+			db.Close()
+			return nil, "", err
+		}
+	}
+	_ = os.Chmod(path, 0o600)
+	return &Store{db: db, subs: map[chan struct{}]bool{}}, aside, nil
+}
+
+func open(path string) (*sql.DB, int, error) {
 	q := url.Values{"_pragma": {"foreign_keys(1)", "journal_mode(WAL)", "synchronous(FULL)", "busy_timeout(5000)"}}
 	db, err := sql.Open("sqlite", (&url.URL{Scheme: "file", OmitHost: true, Path: filepath.ToSlash(path), RawQuery: q.Encode()}).String())
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	db.SetMaxOpenConns(1)
-	s := &Store{db: db, subs: map[chan struct{}]bool{}}
-	if err := s.migrate(path); err != nil {
+	var version int
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		db.Close()
-		return nil, err
+		return nil, 0, err
 	}
-	_ = os.Chmod(path, 0o600)
-	return s, nil
+	return db, version, nil
+}
+
+func create(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(schema + fmt.Sprintf("PRAGMA user_version = %d;", schemaVersion)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) Close() error { return s.db.Close() }
-
-func (s *Store) migrate(path string) error {
-	var v int
-	if err := s.db.QueryRow("PRAGMA user_version").Scan(&v); err != nil {
-		return err
-	}
-	if v > len(migrations) {
-		return errors.New("this data was written by a newer version of Infrarium")
-	}
-	if v > 0 && v < len(migrations) {
-		// Kept, so that a mistake here never costs the user their data.
-		backup := fmt.Sprintf("%s.version-%d", path, v)
-		if _, err := os.Stat(backup); errors.Is(err, os.ErrNotExist) {
-			// Under another name until it is whole, so that a crash never leaves half a copy to trust.
-			part := backup + ".part"
-			_ = os.Remove(part)
-			_, err := s.db.Exec("VACUUM INTO ?", part)
-			if err == nil {
-				_ = os.Chmod(part, 0o600)
-				err = os.Rename(part, backup)
-			}
-			if err != nil {
-				return fmt.Errorf("the data could not be copied before updating it: %w", err)
-			}
-		}
-	}
-	for ; v < len(migrations); v++ {
-		tx, err := s.db.Begin()
-		if err != nil {
-			return err
-		}
-		if _, err = tx.Exec(migrations[v]); err == nil {
-			_, err = tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", v+1))
-		}
-		if err != nil {
-			tx.Rollback()
-			return err
-		}
-		if err := tx.Commit(); err != nil {
-			return err
-		}
-	}
-	return nil
-}
 
 // Owner returns the first person, creating it on first use.
 func (s *Store) Owner(name string) (Person, error) {

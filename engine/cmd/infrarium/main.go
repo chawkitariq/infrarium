@@ -160,9 +160,12 @@ func engine(dir string, stay bool) error {
 			}
 		}
 	}
-	st, err := store.Open(dir)
+	st, aside, err := store.Open(dir)
 	if err != nil {
 		return err
+	}
+	if aside != "" {
+		fmt.Fprintln(os.Stderr, "Data of another version was set aside, and Infrarium starts empty:", aside)
 	}
 	defer st.Close()
 	name := "Owner"
@@ -212,13 +215,6 @@ func engine(dir string, stay bool) error {
 		if err := private(filepath.Join(dir, actor+".token"), []byte(t)); err != nil {
 			return err
 		}
-	}
-	// Files on a computer that does not answer must not keep the app closed.
-	short, done := context.WithTimeout(context.Background(), 10*time.Second)
-	err = s.ReadOld(short, policy.Caller{Person: owner.ID, Role: owner.Role, Actor: "human"})
-	done()
-	if err != nil {
-		return err
 	}
 	addr := ln.Addr().String()
 	b, _ := json.Marshal(endpoint{URL: "http://" + addr, PID: os.Getpid()})

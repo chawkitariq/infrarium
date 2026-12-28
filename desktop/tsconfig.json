@@ -4,5 +4,5 @@
     "jsx": "react-jsx", "strict": true, "noEmit": true, "noUnusedLocals": true, "noUncheckedIndexedAccess": true,
     "skipLibCheck": true, "resolveJsonModule": true, "types": ["node", "vite/client"]
   },
-  "include": ["main", "src", "prototype", "perf", "e2e", "*.ts"]
+  "include": ["main", "scripts", "src", "perf", "e2e", "*.ts"]
 }

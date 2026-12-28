@@ -1,6 +1,6 @@
 # Data model
 
-Status: **approved** 2026-12-26 (Milestone 0).
+Status: **approved** 2026-12-26 (Milestone 0), then updated.
 
 ## 1. Principles
 
@@ -56,7 +56,7 @@ project 1─* environment 1─* change 1─* plan
 | Record | Key fields |
 |---|---|
 | **project** | Repository path, detected tool and version, trusted by (human, time) |
-| **environment** | Name, directory, workspace and var files, AWS **profile name** (read, and write if any), region, governing engine, mode |
+| **environment** | Name, directory, workspace and var files, **connection names** by provider (read, and write if any), region, governing engine, mode |
 | **autonomy** | Level, budget, hard ceiling, boost level, scope and expiry, set by (human) |
 | **change** | Type (code, or operation with resource addresses), goal in words, requester, agent, base commit, head commit, idempotency key, status |
 | **plan** | Digest, tool version, state lineage and serial, redacted summary, cost estimate, expires at |
@@ -93,7 +93,7 @@ The local API token and the passphrase *verifier* are the platform's own, not cl
 
 ## 5. SQLite use
 
-WAL mode, foreign keys on, one writer goroutine, `synchronous=FULL` for the journal. Numbered forward-only migrations with a copy made first. A newer database is refused by an older binary with a clear message.
+WAL mode, foreign keys on, one writer goroutine, `synchronous=FULL` for the journal. Until something is published there is one schema and no migration: a database of another schema is set aside under another name and Infrarium starts empty (D-55). Migrations start with the first public version.
 
 Queries stay in one package behind an interface so PostgreSQL can be added for team runners. No other abstraction is built for it now.
 
@@ -116,11 +116,9 @@ The engine pushes that branch when a remote exists and the user allowed it at se
 
 The last row is deliberate: a restored machine starts **read-only** and does not inherit authority from a file.
 
-## As built in Milestone 1
+## As built
 
-The current scene of a project is stored as one JSON document, not as rows of things and links. It is always read and replaced whole, and can be rebuilt from the files. Rows arrive with revisions in Milestone 3, when history needs them. Projects, people and events are tables from the start, and every event names a person.
-
-## As built in Milestone 1b, part 1
+The current scene of a project is stored as one JSON document, not as rows of things and links. It is always read and replaced whole, and can be rebuilt from the files. Rows arrive with revisions in Milestone 4, when history needs them. Projects, people and events are tables from the start, and every event names a person.
 
 | Record | What it holds |
 |---|---|
@@ -132,8 +130,6 @@ The current scene of a project is stored as one JSON document, not as rows of th
 The common world is computed from these on each request and not stored. A thing is identified by its source and its address, so two projects may use the same names. Places read from code get an identifier derived from their position, and moving a project updates what refers to them.
 
 Each provider is described by a **dialect** in `engine/adapters/opentofu`: names, networks, and who can reach what, in common words. AWS and Azure exist. Other providers show their resources as "other", placed under their cloud.
-
-## As built in Milestone 1b, parts 4 and 5
 
 | Record | What it holds |
 |---|---|

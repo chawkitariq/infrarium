@@ -36,14 +36,13 @@ SSH: use the user's `ssh` program, and `ssh -G <host>` to resolve aliases, rathe
 | drei | 10.7.9 | MIT | Import only what is needed |
 | Base UI (`@base-ui/react`) | 1.10.0 | MIT | For the new interface: menus, lists, dialogs and focus, without looks. Accepted by the owner 2026-12-26 ([D-37](DECISIONS.md)) |
 | Lucide (`lucide-react`) | 1.96.0 | ISC | Icons of the new interface, without provider logos. Accepted with it |
-| Zustand | 5.1.1 | MIT | Small UI state store |
 | Playwright | 1.66.1 | Apache-2.0 | Tests only |
 | TypeScript | 7.1.2 | Apache-2.0 | **!** see below |
 | `openapi-typescript` | 7.13.0 | MIT | **!** Declares TypeScript 5 and does not work with 7. We run it in `api/` with its own TypeScript 5.9.3; the app uses 7. The mismatch never reaches the product |
 
 Rejected: **elkjs** for graph layout, offered under EPL-2.0 or GPL-3.0-or-later. That would weigh on the open license question. Our nested-zone layout is simple enough to write.
 
-Packaging tool (electron-builder or Electron Forge): decided in Milestone 6.
+Packaging tool (electron-builder or Electron Forge): decided in Milestone 7.
 
 ## External tools
 

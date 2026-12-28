@@ -10,5 +10,5 @@ export default defineConfig({
     modulePreload: { polyfill: false },
     rolldownOptions: { input: ["index.html", "perf.html"] },
   },
-  test: { include: ["src/**/*.test.ts"] },
+  test: { include: ["{src,scripts}/**/*.test.ts"] },
 });

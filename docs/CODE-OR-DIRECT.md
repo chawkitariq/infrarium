@@ -1,7 +1,7 @@
 # As code, or directly
 
 Status: **proposed** 2026-12-28, from two messages of the owner the same day. Nothing here is built.
-Decisions: [D-46 to D-54](DECISIONS.md). Milestone numbers are those of [D-43](DECISIONS.md), listed in [PROGRESS](PROGRESS.md).
+Decisions: [D-46 to D-54](DECISIONS.md).
 
 What the owner asked: manage all their IT in the 3D world with agents that use the native tools (a cloud's own command line, SSH); see the consequence before validating; choose between code and creation on the fly; choose the provider's own format or a third-party one; and turn what was made on the fly into code.
 
