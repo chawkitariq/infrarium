@@ -78,7 +78,7 @@ var shown = map[string]string{
 	"engine_version": "Version", "allocated_storage": "Storage (GB)", "size": "Size",
 	"multi_az": "Standby copy", "storage_encrypted": "Encrypted", "encrypted": "Encrypted",
 	"publicly_accessible": model.OpenToInternet, "cidr_block": "Addresses", "availability_zone": "Zone",
-	"port": "Port", "protocol": "Protocol", "ip_protocol": "Protocol", "from_port": "From port", "to_port": "To port",
+	"instance_state": "State", "port": "Port", "protocol": "Protocol", "ip_protocol": "Protocol", "from_port": "From port", "to_port": "To port",
 	"load_balancer_type": "Type", "internal": "Internal only", "desired_capacity": "Wanted", "min_size": "Minimum",
 	"max_size": "Maximum", "desired_count": "Wanted", "runtime": "Runtime", "memory_size": "Memory (MB)",
 	"timeout": "Timeout (s)", "launch_type": "Runs on", "billing_mode": "Billing", "deletion_protection": "Deletion protection",
@@ -86,7 +86,7 @@ var shown = map[string]string{
 	"destination_cidr_block": "Destination", "type": "Type", "storage_type": "Disk type", "num_cache_nodes": "Nodes", "num_cache_clusters": "Nodes", "proxied": "Goes through the proxy", "force_destroy": "Can be destroyed with its content",
 }
 
-var shownOrder = []string{"engine", "engine_version", "instance_type", "instance_class", "node_type", "type",
+var shownOrder = []string{"instance_state", "engine", "engine_version", "instance_type", "instance_class", "node_type", "type",
 	"load_balancer_type", "internal", "desired_capacity", "min_size", "max_size", "desired_count", "launch_type", "runtime",
 	"memory_size", "timeout", "num_cache_nodes", "num_cache_clusters", "allocated_storage", "storage_type", "size", "billing_mode", "multi_az", "storage_encrypted", "encrypted",
 	"publicly_accessible", "proxied", "deletion_protection", "backup_retention_period", "skip_final_snapshot", "force_destroy",

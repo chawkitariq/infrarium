@@ -22,6 +22,7 @@ type builder struct {
 	order   []string
 	members map[string][]string // security group -> things using it
 	notes   map[string]bool
+	toward  []model.Toward
 }
 
 // BuildGraph turns resources into things and links. Every resource becomes
@@ -56,7 +57,7 @@ func BuildGraph(rs []Resource, notes []string) model.Graph {
 		}
 	}
 
-	g := model.Graph{Resources: len(rs), Things: []model.Thing{}, Links: []model.Link{}, Notes: slices.AppendSeq([]string{}, maps.Keys(b.notes)), ReadAt: time.Now().UTC()}
+	g := model.Graph{Resources: len(rs), Things: []model.Thing{}, Links: []model.Link{}, Notes: slices.AppendSeq([]string{}, maps.Keys(b.notes)), ReadAt: time.Now().UTC(), Toward: b.toward}
 	touched := false
 	for l := range b.links {
 		touched = touched || l.From == InternetID || l.To == InternetID
@@ -84,6 +85,20 @@ func (b *builder) link(from, to, kind, label string) {
 	}
 }
 
+// serves draws what answers for something. When it is an address that nothing
+// here has, it may be in another account, or another cloud.
+func (b *builder) serves(from string, to any, label string) {
+	found := b.refs(to)
+	if s, ok := b.text(to); ok && len(found) == 0 && public(s) {
+		b.toward = append(b.toward, model.Toward{From: from, To: strings.ToLower(strings.TrimSuffix(s, ".")), Label: label})
+	}
+	for _, t := range found {
+		if b.things[t].Prominence == block_ {
+			b.link(from, t, "routes_to", label)
+		}
+	}
+}
+
 // text renders a value for display. ok is false when any part is unknown.
 func (b *builder) text(v any) (string, bool) {
 	switch x := v.(type) {
@@ -106,7 +121,7 @@ func (b *builder) thing(r *Resource) *model.Thing {
 	e := lookup(r.Type)
 	provider, location := locate(r)
 	t := &model.Thing{ID: r.Address, Address: r.Address, Kind: e.kind, Provider: provider, Type: r.Type, Label: e.label,
-		Name: b.name(r), DataClass: e.data, Lifecycle: "declared", Prominence: e.prominence, Provenance: model.Declared, Location: location,
+		Name: b.name(r), DataClass: e.data, Lifecycle: "declared", Prominence: e.prominence, Provenance: model.Declared, Location: location, Real: r.Real,
 		File: r.File, Line: r.Line, Facts: []model.Fact{}}
 	if r.Lifecycle != "" {
 		t.Lifecycle = r.Lifecycle

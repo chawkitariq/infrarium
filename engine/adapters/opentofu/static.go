@@ -52,8 +52,12 @@ type Resource struct {
 	ZoneHint string
 	// Region is where the provider was told to work, when the files say so.
 	Region string
-	File   string
-	Line   int
+	// Account is set only for what was read from one.
+	Account string
+	// Real names what exists, once it was seen.
+	Real string
+	File string
+	Line int
 
 	// Set only by a comparison with what exists.
 	Lifecycle string

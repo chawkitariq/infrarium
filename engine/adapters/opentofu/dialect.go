@@ -79,6 +79,9 @@ func locate(r *Resource) (provider string, steps []model.Step) {
 	}
 	top.Provider = provider
 	steps = []model.Step{top}
+	if r.Account != "" {
+		steps = append(steps, model.Step{Kind: "account", Name: r.Account, Provider: provider})
+	}
 	if d != nil {
 		for _, p := range d.global {
 			if strings.HasPrefix(r.Type, p) {

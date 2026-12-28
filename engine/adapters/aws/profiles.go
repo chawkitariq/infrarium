@@ -12,15 +12,8 @@ import (
 // Profiles returns profile names only. Keys are skipped, never kept in memory
 // beyond the line being read.
 func Profiles() []string {
-	home, _ := os.UserHomeDir()
-	path := func(env, name string) string {
-		if p := os.Getenv(env); p != "" {
-			return p
-		}
-		return filepath.Join(home, ".aws", name)
-	}
 	names := map[string]bool{}
-	for _, f := range []string{path("AWS_CONFIG_FILE", "config"), path("AWS_SHARED_CREDENTIALS_FILE", "credentials")} {
+	for _, f := range []string{file("AWS_CONFIG_FILE", "config"), file("AWS_SHARED_CREDENTIALS_FILE", "credentials")} {
 		sections(f, names)
 	}
 	out := []string{}
@@ -29,6 +22,34 @@ func Profiles() []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+func file(env, name string) string {
+	if p := os.Getenv(env); p != "" {
+		return p
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".aws", name)
+}
+
+// Region is the one that a profile works in when nothing else is said, or "".
+func Region(profile string) string {
+	f, err := os.Open(file("AWS_CONFIG_FILE", "config"))
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	in := false
+	for s := bufio.NewScanner(f); s.Scan(); {
+		line := strings.TrimSpace(s.Text())
+		if strings.HasPrefix(line, "[") {
+			name, _, _ := strings.Cut(line[1:], "]")
+			in = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(name), "profile ")) == profile
+		} else if k, v, ok := strings.Cut(line, "="); in && ok && strings.TrimSpace(k) == "region" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
 }
 
 func sections(file string, names map[string]bool) {

@@ -220,6 +220,15 @@ func awsTraffic(b *builder) {
 		if slices.Contains(balancers, r.Type) && isFalse(r.Attrs["internal"]) {
 			b.link(InternetID, a, "routes_to", "")
 		}
+		if r.Type == "aws_cloudfront_distribution" {
+			b.link(InternetID, a, "routes_to", "")
+			for _, o := range list(r.Attrs["origin"]) {
+				if m, ok := o.(map[string]any); ok {
+					o = m["domain_name"]
+				}
+				b.serves(a, o, "")
+			}
+		}
 		if r.Type == "aws_elb" {
 			for _, t := range b.refs(r.Attrs["instances"]) {
 				b.link(a, t, "routes_to", "")

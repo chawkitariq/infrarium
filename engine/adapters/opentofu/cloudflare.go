@@ -38,11 +38,7 @@ func cloudflareTraffic(b *builder) {
 	serves := func(zones []string, to any, label string) {
 		for _, z := range zones {
 			b.link(InternetID, z, "routes_to", "")
-			for _, t := range b.refs(to) {
-				if b.things[t].Prominence == block_ {
-					b.link(z, t, "routes_to", label)
-				}
-			}
+			b.serves(z, to, label)
 		}
 	}
 	for _, a := range b.order {
@@ -52,7 +48,7 @@ func cloudflareTraffic(b *builder) {
 		case "cloudflare_dns_record", "cloudflare_record":
 			if on, _ := bare(r.Attrs["proxied"]).(bool); on {
 				name, _ := b.text(r.Attrs["name"])
-				serves(zones, []any{r.Attrs["content"], r.Attrs["value"]}, name)
+				serves(zones, first(r.Attrs, "content", "value"), name)
 			}
 		case "cloudflare_workers_route":
 			pattern, _ := b.text(r.Attrs["pattern"])

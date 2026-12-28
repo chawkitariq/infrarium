@@ -51,6 +51,17 @@ type Thing struct {
 	Was        []Fact     `json:"was,omitempty"` // the values that a change replaces
 	// Location says where it is, from the widest place to the narrowest.
 	Location []Step `json:"location,omitempty"`
+	// Real names what exists, so that the same thing read from code and from an
+	// account is drawn once. Answers lists its addresses on the internet.
+	Real    string   `json:"real,omitempty"`
+	Answers []string `json:"answers,omitempty"`
+}
+
+// Toward is a link to something that another source may know.
+type Toward struct {
+	From  string `json:"from"`
+	To    string `json:"to"` // an address on the internet
+	Label string `json:"label,omitempty"`
 }
 
 // Step is one level of a location, such as a cloud, a region or a site.
@@ -77,6 +88,7 @@ type Graph struct {
 	Notes      []string   `json:"notes"`
 	ReadAt     time.Time  `json:"readAt"`
 	ComparedAt *time.Time `json:"comparedAt,omitempty"`
+	Toward     []Toward   `json:"toward,omitempty"`
 }
 
 // Place is one level of the whole infrastructure: a cloud, an account, a
