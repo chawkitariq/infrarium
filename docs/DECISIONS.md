@@ -31,7 +31,7 @@
 | D-25 | How the desktop first gets its token from a runner | Open, needed by Milestone 6 |
 | D-26 | Project files are read in a separate process with time and memory limits, because a folder is not trusted yet when it is read | Accepted |
 | D-27 | Trust is given to a project together with its connections, one per provider at most, and ends when what its code runs changes | Accepted |
-| D-28 | GitHub Actions runs once at the end of each milestone, not on small changes. Every run needs the owner's yes | Decided by the owner, 2026-12-26 |
+| D-28 | Replaced by D-68. GitHub Actions runs once at the end of each milestone, not on small changes. Every run needs the owner's yes | Decided by the owner, 2026-12-26 |
 | D-29 | A new Milestone 1b: one world, first launch, menu, settings, and agents that build the description (D-40). Acting on what is real comes with Milestone 4 | Decided by the owner, 2026-12-26 |
 | D-30 | No provider has a special place. One autonomy rule everywhere: a known effect may be automatic within the limits, an unknown one asks | Decided by the owner, 2026-12-26 |
 | D-31 | The whole infrastructure is made of infrastructures inside infrastructures, to any depth, and grows by importing or creating | Decided by the owner, 2026-12-26 |
@@ -70,6 +70,8 @@
 | D-65 | The code of what exists is written by OpenTofu and corrected by Infrarium until its plan holds imports only, without an AI. What cannot be proven stays seen only, with the reason | Claude, 2026-12-28 |
 | D-66 | Keeping this code attaches nothing: the state is made at the first approved change. The code names its account and is refused in another. A code not kept is forgotten when the account is read again or Infrarium closes | Claude, 2026-12-28 |
 | D-67 | Code written for what holds data refuses to remove it (`prevent_destroy`), because the AWS provider would otherwise delete a database without a last copy | Claude, 2026-12-28, after the review |
+| D-68 | No GitHub Actions run at all. The workflow is out of the folder that GitHub runs | Owner, 2026-12-29 |
+| D-69 | All current work is on `main`, the prototype included (`desktop/prototype`). Being there does not mean that the owner approved each milestone | Asked by the owner, 2026-12-29 |
 
 D-46 to D-54 and D-58 are explained in [Always as code](AS-CODE.md).
 
@@ -107,19 +109,6 @@ D-12, D-19 and D-20 are slightly **stricter than the brief's table** in Full acc
 ## D-11 IAM
 
 The brief's autonomy table does not mention IAM. A role change can grant more than any firewall rule, so it follows the same row: reducing rights is automatic, extending them asks.
-
-## D-28 When GitHub Actions runs
-
-| Moment | What runs |
-|---|---|
-| Every small change | Nothing. Tests run on Linux in the development environment |
-| End of each milestone, before merging into main | Tests on Windows, macOS and Linux |
-| Work that behaves differently on each system | An extra run on that system, mostly crash recovery (Milestone 4), protected mode (5) and the runner (6) |
-| Milestone 7 and each public release | Tests and the installers for the three systems |
-
-This is a schedule, not a permission: **the owner is asked before every run**. Prefer Windows to macOS for extra runs, because macOS costs more per minute. Reconsider once the repository is public, where GitHub's standard machines are free.
-
-For Milestone 1, the run comes after the owner has tried the Windows copy and any problems found are fixed.
 
 ## D-31 Infrastructures inside infrastructures
 

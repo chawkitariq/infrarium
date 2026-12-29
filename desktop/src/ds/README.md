@@ -1,6 +1,6 @@
 # Infrarium design system
 
-The only source of looks and behaviour for the interface and the 3D world. The prototype, kept on its own branch, uses these files too.
+The only source of looks and behaviour for the interface and the 3D world. The prototype, in `desktop/prototype`, uses these files too: `npx vite build -c prototype/vite.config.ts`, then open `out/prototype/index.html`.
 
 | File | What it holds |
 |---|---|
@@ -48,7 +48,7 @@ Put `Providers` once around the app. Theme: `data-theme="light" | "dark"` on `<h
 | Help under a field | 1 sentence, only where one would go wrong without it |
 
 16. How sure an effect is always shows, in the drawing and in words, never by color alone: calculated by the tool, estimated by Infrarium, or unknown. A script is read whole before it is approved.
-17. The infrastructure is always as code. Turning what exists into code shows its proof, 0 created, 0 changed, 0 destroyed, before the button.
+17. Everything is managed as code. Turning what exists into code shows its proof, 0 created, 0 changed, 0 destroyed, before the button. In the prototype, not all in the app yet: a small sign marks only what still has no code, and the format is chosen once for each cloud.
 18. A failure stops the work where it is, says what exists and what does not, and offers one correction and one way back.
 19. The world moves only when something real happens, and says how old what it shows is.
 

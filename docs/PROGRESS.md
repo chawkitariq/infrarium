@@ -1,6 +1,6 @@
 # Progress
 
-**Current milestone: 3b, Bring what exists into code**, parts 1 and 2 of 3, on branch `milestone-1b`, which contains Milestones 1, 1b and 2. The owner put it before Milestone 3 (D-60). How it got here is in the Git history and in [DECISIONS](DECISIONS.md).
+**Current milestone: 3b, Bring what exists into code**, parts 1 and 2 of 3, on `main` since 2026-12-29, with Milestones 1, 1b and 2 and the prototype. The owner put it before Milestone 3 (D-60). How it got here is in the Git history and in [DECISIONS](DECISIONS.md).
 
 ## State
 
@@ -25,8 +25,7 @@
 2. In that AWS account, "Put in code". It needs OpenTofu (`winget install --exact --id=OpenTofu.Tofu`) and changes nothing real.
 3. Try the app on the Windows computer (shortcut "Infrarium" on the desktop), and `Performance test.cmd` in its folder.
 4. Approve Milestone 1b, or say what to change. The same for Milestone 2.
-5. Then yes or no to one GitHub Actions run, for Milestones 1, 1b and 2 together.
-6. Before the part of milestone 4 that configures servers: WSL on their Windows computer (D-53).
+5. Before the part of milestone 4 that configures servers: WSL on their Windows computer (D-53).
 
 ## What works today
 
@@ -121,7 +120,7 @@ Nothing real is created, changed or destroyed.
 - Process isolation for planning, and detached runs under systemd, launchd and Windows services, are designed but unproven.
 - Performance thresholds are proposals.
 - Infracost v2: what a scan sends is not confirmed.
-- GitHub Actions starts by hand only, with the owner's go-ahead. It must be on the main branch before the button appears.
+- Nothing runs on GitHub Actions: the owner blocked it (D-68). Tests run on this computer only, so Windows and macOS are not tested automatically.
 - "Who can reach what" reads access rules only. It never proves a route or an address, and answers "not known" when a range of addresses may or may not include what is asked about.
 - A thing filed by hand inside a network goes back to the top if the code stops naming that network. In a cloud or region, it stays where it was.
 - An agent limited to some places still reads the folder path and connection names of a project that is in them.

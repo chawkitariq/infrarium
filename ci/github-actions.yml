@@ -1,5 +1,6 @@
 name: CI
-# Started by hand only, and only with the owner's go-ahead: a push must not run anything.
+# Blocked by the owner, 2026-12-29. GitHub only runs files of .github/workflows, so from here nothing can start.
+# Put it back there only when the owner asks for it.
 on:
   workflow_dispatch:
 permissions:

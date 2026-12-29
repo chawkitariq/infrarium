@@ -81,6 +81,6 @@ They win over the original brief and every older document.
 
 `api/openapi.yaml` is the contract. After changing it: `go generate ./...` in `engine/`, and `npm run generate` in `api/`. CI rejects stale generated code.
 
-**Do not start GitHub Actions without the owner's go-ahead.** The workflow has no automatic trigger; keep it that way. Schedule: one run at the end of each milestone, asked for each time (D-28).
+**GitHub Actions is blocked by the owner (D-68).** The workflow is kept in `ci/github-actions.yml`, where GitHub cannot run it. Never add a file to `.github/workflows` unless the owner asks for it.
 
 An operation only a human may do is marked `x-human-only` in the contract and listed in `engine/internal/policy`; a test keeps them equal.
