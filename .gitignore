@@ -1,11 +1,7 @@
 node_modules/
-dist/
 out/
-/bin/
+.env
 .terraform/
 *.tfstate
 *.tfstate.*
 *.tfplan
-.env
-test-results/
-playwright-report/

@@ -1,0 +1,23 @@
+/* The look the person chose on 2026-12-30: the shapes of the design system in the colours of Claude.
+   Values documented for apps in a conversation: https://claude.com/docs/connectors/building/mcp-apps/design-guidelines (read 2026-12-30).
+   The clay of what moves, the serif titles and the tones of the world are ours. What will be removed is darker by day and paler by night
+   than the documented red, so that nobody takes it for the clay. The font of Claude is only given inside Claude: elsewhere, the font of the system. */
+:root:root {
+  --bg: light-dark(#faf9f5, #141413); --surface: light-dark(#ffffff, #30302e); --raised: light-dark(#ffffff, #30302e); --sunken: light-dark(#f5f4ed, #262624);
+  --hover: light-dark(#1f1e1d0d, #dedcd114); --pressed: light-dark(#1f1e1d1a, #dedcd126);
+  --ink: light-dark(#141413, #faf9f5); --ink-2: light-dark(#3d3d3a, #c2c0b6); --ink-3: light-dark(#73726c, #9c9a92); --on-ink: light-dark(#ffffff, #141413);
+  --line: light-dark(#1f1e1d26, #dedcd126); --line-strong: light-dark(#73726c, #9c9a92);
+  --agent: light-dark(#3266ad, #80aadd); --agent-soft: light-dark(#d6e4f6, #253e5f); --on-agent: light-dark(#ffffff, #141413);
+  --warn: light-dark(#805c1f, #d1a041); --warn-soft: light-dark(#f6eedf, #483a0f);
+  --danger: light-dark(#7f2c28, #f3aaa7); --danger-soft: light-dark(#f7ecec, #602a28); --on-danger: light-dark(#ffffff, #141413);
+  --ok: light-dark(#265b19, #7ab948); --ok-soft: light-dark(#e9f1dc, #1b4614);
+  --font: var(--font-sans, "Anthropic Sans"), system-ui, sans-serif; --title: ui-serif, Georgia, serif;
+  --t-sm: 12px; --t-md: 14px; --t-lg: 16px; --t-xl: 20px;
+  --r-sm: 6px; --r-md: 8px; --r-lg: 12px;
+  --shadow-1: 0 1px 2px #0000000d; --shadow-2: 0 0 0 0.5px light-dark(#1f1e1d4d, #dedcd14d), 0 4px 6px -1px #0000001a;
+  --w-ground: light-dark(#f5f4ed, #262624); --w-dot: light-dark(#d5d2c4, #3d3c38);
+  --w-plate-0: light-dark(#ffffff, #30302e); --w-plate-1: light-dark(#faf9f5, #3a3936); --w-plate-2: light-dark(#ffffff, #44433f);
+  --w-plate-side: light-dark(#d6d2c3, #1a1918); --w-plate-line: light-dark(#d1cdbf, #55534d);
+  --w-body: light-dark(#fdfcf8, #dedcd1); --w-body-side: light-dark(#cbc6b6, #98958a); --w-detail: light-dark(#3d3d3a, #30302e);
+  --w-data: light-dark(#d97757, #d97757); --w-link: light-dark(#8a877c, #87867f); --w-shadow: light-dark(#3d3d3a, #000000);
+}

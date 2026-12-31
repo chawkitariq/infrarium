@@ -1,37 +1,52 @@
 # Infrarium
 
-*Keep your tools. AI agents run them together, and you see everything in one world.*
+*See your infrastructure in one 3D world, and let Claude do the work.*
 
-Infrarium is becoming a desktop platform where AI agents create and run infrastructure with the tools you already use, such as OpenTofu, the AWS CLI and SSH, while you watch and step in when you want.
+Infrarium is a Claude App: one page that installs like a program from Claude. On the left, your cloud accounts as a world you can walk through. On the right, a conversation. You say what you want, Claude shows what would change and what it would cost, and nothing changes before you press the button.
 
-> **Status: early.** Today it can only look: it opens an OpenTofu or Terraform project, shows it as a 3D or 2D world, and compares it with what exists. It also shows servers and anything you draw by hand, at any depth, and lets an AI agent explain that world and build its description when you ask, with every change undoable. It creates, changes and destroys nothing. Simulation, costs and changes are not built yet.
+![The made-up shop: a move to another region, shown before it is agreed](docs/images/world.png)
 
-![A made-up company shown as one world](docs/images/world-3d.png)
+## What it does
 
-## Try it
+- **Shows what you have.** AWS and Cloudflare accounts, read with the sign-ins already on your computer.
+- **Creates and changes** AWS resources through OpenTofu code that stays in a folder of yours.
+- **Removes** what you no longer want on AWS, after keeping what can be kept.
+- **Uses the tools of your computer**, such as `gh`, `aws` or `docker`. Reading runs at once; anything else shows the exact command and waits for you.
+- **Studies a GitHub repository** and draws the infrastructure that would suit it.
+- **Lets you try without risk** on a made-up shop, where everything is simulated.
 
-You need Go 1.27, Node 24 and, for comparing, OpenTofu or Terraform.
+It is young, and used by its author only. What is tested, what is not and what is missing: [docs/STATUS.md](docs/STATUS.md).
+
+## Build it
+
+You need Node 22.18 or later.
 
 ```
-cd desktop
 npm install
-npm start
+npm run build
 ```
 
-Look at the example, or choose **Add my own infrastructure**, then **OpenTofu or Terraform code**. Choose the folder `fixtures/shop-website`, tick an environment, then **Add 1, read only**. Importing reads files and runs nothing. Comparing runs the project's own code in a private copy, so it asks for your trust first.
+`out/app/index.html` is the whole app in one file. Ask Claude to put it in an artifact, open the artifact, then choose **Install the app**. The accounts can only be read once it is installed and has access to your computer. Opened as a plain file, the page shows its screens but Claude does not answer.
 
-The same functions exist on the command line while the app is open:
+An app made by someone outside your organization is generally refused full access to your computer, so build your own.
 
-```
-desktop/out/bin/infrarium import fixtures/shop-website production
-desktop/out/bin/infrarium scene <project>
-desktop/out/bin/infrarium help
-```
+On the computer: the `aws` and `cf` commands for the accounts, OpenTofu to create and change, `gh` for GitHub. The app says what is missing and offers to install it.
+
+## Where things are kept
+
+| What | Where |
+|---|---|
+| Your keys and sign-ins | In your tools, as before. The app keeps none |
+| The code of an AWS account, its state and its versions | `Infrarium/code/` in your home folder. The state may hold values of AWS in clear |
+| Copies made before a removal, and the history | `Infrarium/` in your home folder |
+| The conversation and the last readings | In the app |
+
+The names of what is read go to Claude, as anything you write to it. Without the app, everything keeps running, and the code still works with OpenTofu.
 
 ## Documents
 
-- [Architecture](docs/ARCHITECTURE.md), [data model](docs/DATA-MODEL.md), [threat model](docs/THREAT-MODEL.md)
-- [Stack](docs/STACK.md), [decisions](docs/DECISIONS.md), [stories](docs/STORIES.md), [performance test](docs/PERFORMANCE-TEST.md)
-- [Progress](docs/PROGRESS.md), [original brief](docs/BRIEF.md)
+- [Architecture](docs/ARCHITECTURE.md): how it is made, and what keeps it safe
+- [Status](docs/STATUS.md): what works, what was never tried, what comes next
+- [Design system](src/design/README.md)
 
-The project's license has not been chosen yet.
+No license has been chosen yet. The earlier desktop program and its engine are in the Git history, before 31 December 2026.

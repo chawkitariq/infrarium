@@ -1,0 +1,23 @@
+/* A world, and what Claude says beside it: below on a phone, to the right elsewhere.
+   The page has the height it asks for in the conversation, and the whole window in full screen. */
+html, body { height: 100%; overflow: hidden; }
+#root { height: 100%; }
+.view { height: 100%; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(290px, 34%, 400px); background: var(--surface); overflow: hidden; }
+.view .sky { position: relative; min-height: 0; min-width: 0; }
+.view .sky > .badge { position: absolute; left: 12px; top: 12px; z-index: 2; background: var(--raised); box-shadow: var(--shadow-2); }
+.view .sky > .corner { position: absolute; right: 8px; top: 6px; z-index: 2; display: flex; gap: 4px; }
+.view .say { display: flex; flex-direction: column; gap: 14px; padding: 18px; border-left: 1px solid var(--line); overflow: auto; min-height: 0; }
+.view h1 { margin: 0; font-family: var(--title); font-size: 20px; line-height: 1.25; font-weight: 500; text-wrap: balance; }
+.view p { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
+.view dl { margin: 0; display: grid; gap: 10px; font-size: 14px; line-height: 1.4; } .view dt { color: var(--ink-2); font-size: 12.5px; } .view dd { margin: 0; }
+.view .row2 { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; } .view .row2 b { font-variant-numeric: tabular-nums; }
+.view .share { display: grid; gap: 7px; }
+.view .bar { display: flex; height: 8px; } .view .bar i { border-radius: 4px; background: var(--line-strong); transition: flex-grow 0.8s var(--ease); flex-basis: 0; } .view .bar i + i { background: var(--w-data); }
+.view .end { margin-top: auto; display: grid; gap: 8px; } .view .go { display: flex; gap: 8px; align-items: center; } .view .end .btn { min-height: 42px; }
+.view input[type="range"] { flex: 1; min-width: 0; height: 40px; accent-color: var(--ink); }
+@media (max-width: 640px) {
+  .view { grid-template: minmax(300px, 1fr) auto / minmax(0, 1fr); }
+  .view .say { max-height: 460px; border-left: 0; border-top: 1px solid var(--line); padding: 16px; }
+  .view dl div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; } .view dt { font-size: 13.5px; }
+}
+@media (prefers-reduced-motion: reduce) { .view .bar i { transition: none; } }

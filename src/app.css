@@ -1,0 +1,38 @@
+/* The world on the left, what happens on the right, and the conversation under it. On a phone, one above the other. */
+.view.talks { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(330px, 34%, 430px); }
+.view.talks .sky { grid-row: 1 / -1; }
+.view.talks .say { max-height: 58vh; }
+.chat { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); border-top: 1px solid var(--line); background: var(--bg); }
+.chat .top { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px 0 18px; } .chat .who { flex: 1; font-weight: 550; font-size: 14px; } .chat small { color: var(--ink-2); font-size: 12.5px; font-weight: 400; }
+.chat .list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 8px 18px 14px; }
+.chat .turn { font-size: 14.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat .person { align-self: flex-end; max-width: 88%; padding: 8px 12px; border-radius: var(--r-lg); background: var(--sunken); }
+.chat .doing { display: block; }
+.chat .starts { display: grid; gap: 8px; } .chat .starts .btn { min-height: 44px; height: auto; white-space: normal; text-align: left; justify-content: flex-start; }
+.chat .banner p { margin: 0 0 8px; } .chat .go { display: flex; gap: 8px; }
+.chat .write { display: flex; align-items: flex-end; gap: 6px; margin: 0 12px 12px; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.chat .write:focus-within { border-color: var(--line-strong); }
+.chat textarea { flex: 1; min-width: 0; resize: none; border: 0; outline: 0; padding: 6px 8px; background: none; color: var(--ink); font: 16px/1.4 var(--font); }
+.view .head { position: absolute; left: 12px; top: 10px; z-index: 2; display: grid; gap: 6px; justify-items: start; } .view .head .badge, .view .head .segmented { background: var(--raised); box-shadow: var(--shadow-2); }
+.view .rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .view .row3 { display: flex; align-items: center; gap: 8px; font-size: 14px; } .view .row3 > div { flex: 1; min-width: 0; } .view .row3 b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; } .view .row3 small { color: var(--ink-2); font-size: 12.5px; }
+.view .act { display: grid; gap: 4px; justify-items: start; } .view .act .row2 { width: 100%; } .view .act p { font-size: 13.5px; }
+.view .say .kv { margin: 0; } .view .links { display: flex; flex-wrap: wrap; gap: 6px; } .view .links .btn { max-width: 100%; overflow: hidden; }
+.view .say h1 { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .view.talks { grid-template: 33vh auto minmax(0, 1fr) / minmax(0, 1fr); }
+  .view.talks .sky { grid-row: auto; }
+  .view.talks .say { max-height: 41vh; }
+  .chat { border-left: 0; }
+}
+/* What starts or refuses an action never needs scrolling. */
+.view.talks .say > .end:not(:empty) { position: sticky; bottom: -18px; margin-bottom: -18px; padding: 10px 0 18px; background: var(--surface); }
+.view .say > .badge { align-self: flex-start; }
+.chat .turn a, .view .out { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); } .chat .turn a:hover, .view .out:hover { text-decoration-color: currentColor; } .chat .turn a svg, .view .out svg { display: inline; margin-left: 3px; vertical-align: -1px; } .view .out { font-size: 14px; align-self: flex-start; }
+.chat .thing, .chat .copy { font: inherit; color: inherit; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; } .chat .thing { font-weight: 550; text-decoration: underline dotted; text-underline-offset: 3px; } .chat .thing:hover { text-decoration-style: solid; }
+.chat .copy { background: var(--sunken); border-radius: 6px; padding: 1px 6px; } .chat .copy code { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; } .chat .copy svg { display: inline; margin-left: 5px; vertical-align: -1px; } .hush { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.view .cmd { flex: none; margin: 0; padding: 10px 12px; max-height: 200px; overflow: auto; background: var(--sunken); border-radius: var(--r-lg); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.view .code .copy { font: inherit; color: inherit; border: 0; cursor: pointer; padding: 10px 14px; border-radius: var(--r-lg); background: var(--sunken); } .view .code code { font-size: 22px; letter-spacing: 0.06em; } .view .code svg { display: inline; margin-left: 10px; } .view a.btn { text-decoration: none; }
+/* What is hidden from sight stays inside what scrolls: it would make the page itself longer than the window. */
+.chat .list, .chat .copy, .view .say, .view .code .copy { position: relative; }
+.chat .gate { margin: 0 12px 10px; display: grid; gap: 8px; justify-items: start; } .chat .gate p { margin: 0; }
+.view .halt { display: grid; gap: 8px; flex: none; } .view .halt .go { flex-wrap: wrap; } .view .sum { display: block; font-size: 16px; } .view .lines { display: block; color: var(--ink-2); font-size: 13px; }
