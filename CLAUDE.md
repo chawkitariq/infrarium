@@ -7,54 +7,49 @@ Read [docs/STATUS.md](docs/STATUS.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTU
 
 **Never create, change or destroy a real cloud or server resource without the owner's explicit approval for that action.** Use fixtures, mocks and the local emulator. Work with no real cloud credentials in the environment.
 
-## Rules of the owner, approved 2026-12-28
+## Rules of the owner, approved 2026-12-28, nine reworded 2026-12-31
+
+The nine are in French, in the words of the owner. Do not change the text of a rule without showing it first.
 
 **Vision**
 1. See and manage all the IT of a company in one living 3D world.
 2. AI agents do the work with the native tools (cloud command lines, SSH). The human decides, at the top.
 3. One infrastructure in cascade: each place can hold others, without limit.
-4. No cloud and no AI has a special place.
+4. Aucun cloud n'a de place à part. Infrarium fonctionne avec Claude.
 
 **Interface**
 
 5. Simple, intuitive, readable, light. Adding something to a screen means removing or folding something else (budget: `desktop/src/ds/README.md`).
 6. Every change is seen in 3D before it is validated, with its cost.
 7. It is always clear who does what, and why.
-8. Professional quality, one design system. New screens go through the prototype first.
+8. Une qualité professionnelle et un seul design system.
 9. Navigation and zoom work the same everywhere.
 10. Simulated, estimated, delayed and live always look different.
 
 **Agents**
 
-11. The built-in agent is central. MCP is secondary and apart in the interface.
+11. Claude est l'agent d'Infrarium. Il choisit lui-même ses outils (CLI, MCP, etc.).
 12. Creating and changing goes through the agent first. Adding by hand stays possible, and the agent makes the links.
-13. All management goes through Infrarium, which keeps the history.
-14. One family of AI at a time, model always visible, no token limit imposed.
+13. Tout ce qui change se voit dans Infrarium, qui garde l'historique de ce qu'il fait.
+14. Le modèle de Claude utilisé est toujours visible, sans limite de tokens imposée.
 
 **Infrastructure**
 
-15. Always as code, in the provider's own format or a third party's (changed by the owner, 2026-12-28 17:46).
+15. Ce qui dure est géré en code, au format propriétaire ou tiers. Les actions passagères et les urgences se font en direct, puis le code est remis à jour. L'existant sans code est importé et converti.
 16. Removing Infrarium breaks nothing: services never depend on it.
 17. No secret in code, logs or conversations. Keys stay in the system's store.
 
 **Work**
 
-18. No action on a real resource, and no GitHub Actions run, without the owner's yes.
+18. Claude lit seul. Aucune action qui change une vraie ressource, ou dont l'effet est inconnu, ni aucun lancement GitHub Actions (y compris par un push), sans mon accord explicite pour cette action.
 19. Take the initiative. Ask only what changes the design. Stop for approval only before a new milestone of the app.
 20. What no longer fits is removed, without backward compatibility (D-55).
-21. Testing the app on Windows takes one double-click (D-56).
+21. Infrarium s'installe comme une app Claude et s'ouvre d'un double-clic sous Windows.
 22. Say what is simulated, unfinished or untested.
-23. Keep the technologies of the brief; propose any change first. No license for now.
+23. Les technologies conservées sont React, Three.js et OpenTofu, et tout changement m'est proposé avant. Pas de licence pour l'instant.
 24. Answer in the language of the owner's last message.
 
-## Decided since, and stronger where the rules above differ
-
-The owner has not reworded the rules yet. Do not change their text without showing it first. The budget of rule 5 is now rule 8 of `src/design/README.md`; the D numbers point to `docs/DECISIONS.md` in the Git history.
-
-- **2026-12-30: Infrarium works with Claude only, as one Claude App.** This overtakes "no AI has a special place" in rule 4, the built-in agent and MCP of rule 11, and the choice of an AI family in rule 14. No cloud has a special place: that part of rule 4 stays.
-- **2026-12-30: Claude chooses and runs the tools of the computer.** What only reads runs at once. What changes something, or has an unknown effect, waits for the button. This completes rules 2, 13 and 18.
-- **2026-12-30: what lasts goes through code.** Reading, measuring, restarting and emergencies are direct, then the code is brought up to date. This makes rule 15 more precise.
-- **2026-12-31: this repository holds the app only.** The Go engine, Electron and SQLite of rule 23 and the prototype of rule 8 are gone. OpenTofu, React and Three.js stay. Rule 21, one double-click, now means the installed app.
+The budget of rule 5 is now rule 8 of `src/design/README.md`. The D numbers point to `docs/DECISIONS.md` in the Git history.
 
 ## How the app keeps them
 
